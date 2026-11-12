@@ -81,7 +81,7 @@ const TOKEN_CREDIT_DEFAULTS = [
   { id: "default-openai-gpt-6-luna", model: "gpt-6-luna", inputCreditsPerToken: 0.000005833333333333333, cachedInputCreditsPerToken: 0.0000005833333333333333, outputCreditsPerToken: 0.000029166666666666667, reasoningCreditsPerToken: 0.000029166666666666667 },
   { id: "default-openai-gpt-5-6-luna", model: "gpt-5.6-luna", inputCreditsPerToken: 0.000011666666666666668, cachedInputCreditsPerToken: 0.0000011666666666666668, outputCreditsPerToken: 0.00007, reasoningCreditsPerToken: 0.00007 },
   { id: "default-openai-gpt-image-2-5-sunburst", model: "gpt-image-2.5-sunburst", inputCreditsPerToken: 0.0002916666666666667, cachedInputCreditsPerToken: 0.00007291666666666667, outputCreditsPerToken: 0, reasoningCreditsPerToken: 0, inputImageCreditsPerToken: 0.00046666666666666666, cachedInputImageCreditsPerToken: 0.00011666666666666667, outputImageCreditsPerToken: 0.00175 },
-  { id: "default-openai-gpt-realtime-2-1-mini", model: "gpt-realtime-2.1-mini", inputCreditsPerToken: 0.000035, cachedInputCreditsPerToken: 0.0000035, outputCreditsPerToken: 0.00014, reasoningCreditsPerToken: 0.00014, inputAudioCreditsPerToken: 0.0005833333333333334, cachedInputAudioCreditsPerToken: 0.0000175, outputAudioCreditsPerToken: 0.0011666666666666668, inputImageCreditsPerToken: 0.00004666666666666667, cachedInputImageCreditsPerToken: 0.000004666666666666667 },
+  { id: "default-openai-gpt-realtime-2-1-mini", model: "gpt-realtime-2.1-mini", inputCreditsPerToken: 0.000035, cachedInputCreditsPerToken: 0.0000035, outputCreditsPerToken: 0.00014, reasoningCreditsPerToken: 0.0002, liveVoiceReasoningCreditsPerToken: 0.0002, liveCameraReasoningCreditsPerToken: 0.0006, inputAudioCreditsPerToken: 0.0005833333333333334, cachedInputAudioCreditsPerToken: 0.0000175, outputAudioCreditsPerToken: 0.0011666666666666668, inputImageCreditsPerToken: 0.00004666666666666667, cachedInputImageCreditsPerToken: 0.000004666666666666667 },
   { id: "default-openai-gpt-image-1-mini", model: "gpt-image-1-mini", inputCreditsPerToken: 0.00011666666666666667, cachedInputCreditsPerToken: 0.000011666666666666668, outputCreditsPerToken: 0.00046666666666666666, reasoningCreditsPerToken: 0.00046666666666666666, inputImageCreditsPerToken: 0.00014583333333333335, cachedInputImageCreditsPerToken: 0.000014583333333333333, outputImageCreditsPerToken: 0.00046666666666666666 },
   { id: "default-openai-gpt-4o-mini-transcribe", model: "gpt-4o-mini-transcribe", inputCreditsPerToken: 0, cachedInputCreditsPerToken: 0, outputCreditsPerToken: 0.0002916666666666667, reasoningCreditsPerToken: 0.0002916666666666667, inputAudioCreditsPerToken: 0.00007291666666666667 },
   { id: "default-openai-gpt-4o-mini-tts", model: "gpt-4o-mini-tts", inputCreditsPerToken: 0.000035, cachedInputCreditsPerToken: 0.000035, outputCreditsPerToken: 0, reasoningCreditsPerToken: 0, outputAudioCreditsPerToken: 0.0007 },
@@ -109,9 +109,9 @@ async function stripLegacyPricingFieldsOnce(): Promise<void> {
 
 async function ensureMainChatTokenDefaults(): Promise<void> {
   await stripLegacyPricingFieldsOnce();
-  const markerPath = "adminAdvancedOptions/bq_token_credit_pricing_defaults_v6";
+  const markerPath = "adminAdvancedOptions/bq_token_credit_pricing_defaults_v8";
   const marker = await adminGetDoc(markerPath).catch(() => null);
-  if (marker?.applied === true && Number(marker.version) >= 5) return;
+  if (marker?.applied === true && Number(marker.version) >= 8) return;
   const existing = await adminListDocs("tokenPricingRules");
   for (const defaults of TOKEN_CREDIT_DEFAULTS) {
     const existingRule = existing.find(row =>
@@ -128,12 +128,12 @@ async function ensureMainChatTokenDefaults(): Promise<void> {
       cachedInputCreditsPer1k: defaults.cachedInputCreditsPerToken * 1000,
       outputCreditsPer1k: defaults.outputCreditsPerToken * 1000,
       minimumCredits: 0, plans: [], features: [], effectiveFrom: now(),
-      version: Math.max(5, Number(existingRule?.version || 0) + 1),
-      seededDefaultVersion: 5, updatedAt: now(),
+      version: Math.max(8, Number(existingRule?.version || 0) + 1),
+      seededDefaultVersion: 8, updatedAt: now(),
     };
     await adminSetDoc(`tokenPricingRules/${id}`, record as never);
   }
-  await adminSetDoc(markerPath, { applied: true, version: 6, source: "BQ customer credit defaults", updatedAt: now() } as never);
+  await adminSetDoc(markerPath, { applied: true, version: 8, source: "BQ customer credit defaults", updatedAt: now() } as never);
 }
 
 export async function listTokenRules(): Promise<TokenRule[]> {
