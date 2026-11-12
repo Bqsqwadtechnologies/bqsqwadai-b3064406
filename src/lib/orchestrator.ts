@@ -36,10 +36,6 @@ export type Orchestration = {
   | { kind: "document"; text: string }
   /** Image generation/editing intent. */
   | { kind: "image"; text: string; mode: "generate" | "edit" }
-  /** Video generation intent. */
-  | { kind: "video"; text: string }
-  /** Storyboard/cartoon production intent. */
-  | { kind: "cartoon"; text: string }
   /** Normal AI: let the model answer, with its own tools. */
   | { kind: "model" }
 );
@@ -47,7 +43,7 @@ export type Orchestration = {
 
 /** Conjunctions people actually use when chaining two phone commands. */
 const SPLIT = /\s+(?:and then|then|after that|and also|and)\s+/i;
-const CREATIVE_MODES = ["studio_image", "studio_music", "studio_video"];
+const CREATIVE_MODES = ["studio_image", "studio_music"];
 
 /**
  * Multi-step device commands ("turn on my torch and open Maps") are split into
@@ -78,8 +74,6 @@ const TASK_SIGNALS = /\b(research and (plan|summarize)|multi-step task|execute a
 const RESEARCH_SIGNALS = /\b(deep research|comprehensive analysis|detailed research|find all information about|detect contradictions in|identify uncertainty in|search multiple sources)\b/i;
 const IMAGE_GEN_SIGNALS = /\b(generate|create|draw|paint|make|design|illustrate|wallpaper)\b.{0,20}\b(image|picture|photo|logo|illustration|graphic|art|wallpaper)\b/i;
 const IMAGE_EDIT_SIGNALS = /\b(edit|change|remove|add|replace|touch up|enhance|upscale|brighter|sharper|background|sharpen|retouch)\b.{0,20}\b(image|picture|photo|background|object|subject)\b/i;
-const VIDEO_SIGNALS = /\b(generate|create|make|produce|render|animate)\b.{0,20}\b(video|clip|movie|film)\b/i;
-const CARTOON_SIGNALS = /\b(produce|make|create|generate|animate|storyboard)\b.{0,20}\b(cartoon|animation|episode|storyboard|mission)\b/i;
 const DOC_SIGNALS = /\b(summarize|analyze|read|extract|inspect|explain|translate|improve|rewrite|check|proofread)\b.{0,20}\b(pdf|document|file|docx|csv|spreadsheet|xlsx|resume|cv|text|md|markdown)\b/i;
 const CAPTION_SIGNALS = /\b(caption|instagram|tiktok|social media|write a caption|hashtags|post text)\b/i;
 
@@ -126,7 +120,6 @@ export function orchestrate(
   const route = routeRequest(text, surface);
   if (route) {
     if (CREATIVE_MODES.includes(route.kind)) {
-      if (route.kind === "studio_video") return { ...base, kind: "video", text };
       if (route.kind === "studio_image") return { ...base, kind: "image", text, mode: "generate" };
     }
     // High-priority routing for Learning, Advice, etc.
@@ -142,13 +135,11 @@ export function orchestrate(
   // Integrated AI Workspace intents
   const lower = text.toLowerCase();
   
-  // Creative intents (images/videos) can be classification-heavy
+  // Image intents can be classification-heavy
   if (IMAGE_GEN_SIGNALS.test(text)) return { ...base, kind: "image", text, mode: "generate" };
   if (IMAGE_EDIT_SIGNALS.test(text)) {
     return { ...base, kind: "image", text, mode: "edit" };
   }
-  if (VIDEO_SIGNALS.test(text)) return { ...base, kind: "video", text };
-  if (CARTOON_SIGNALS.test(text)) return { ...base, kind: "cartoon", text };
 
   // Document analysis MUST have an attachment to trigger the specialized route
   // "Summarize this" without a file is just a conversation about summarization.
