@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import {
   BriefcaseBusiness,
   Building2,
@@ -204,9 +205,9 @@ export function PlanWorkspaceHero({
           </div>
           <div className="flex flex-wrap gap-2 lg:content-start">
             {theme.actions.map((action) => (
-              <a key={action.href} href={action.href} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/12 bg-white/[0.06] px-3 py-2 text-xs font-semibold text-white transition hover:border-sky-200/40 hover:bg-sky-200/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300">
+              <Link key={action.href} to={action.href as any} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/12 bg-white/[0.06] px-3 py-2 text-xs font-semibold text-white transition hover:border-sky-200/40 hover:bg-sky-200/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300">
                 {action.label}<ArrowUpRight className="size-3.5" />
-              </a>
+              </Link>
             ))}
           </div>
         </div>
