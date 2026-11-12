@@ -1304,7 +1304,7 @@ export type DailyChatUsage = {
 
 export async function getDailyChatUsage(uid: string): Promise<DailyChatUsage> {
   const balance = await getBalance(uid);
-  // Compatibility DTO only: no second free-message pool beside the daily credit.
+  // Compatibility DTO only: there is no recurring free-message pool.
   return { date: balance.dailyDate, used: 0, limit: 0 };
 }
 
@@ -1474,9 +1474,9 @@ export type ChatReservation = {
   settledAt: string | null;
   status: "reserved" | "settled" | "released";
   requestId: string;
-  /** Whether this reservation was eligible to use the daily free allowance. */
+  /** Legacy compatibility field; new reservations are never free-eligible. */
   freeEligible: boolean;
-  /** How many free requests were consumed (0 if paid). */
+  /** Legacy compatibility field; always zero under the one-time welcome policy. */
   freeConsumed: number;
   /** Whether purchased credits or an active paid subscription existed at reservation time. */
   paidEligible: boolean;
