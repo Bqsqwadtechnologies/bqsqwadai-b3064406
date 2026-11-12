@@ -38,6 +38,8 @@ function toTokenRule(row: Row): TokenRule {
     outputCreditsPerToken: outputCreditsPerToken(row),
     outputCreditsPer1k: outputCreditsPerToken(row) * 1000,
     reasoningCreditsPerToken: num(row.reasoningCreditsPerToken, outputCreditsPerToken(row)),
+    liveVoiceReasoningCreditsPerToken: typeof row.liveVoiceReasoningCreditsPerToken === "number" ? row.liveVoiceReasoningCreditsPerToken : undefined,
+    liveCameraReasoningCreditsPerToken: typeof row.liveCameraReasoningCreditsPerToken === "number" ? row.liveCameraReasoningCreditsPerToken : undefined,
     priceConfigurationError: !ratesOk,
     inputAudioCreditsPerToken:
       typeof row.inputAudioCreditsPerToken === "number" ? row.inputAudioCreditsPerToken : undefined,
