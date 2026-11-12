@@ -56,57 +56,33 @@ const DOC_SYSTEM =
   "(use '#'/'##' headings and '- ' bullets, never tables or code fences). Be complete and specific — no placeholders " +
   "unless the user asked for a template.";
 
-async function enforceFreeDailyGeneration(uid: string, kind: "imageGenerations" | "fileGenerations"): Promise<boolean> {
+async function enforceFreeDailyGeneration(uid: string, _kind: "imageGenerations" | "fileGenerations"): Promise<boolean> {
   const balance = await getBalance(uid);
   if (balance.plan === "admin") return false;
-  const paidBalance = balance.permanent + balance.subscription;
-  // Free users: the generation's daily credit already covers its first attachment,
-  // so the upload must not spend that same single daily credit a second time.
-  if (bundledWithGeneration && paidBalance <= 0) {
-    if (count > 1) throw new Error("Your daily free credit covers one file upload. Buy credits to upload more files.");
-    return;
+  if (balance.permanent + balance.subscription <= 0) {
+    throw new Error("Your one-time welcome credits have been used. Add credits or activate a plan to continue.");
   }
-  if (balance.daily >= 1 || paidBalance <= 0) {
-    const { spendDailyFreeCredit } = await import("@/lib/credits.server");
-    await spendDailyFreeCredit({
-      uid,
-      feature: kind,
-      note: kind === "imageGenerations" ? "Daily free image generation" : "Daily free file generation",
-    });
-    return true;
-  }
+  // The operation is charged by its measured/configured credit price downstream.
   return false;
 }
 
-async function enforceFreeDailyUpload(uid: string, count = 1, bundledWithGeneration = false) {
+async function enforceFreeDailyUpload(uid: string, count = 1, _bundledWithGeneration = false) {
   if (count <= 0) return;
   const balance = await getBalance(uid);
   if (balance.plan === "admin") return;
   const paidBalance = balance.permanent + balance.subscription;
+  if (paidBalance <= 0) {
+    throw new Error("Your one-time welcome credits have been used. Add credits or activate a plan to continue.");
+  }
   const { chargeForGeneration } = await import("@/lib/token-pricing.server");
-  const chargePaidUploads = async (paidCount: number) => {
-    if (paidCount <= 0) return;
-    const { credits: perUpload } = await chargeForGeneration("chat.background_upload");
-    await spendCredits({
-      uid, feature: "chat.background_upload", credits: perUpload * paidCount,
-      type: "usage", note: paidCount === 1 ? "File upload" : "File uploads",
-    });
-  };
-  if (balance.daily >= 1) {
-    if (count > 1 && paidBalance <= 0) {
-      throw new Error("Your daily free credit covers one file upload. Buy credits to upload more files.");
-    }
-    const { spendDailyFreeCredit } = await import("@/lib/credits.server");
-    await spendDailyFreeCredit({ uid, feature: "chat.background_upload", note: "Daily free file upload" });
-    await chargePaidUploads(count - 1);
-    return;
-  }
-  if (paidBalance > 0) {
-    await chargePaidUploads(count);
-    return;
-  }
-  const { spendDailyFreeCredit } = await import("@/lib/credits.server");
-  await spendDailyFreeCredit({ uid, feature: "chat.background_upload", note: "Daily free file upload" });
+  const { credits: perUpload } = await chargeForGeneration("chat.background_upload");
+  await spendCredits({
+    uid,
+    feature: "chat.background_upload",
+    credits: perUpload * count,
+    type: "usage",
+    note: count === 1 ? "File upload" : "File uploads",
+  });
 }
 
 /* -------------------------------------------------------------------------- */
