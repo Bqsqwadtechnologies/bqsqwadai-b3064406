@@ -151,6 +151,7 @@ export type CreditBalance = {
   total: number;
   /** True only for purchased/active subscription credits, not welcome credits. */
   hasPurchasedCredits: boolean;
+  welcomeGrantReceived: boolean;
   subscriptionExpiresAt: string | null;
   trialExpiresAt: string | null;
   dailyDate: string;
@@ -213,7 +214,7 @@ function readBalance(profile: UserDoc | null): CreditBalance {
   if (isAdminProfile(profile)) {
     return {
       permanent: ADMIN_CREDITS, subscription: 0, trial: 0, daily: 0,
-      total: ADMIN_CREDITS, hasPurchasedCredits: true, subscriptionExpiresAt: null, trialExpiresAt: null,
+      total: ADMIN_CREDITS, hasPurchasedCredits: true, welcomeGrantReceived: false, subscriptionExpiresAt: null, trialExpiresAt: null,
       dailyDate: "", dailyFreeCreditsTimeZone: DEFAULT_FREE_CREDIT_TIME_ZONE,
       dailyFreeCreditsRenewalTime: "00:00", plan: "admin",
     };
@@ -234,6 +235,7 @@ function readBalance(profile: UserDoc | null): CreditBalance {
     permanent, subscription, trial, daily,
     total: permanent + subscription,
     hasPurchasedCredits,
+    welcomeGrantReceived: Boolean(profile?.welcomeCreditsGrantedAt),
     subscriptionExpiresAt: live ? expiresAt : null,
     trialExpiresAt: null,
     dailyDate: "", dailyFreeCreditsTimeZone: zone,
