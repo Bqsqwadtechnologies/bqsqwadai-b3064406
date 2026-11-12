@@ -117,18 +117,12 @@ export function AuthShell({
             {media.subline ? <p className="mt-2 text-sm text-muted-foreground">{media.subline}</p> : null}
           </div>
         ) : null}
-        <div
-          className={
-            visible
-              ? "animate-rise relative w-full rounded-2xl border border-border/40 bg-transparent p-8 sm:p-10 [text-shadow:0_1px_6px_rgb(0_0_0/0.8)] [&_input]:bg-background/45 [&_input]:backdrop-blur-sm [&_input]:[text-shadow:none] [&_textarea]:bg-background/45"
-              : "animate-rise relative w-full rounded-2xl border border-slate-200 bg-white p-8 text-slate-900 shadow-xl shadow-slate-200/70 sm:p-10 [&_label]:text-slate-700 [&_input]:border-slate-300 [&_input]:bg-white [&_input]:text-slate-900 [&_input]:placeholder:text-slate-400"
-          }
-        >
+        <div className="animate-rise relative w-full rounded-2xl border border-slate-200 bg-white p-8 text-slate-900 shadow-xl shadow-slate-200/70 sm:p-10 [&_label]:text-slate-700 [&_input]:border-slate-300 [&_input]:bg-white [&_input]:text-slate-900 [&_input]:placeholder:text-slate-400 [&_textarea]:border-slate-300 [&_textarea]:bg-white [&_textarea]:text-slate-900">
           <Link to="/" className="mx-auto block w-fit">
             <LogoMark size="md" className="mx-auto" />
           </Link>
-          <h1 className="mt-6 text-center text-2xl font-bold">{title}</h1>
-          <p className="mt-2 text-center text-sm text-muted-foreground">{subtitle}</p>
+          <h1 className="mt-6 text-center text-2xl font-bold text-slate-950">{title}</h1>
+          <p className="mt-2 text-center text-sm text-slate-600">{subtitle}</p>
           <div className="mt-8">{children}</div>
           <div className="mt-6 text-center text-sm text-muted-foreground">{footer}</div>
         </div>
