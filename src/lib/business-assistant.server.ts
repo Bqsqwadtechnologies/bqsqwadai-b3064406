@@ -66,8 +66,10 @@ export type AssistantReply = {
 
 function originAllowed(assistant: Assistant, origin: string | null): boolean {
   const domains = assistant.allowedDomains.map((d) => d.trim().toLowerCase()).filter(Boolean);
-  if (domains.length === 0) return true; // no allowlist configured = open widget
   if (!origin) return false;
+  // No allowlist configured: only our own site (owner previews/tests) may use the
+  // widget, so a public key alone cannot be used to run paid AI from anywhere.
+  if (domains.length === 0) domains.push("bqsqwadai.com", "bqsqwadai.lovable.app", "localhost");
   let host = origin.toLowerCase();
   try {
     host = new URL(origin).hostname.toLowerCase();

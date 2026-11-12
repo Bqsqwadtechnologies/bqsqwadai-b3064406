@@ -241,8 +241,10 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       setStatus("thinking");
 
       try {
+        if (!user) throw new Error("Please sign in to use Live AI.");
         const response = await streamLiveResponse({
           data: {
+            idToken: await user.getIdToken(),
             text,
             requestId: orch.id,
             history: transcript.map((t) => ({ role: t.role as any, content: t.text })),

@@ -15,6 +15,7 @@ import {
 import { format } from "date-fns";
 import { useServerFn } from "@tanstack/react-start";
 import { getIncidents as getAdminIncidents } from "@/lib/admin-incidents.functions";
+import { getFirebaseAuth } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -41,7 +42,11 @@ export function AdminIncidents() {
 
   const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["admin-incidents"],
-    queryFn: () => fetchIncidents({ data: {} }),
+    queryFn: async () => {
+      const u = getFirebaseAuth().currentUser;
+      if (!u) throw new Error("Please sign in again.");
+      return fetchIncidents({ data: { idToken: await u.getIdToken() } });
+    },
     refetchInterval: 30000, // Refresh every 30s
   });
 

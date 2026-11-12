@@ -472,14 +472,24 @@ export const Route = createFileRoute("/api/chat")({
             const clientHint = (request.headers.get("x-bq-client") ?? "").toLowerCase();
             const isNativeAndroid = clientHint === "android" ||
               (/android/i.test(userAgent) && (/(?:;\s*wv\)|capacitor)/i.test(userAgent)));
-            const reservation = await reserveChatCredits({
-              uid,
-              estimatedCost,
-              requestId: ctx.requestId,
-              modelId: MODEL_ID,
-              purchasedOnly: modelKey === "bq-codron",
-              platform: isNativeAndroid ? "android" : "web",
-            });
+            let reservation: Awaited<ReturnType<typeof reserveChatCredits>>;
+            try {
+              reservation = await reserveChatCredits({
+                uid,
+                estimatedCost,
+                requestId: ctx.requestId,
+                modelId: MODEL_ID,
+                purchasedOnly: modelKey === "bq-codron",
+                platform: isNativeAndroid ? "android" : "web",
+              });
+            } catch (e) {
+              const { INSUFFICIENT_CREDITS_MESSAGE } = await import("@/lib/credits.server");
+              if (e instanceof Error && e.message === INSUFFICIENT_CREDITS_MESSAGE) {
+                logTrace(ctx, "Insufficient credits", { uid });
+                return new Response(INSUFFICIENT_CREDITS_MESSAGE, { status: 402 });
+              }
+              throw e;
+            }
 
             if (!reservation.reservationId) {
               logTrace(ctx, "Insufficient credits", { uid });
