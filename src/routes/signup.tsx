@@ -17,6 +17,7 @@ import { GoogleButton } from "@/components/GoogleButton";
 import { firebaseAuthErrorMessage, getFirebaseAuth, googleProvider } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth-context";
 import { requestSignupOtp, validateSignupOtp } from "@/lib/otp/otp.functions";
+import { syncUserProfile } from "@/lib/account.functions";
 
 export const Route = createFileRoute("/signup")({
   head: () => ({
@@ -105,8 +106,18 @@ function SignUp() {
       if (fullName.trim()) {
         await updateProfile(cred.user, { displayName: fullName.trim() });
       }
+      // Do not rely only on the AuthProvider's background sync: finish the
+      // trusted profile + one-time welcome-credit grant before entering chat.
+      const idToken = await cred.user.getIdToken(true);
+      const syncedProfile = await syncUserProfile({
+        data: { idToken, fullName: fullName.trim() || undefined },
+      });
       trackEvent("sign_up", { method: "email" });
-      toast.success("Welcome to BQ Sqwad AI!");
+      toast.success(
+        Number(syncedProfile.credits) >= 2
+          ? "Welcome to BQ Sqwad AI! Your 2 welcome credits are ready."
+          : "Welcome to BQ Sqwad AI!",
+      );
       await navigate({ to: "/chat" });
 
     } catch (error) {
@@ -120,8 +131,15 @@ function SignUp() {
     if (busy) return;
     setBusy(true);
     try {
-      await signInWithPopup(getFirebaseAuth(), googleProvider());
+      const credential = await signInWithPopup(getFirebaseAuth(), googleProvider());
+      const idToken = await credential.user.getIdToken(true);
+      const syncedProfile = await syncUserProfile({
+        data: { idToken, fullName: credential.user.displayName ?? undefined },
+      });
       trackEvent("sign_up", { method: "google" });
+      if (Number(syncedProfile.credits) >= 2) {
+        toast.success("Your 2 welcome credits are ready.");
+      }
       await navigate({ to: "/chat" });
     } catch (error) {
       toast.error(firebaseAuthErrorMessage(error));
