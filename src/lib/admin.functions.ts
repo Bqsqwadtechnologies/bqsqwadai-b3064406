@@ -271,45 +271,22 @@ export const adminManageAnnouncement = createServerFn({ method: "POST" })
   });
 
 export const adminUpdateUser = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ 
-    idToken: z.string(), 
-    uid: z.string(), 
-    action: z.enum(["suspend", "reactivate", "makePremium", "makeFree", "grantCredits"]), 
-    amount: z.number().optional() 
+  .inputValidator(z.object({
+    idToken: z.string(),
+    uid: z.string().min(1).max(128),
+    action: z.enum(["suspend", "reactivate"]),
   }))
   .handler(async ({ data }) => {
-    // Authoritative Permission Check: re-verifies identity and role from Firestore on every call.
+    // Plan grants and credit adjustments use their dedicated audited,
+    // idempotent services; this endpoint is intentionally limited to status.
     const access = await import("./admin-access.server");
     const guard = await import("./learning-guard.server");
     const identity = await access.requirePermission(data.idToken, "users.manage", await guard.callerIp());
     const admin = await import("./firebase-admin.server");
-    
-    const patch: Record<string, any> = {};
-
-    if (data.action === "suspend") {
-      patch.suspended = true;
-      patch.accountStatus = "suspended";
-    }
-    if (data.action === "reactivate") {
-      patch.suspended = false;
-      patch.accountStatus = "active";
-    }
-    if (data.action === "makePremium") patch.subscriptionPlan = "premium";
-    if (data.action === "makeFree") patch.subscriptionPlan = "free";
-
-    if (data.action === "grantCredits" && typeof data.amount === "number") {
-       const { grantCredits } = await import("./credits.server");
-       await grantCredits({
-         uid: data.uid,
-         credits: data.amount,
-         feature: "admin-grant",
-         reason: "Manual administrator grant",
-         adminUid: identity.uid,
-         adminEmail: identity.email,
-       });
-    } else {
-       await admin.adminSetDoc(`users/${data.uid}`, patch);
-    }
+    const patch = data.action === "suspend"
+      ? { suspended: true, accountStatus: "suspended" }
+      : { suspended: false, accountStatus: "active" };
+    await admin.adminSetDoc(`users/${data.uid}`, patch);
 
     const { logAudit } = await import("./audit.server");
     await logAudit({
@@ -317,8 +294,7 @@ export const adminUpdateUser = createServerFn({ method: "POST" })
       actorEmail: identity.email,
       action: `admin.user_${data.action}`,
       target: `users/${data.uid}`,
-      metadata: { action: data.action, uid: data.uid, amount: data.amount },
+      metadata: { action: data.action, uid: data.uid },
     });
-
     return { success: true };
   });
