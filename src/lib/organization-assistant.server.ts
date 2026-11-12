@@ -146,6 +146,18 @@ export async function answerForOrganization(input: {
     ruleVersion,
     operationId,
   });
+  void import("@/lib/analytics.server").then(({ logUsage }) =>
+    logUsage({
+      uid: membership.member.uid ?? membership.org.ownerUid,
+      feature: "organization.assistant",
+      model: used.modelId,
+      provider: used.provider,
+      inputTokens,
+      outputTokens,
+      creditsCharged,
+    }),
+  );
+
   await logActivity(
     membership.org.id,
     "assistant.answer",
