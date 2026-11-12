@@ -168,7 +168,7 @@ export async function getPublicConfiguration(): Promise<PublicConfiguration> {
       vision: (pricing as any).features_enabled?.vision !== false,
       document: (pricing as any).features_enabled?.document !== false,
     },
-    dailyFreeChatRequests: pricing.dailyLimits?.dailyFreeChatRequests ?? 5,
+    dailyFreeChatRequests: 0,
     updatedAt: pricing.updatedAt ?? null,
   };
 }
