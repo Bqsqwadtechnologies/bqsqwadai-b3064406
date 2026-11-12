@@ -484,6 +484,7 @@ type AtomicCreditMovementInput = {
   relatedTransactionId?: string;
   metadata?: string;
   requestId?: string;
+  ledgerCredits?: (before: CreditBalance, after: CreditBalance) => number;
   updateBalance: (profile: UserDoc, balance: CreditBalance) => {
     patch: Record<string, unknown>;
     after: CreditBalance;
@@ -503,7 +504,7 @@ async function applyAtomicCreditMovement(input: AtomicCreditMovementInput): Prom
         String(existing.uid ?? "") === input.uid &&
         String(existing.type ?? "") === input.type &&
         String(existing.feature ?? "") === input.feature &&
-        Number(existing.credits ?? 0) === input.credits &&
+        Number(existing.requestedCredits ?? existing.credits ?? 0) === input.credits &&
         String(existing.reference ?? "") === String(input.reference ?? "") &&
         String(existing.requestId ?? "") === String(input.requestId ?? "");
       if (sameMovement) return { patches: {}, result: readBalance(profile) };
@@ -513,7 +514,8 @@ async function applyAtomicCreditMovement(input: AtomicCreditMovementInput): Prom
     const now = new Date().toISOString();
     const ledger = {
       uid: input.uid, type: input.type, feature: input.feature,
-      credits: input.credits, balanceAfter: movement.after.total,
+      credits: input.ledgerCredits ? input.ledgerCredits(readBalance(profile), movement.after) : input.credits,
+      requestedCredits: input.credits, balanceAfter: movement.after.total,
       amount: input.amount, currency: input.currency, reference: input.reference,
       note: input.note, reason: input.reason, adminUid: input.adminUid,
       adminEmail: input.adminEmail, relatedTransactionId: input.relatedTransactionId,
@@ -915,6 +917,7 @@ export async function removeCredits(input: {
     : newId());
   const after = await applyAtomicCreditMovement({
     uid: input.uid, ledgerId, type, feature, credits: -amount,
+    ledgerCredits: (before, after) => -Math.max(0, before.total - after.total),
     note: input.note, reason: input.reason, adminUid: input.adminUid,
     adminEmail: input.adminEmail, relatedTransactionId: input.relatedTransactionId,
     updateBalance: (_profile, balance) => {
