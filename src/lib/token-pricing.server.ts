@@ -23,7 +23,7 @@ export class PricingUnavailableError extends Error {
 }
 
 function toTokenRule(row: Row): TokenRule {
-  const ratesOk = [creditsPerToken(row), cachedInputCreditsPerToken(row), outputCreditsPerToken(row)].every(
+  const ratesOk = [creditsPerToken(row), cachedInputCreditsPerToken(row), outputCreditsPerToken(row), Number(row.reasoningCreditsPerToken ?? outputCreditsPerToken(row))].every(
     (rate) => Number.isFinite(rate) && rate >= 0,
   );
   return {
@@ -37,6 +37,7 @@ function toTokenRule(row: Row): TokenRule {
     cachedInputCreditsPer1k: cachedInputCreditsPerToken(row) * 1000,
     outputCreditsPerToken: outputCreditsPerToken(row),
     outputCreditsPer1k: outputCreditsPerToken(row) * 1000,
+    reasoningCreditsPerToken: num(row.reasoningCreditsPerToken, outputCreditsPerToken(row)),
     priceConfigurationError: !ratesOk,
     inputAudioCreditsPerToken:
       typeof row.inputAudioCreditsPerToken === "number" ? row.inputAudioCreditsPerToken : undefined,
@@ -144,7 +145,7 @@ export async function listTokenRules(): Promise<TokenRule[]> {
 
 export async function saveTokenRule(rule: TokenRule): Promise<TokenRule> {
   const rates = [
-    creditsPerToken(rule), cachedInputCreditsPerToken(rule), outputCreditsPerToken(rule),
+    creditsPerToken(rule), cachedInputCreditsPerToken(rule), outputCreditsPerToken(rule), Number(rule.reasoningCreditsPerToken ?? outputCreditsPerToken(rule)),
     Number(rule.inputAudioCreditsPerToken ?? 0), Number(rule.cachedInputAudioCreditsPerToken ?? 0),
     Number(rule.outputAudioCreditsPerToken ?? 0), Number(rule.inputImageCreditsPerToken ?? 0),
     Number(rule.cachedInputImageCreditsPerToken ?? 0), Number(rule.outputImageCreditsPerToken ?? 0),
@@ -161,6 +162,7 @@ export async function saveTokenRule(rule: TokenRule): Promise<TokenRule> {
     cachedInputCreditsPer1k: cachedInputCreditsPerToken(rule) * 1000,
     outputCreditsPerToken: outputCreditsPerToken(rule),
     outputCreditsPer1k: outputCreditsPerToken(rule) * 1000,
+    reasoningCreditsPerToken: Number(rule.reasoningCreditsPerToken ?? outputCreditsPerToken(rule)),
     id, version: Math.max(1, rule.version) + (rule.id ? 1 : 0),
     effectiveFrom: rule.effectiveFrom || now(), updatedAt: now(),
   };
@@ -177,6 +179,7 @@ export async function saveTokenRule(rule: TokenRule): Promise<TokenRule> {
         inputCreditsPerToken: String(record.inputCreditsPerToken),
         cachedInputCreditsPerToken: String(record.cachedInputCreditsPerToken),
         outputCreditsPerToken: String(record.outputCreditsPerToken),
+        reasoningCreditsPerToken: String(record.reasoningCreditsPerToken),
       },
       updatedAt: new Date().toISOString(),
     } as never);
