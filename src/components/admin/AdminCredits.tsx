@@ -884,7 +884,7 @@ export function AiUsageMetering() {
                     <td className="px-2 py-2 whitespace-nowrap">
                       {new Date(row.createdAt).toLocaleString()}
                     </td>
-                    <td className="px-2 py-2"><div className="font-semibold">{row.userName || row.userId || row.uid.slice(0, 10) + "…"}</div><div className="text-muted-foreground">{row.userEmail || row.uid}</div></td>
+                    <td className="px-2 py-2"><div className="font-semibold">{row.username ? `@${row.username}` : row.userName || row.userId || row.uid.slice(0, 10) + "…"}</div><div className="text-muted-foreground">{row.userName}{row.userName && row.userEmail ? " · " : ""}{row.userEmail || row.uid}</div></td>
                     <td className="px-2 py-2 uppercase">{row.platform}</td>
                     <td className="px-2 py-2"><div>{row.feature}</div><div className="text-muted-foreground">{row.model}</div></td>
                     <td className="px-2 py-2">{row.costReported ? `${row.estimatedApiCostUsd.toFixed(6)}` : "Not reported"}</td>
