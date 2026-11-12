@@ -7,8 +7,12 @@
 ## Usage analytics
 - `usageDaily/{yyyymmdd}/shards/{n}` feature counters (no message content)
 
-## Free daily credit
-- Grant via `dailyFreeCreditGrant`; notify `notifications/{uid}/items/free_credit_*` + FCM
+## One-time welcome credits
+- Eligible Firebase Auth accounts created on/after 2026-11-12 receive exactly 2 credits once.
+- Website profile sync and Cloudflare Worker share the idempotency receipt `welcomeCreditGrants/{uid}`.
+- Ledger entry: `creditTransactions/welcome_{uid}`; permanent balance is stored in `users/{uid}.credits`.
+- Recurring `dailyFreeCredits` fields are retired, set to zero on balance access, and never replenished.
+- Existing accounts do not receive a retroactive welcome grant.
 
 ## Business vault
 - Storage paths server-only: `vault/...`
