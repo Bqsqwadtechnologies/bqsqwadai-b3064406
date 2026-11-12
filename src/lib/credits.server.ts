@@ -1679,8 +1679,8 @@ export type ProviderUsageRecord = {
   freeRequest: boolean;
   adminBypass: boolean;
   status: "completed" | "failed";
-  platform: string;
-  source: string;
+  platform?: string;
+  source?: string;
   createdAt: string;
 };
 
