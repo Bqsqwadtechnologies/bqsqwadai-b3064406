@@ -241,10 +241,10 @@ export function AdminCreditControl({
           </h3>
           <p className="mb-3 text-xs text-muted-foreground">
             {detail?.profile
-              ? `Selected account: ${detail.profile.email || detail.profile.uid}`
-              : "First search for the user above and tap Manage. Then choose the amount and gift it here."}
+              ? `Selected account: ${detail.profile.email || detail.profile.uid} · Current balance: ${formatCredits(detail.balance.total)} credits`
+              : "Search for a user and tap Manage. The Add credits and Remove credits buttons will become active for that account."}
           </p>
-          <div className="grid gap-3 sm:grid-cols-[160px_minmax(220px,1fr)_auto_auto]">
+          <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-xs font-medium text-muted-foreground">
               Number of credits
               <Input
@@ -269,20 +269,26 @@ export function AdminCreditControl({
                 className="mt-1"
               />
             </label>
-            <Button className="self-end" size="sm" variant="hero" disabled={busy || !detail?.profile} onClick={() => void adjust("grant")}>
-              Gift credits
+            <Button
+              className="h-12 w-full self-end text-sm font-bold"
+              size="lg"
+              variant="hero"
+              disabled={busy || !detail?.profile}
+              onClick={() => void adjust("grant")}
+            >
+              <Coins className="mr-2 size-4" /> ADD CREDITS
             </Button>
             <Button
-              className="self-end"
-              size="sm"
+              className="h-12 w-full self-end text-sm font-bold"
+              size="lg"
               variant="silver"
               disabled={busy || !detail?.profile}
               onClick={() => void adjust("remove")}
             >
-              Remove credits
+              REMOVE CREDITS
             </Button>
           </div>
-          {!detail?.profile && <p className="mt-2 text-xs text-muted-foreground">Gift buttons become active after you select a user with Manage.</p>}
+          {!detail?.profile && <p className="mt-2 text-xs text-muted-foreground">Both buttons are visible now and activate after you select a user with Manage.</p>}
         </div>
 
         {detail?.profile && (
