@@ -674,6 +674,7 @@ export type AdminUserSummary = {
   suspended: boolean;
   credits: number;
   subCredits: number;
+  subExpiresAt: string | null;
   createdAt: string;
 };
 
@@ -691,6 +692,7 @@ function mapUserSummary(r: Record<string, unknown>, uid?: string): AdminUserSumm
     suspended: r.suspended === true,
     credits: Number(r.credits) || 0,
     subCredits: Number(r.subCredits) || 0,
+    subExpiresAt: r.subExpiresAt ? String(r.subExpiresAt) : null,
     createdAt: String(r.createdAt ?? ""),
   };
 }
