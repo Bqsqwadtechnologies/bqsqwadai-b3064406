@@ -77,7 +77,7 @@ export function AdminCreditControl({
 
   const search = useCallback(async () => {
     if (query.trim().length < 2) {
-      toast.error("Enter at least 2 characters — email, BQ user ID, name or uid.");
+      toast.error("Enter at least 2 characters — email, Firebase UID, BQ ID, UUID, customer ID, phone or name.");
       return;
     }
     setSearching(true);
@@ -198,7 +198,7 @@ export function AdminCreditControl({
               onKeyDown={(e) => {
                 if (e.key === "Enter") void search();
               }}
-              placeholder="Search by email, BQ user ID, name or uid"
+              placeholder="Search email, Firebase UID, BQ ID, UUID, customer ID, account ID, phone or name"
               aria-label="Search users"
               className="max-w-sm"
             />
@@ -219,7 +219,7 @@ export function AdminCreditControl({
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{u.email || u.uid}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {u.fullName || "—"} · {u.userId || u.uid} · {u.subscriptionPlan}
+                      {u.fullName || "—"} · BQ ID: {u.userId || "—"} · UID: {u.uid} · {u.subscriptionPlan}
                       {u.suspended ? " · suspended" : ""}
                     </p>
                   </div>
@@ -241,7 +241,7 @@ export function AdminCreditControl({
               <Coins className="size-4 text-neon" /> {detail.profile.email || detail.profile.uid}
             </h3>
             <p className="mb-4 text-xs text-muted-foreground">
-              uid {detail.profile.uid} · BQ ID {detail.profile.userId || "—"} · plan{" "}
+              uid {detail.profile.uid} · BQ ID {detail.profile.userId || "—"} · UUID {detail.profile.externalId || "—"} · customer {detail.profile.customerId || "—"} · account {detail.profile.accountId || "—"} · plan{" "}
               {detail.balance.plan}
             </p>
 
@@ -263,12 +263,12 @@ export function AdminCreditControl({
               <Input
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder="Reason (required)"
+                placeholder="Gift reason (required)"
                 aria-label="Reason for the adjustment"
                 className="max-w-sm"
               />
               <Button size="sm" variant="hero" disabled={busy} onClick={() => void adjust("grant")}>
-                Add credits
+                Gift credits
               </Button>
               <Button
                 size="sm"
