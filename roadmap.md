@@ -1,5 +1,8 @@
 # Roadmap — Organization AI + Business AI upgrade
 
+- [ ] Cross-app AI outage: access `Bqsqwadtechnologies/Bq-sqwad-AI-app-` through GitHub, reproduce Android and website failures across Main Chat models, Live Voice/Camera and shared features; fix verified root causes without changing payment/product IDs or triggering deployment.
+- [ ] Chat waiting indicator: keep the original BQ Sqwad AI artwork unchanged, render it compactly on the AI side before each reply on Android and website, and verify the loading state.
+
 - [ ] BQ Sqwad AI 60-second commercial: use the four unchanged Android screenshots, exact brand spelling, generated-scene references, plan, scene stills, clips and final checks; resume at reference-pack creation after the earlier credit block.
 
 - [x] Android Worker credit-metadata repair: centralized masked Firestore commit writes with four regression tests on `fix/firestore-commit-update-masks` (`ec4ed0376d8c91bd230e46e373751ba0bbc775c6`); restored and verified all 17 missing daily-credit dates, final audit clean. Main unchanged; no Worker deploy, Actions run or Android changes.
