@@ -105,8 +105,19 @@ for (const item of expected) {
   if (existing) {
     if (existing.status !== "active") throw new Error(`Existing rule for ${item.model} is not active; preserving it and stopping.`);
     const differences = Object.entries(item.rates).filter(([key,value]) => Math.abs(Number(existing[key] ?? 0) - value) > Math.max(1e-12, Math.abs(value) * 1e-9));
-    if (differences.length) throw new Error(`Existing admin price differs for ${item.model}: ${JSON.stringify(differences)}. No existing rule was overwritten.`);
-    console.log(`PRESERVED ${item.model}: existing active Firestore rates match the manifest.`);
+    const approvedChanges = {
+      "gpt-5.6-luna": new Set(["reasoningCreditsPerToken"]),
+      "gpt-realtime-2.1-mini": new Set(["liveVoiceReasoningCreditsPerToken", "liveCameraReasoningCreditsPerToken"]),
+    }[item.model] || new Set();
+    const unapproved = differences.filter(([key]) => !approvedChanges.has(key));
+    if (unapproved.length) throw new Error(`Existing admin price differs for ${item.model}: ${JSON.stringify(unapproved)}. No unapproved price was overwritten.`);
+    if (differences.length) {
+      const approvedRatePatch = Object.fromEntries(differences.map(([key,value]) => [key,value]));
+      await patchDoc(`tokenPricingRules/${existing.id}`, { ...approvedRatePatch, version: Math.max(8, Number(existing.version || 0) + 1), seededDefaultVersion: 8, source: "BQ customer-approved reasoning rates", updatedAt: new Date().toISOString() });
+      console.log(`UPDATED approved reasoning rate fields only for ${item.model}: ${JSON.stringify(approvedRatePatch)}`);
+    } else {
+      console.log(`PRESERVED ${item.model}: existing active Firestore rates match the manifest.`);
+    }
   } else {
     const now = new Date().toISOString();
     const fields = {
@@ -133,8 +144,8 @@ for (const item of expected) {
 }
 if (!(marker?.fields?.applied === true && Number(marker.fields.version) >= 8)) {
   await patchDoc(MARKER, { applied: true, version: 8, source: "BQ customer credit defaults", updatedAt: new Date().toISOString() });
-  console.log("SET shared version-five marker after every model rate passed verification.");
+  console.log("SET shared version-eight marker after every model rate passed verification.");
 } else {
-  console.log("PRESERVED shared version-five marker; no admin rates were overwritten.");
+  console.log("PRESERVED shared version-eight marker; all active rates were already verified.");
 }
 console.log("SUCCESS: all nine model token-price records are active and verified. No generation prices, HeyGen settings, checkout IDs, or user balances were changed.");
