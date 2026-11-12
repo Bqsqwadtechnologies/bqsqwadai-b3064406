@@ -289,7 +289,7 @@ function CreditStore() {
   return (
     <div className="space-y-8">
       {/* Balance */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={Coins} label="Available total" value={formatCredits(balance.total)} accent className="text-white" />
         <StatCard icon={BadgeCheck} label="Permanent" value={formatCredits(balance.permanent)} />
         <StatCard
@@ -297,7 +297,7 @@ function CreditStore() {
           label={balance.subscriptionExpiresAt ? `Subscription · ${new Date(balance.subscriptionExpiresAt).toLocaleDateString()}` : "Subscription"}
           value={formatCredits(balance.subscription)}
         />
-        <StatCard icon={Zap} label="Daily allowance" value={formatCredits(balance.daily)} />
+        <StatCard icon={Gift} label="Welcome grant" value={balance.welcomeGrantReceived ? "Granted once" : "New accounts only"} />
       </div>
 
       {balance.total <= 0 && (
@@ -305,8 +305,8 @@ function CreditStore() {
           <div className="flex items-start gap-3">
             <Gift className="mt-0.5 size-4 shrink-0 text-neon" />
             <p className="text-muted-foreground">
-              <span className="font-semibold text-foreground">You have no paid credits remaining.</span>{" "}
-              If you have never purchased credits or subscribed, one daily free credit can cover one upload or one generation. Otherwise, buy credits to continue. Choose a subscription for recurring allowances.
+              <span className="font-semibold text-foreground">You have no credits remaining.</span>{" "}
+              New accounts receive two welcome credits once after registration. They do not renew daily, and existing accounts do not receive a retroactive grant. Add credits or activate a subscription to continue.
             </p>
           </div>
           <Button variant="hero" size="sm" className="shrink-0" onClick={() => setActiveTab("addons")}>
@@ -315,17 +315,15 @@ function CreditStore() {
         </div>
       )}
 
-      {/* Free allowances */}
+      {/* Separate per-feature usage limits (not credit grants) */}
       <div className="panel p-4">
-        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
-          <Zap className="size-4 text-neon" /> Free every day (resets every 24 hours)
+        <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+          <Zap className="size-4 text-neon" /> Separate daily usage limits
         </h2>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Allowance
-            label="Shared daily free credit"
-            used={balance.daily >= 1 ? 0 : 1}
-            limit={1}
-          />
+        <p className="mb-3 text-xs text-muted-foreground">
+          These are per-feature usage limits. They do not add credits to your balance or renew the one-time welcome grant.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
           <Allowance
             label="Image analysis"
             used={daily.imageAnalysis}
