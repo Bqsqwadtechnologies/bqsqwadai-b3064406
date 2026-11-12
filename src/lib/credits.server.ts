@@ -417,6 +417,11 @@ export type LedgerEntry = {
   feature: string;
   credits: number;
   balanceAfter: number;
+  balanceBefore?: number;
+  requestedCredits?: number;
+  source?: string;
+  platform?: string;
+  status?: string;
   amount?: number;
   currency?: string;
   reference?: string;
@@ -515,12 +520,13 @@ async function applyAtomicCreditMovement(input: AtomicCreditMovementInput): Prom
       if (sameMovement) return { patches: {}, result: readBalance(profile) };
       throw new Error("credit_ledger_id_conflict");
     }
-    const movement = input.updateBalance(profile, readBalance(profile));
+    const before = readBalance(profile);
+    const movement = input.updateBalance(profile, before);
     const now = new Date().toISOString();
     const ledger = {
       uid: input.uid, type: input.type, feature: input.feature,
-      credits: input.ledgerCredits ? input.ledgerCredits(readBalance(profile), movement.after) : input.credits,
-      requestedCredits: input.credits, balanceAfter: movement.after.total,
+      credits: input.ledgerCredits ? input.ledgerCredits(before, movement.after) : input.credits,
+      requestedCredits: input.credits, balanceBefore: before.total, balanceAfter: movement.after.total,
       amount: input.amount, currency: input.currency, reference: input.reference,
       note: input.note, reason: input.reason, adminUid: input.adminUid,
       adminEmail: input.adminEmail, relatedTransactionId: input.relatedTransactionId,
