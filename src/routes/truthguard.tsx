@@ -293,7 +293,7 @@ function TruthGuardPage() {
         title="Know what is true, in seconds"
         description={PRODUCT.description}
       />
-      <Section className="pt-0"><PlanWorkspaceHero workspace="truthguard" /></Section>
+      <Section className="pt-0"><PlanWorkspaceHero workspace="truthguard" planName={entitlement?.planName} planStatus={entitlement ? "Active" : user ? "Free access" : undefined} /></Section>
 
       <Section className="pt-0">
         <div className="mx-auto max-w-3xl rounded-2xl border border-border/60 bg-card/50 p-4 sm:p-6">
