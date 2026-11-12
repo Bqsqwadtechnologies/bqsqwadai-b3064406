@@ -81,7 +81,7 @@ function CreditsPage() {
           <PublicOverview
             eyebrow="Credit pricing"
             title="AI credits and subscriptions"
-            description="Credits power video generation, live camera, AI Studio and heavier AI requests. Choose a daily, weekly, monthly or yearly credit subscription."
+            description="Credits power image generation, live camera, AI tools and heavier requests. Choose a daily, weekly, monthly or yearly credit subscription."
             items={[
               { h: "100, 250, 500 or 1,000 credits", p: "Pick the credit allowance that matches how much you generate each cycle." },
               { h: "Daily, weekly, monthly, yearly", p: "Four renewal cycles, priced in USD and converted to your local currency at checkout." },
