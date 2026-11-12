@@ -1781,14 +1781,23 @@ export async function listProviderUsage(uid: string, limit = 100): Promise<Provi
 
 /** Every metered AI request, newest first — the admin usage dashboard feed. */
 export async function listAllProviderUsage(limit = 200, since?: string): Promise<ProviderUsageRecord[]> {
-  const query: Record<string, unknown> = { from: [{ collectionId: "providerUsage" }], limit };
-  if (since) {
-    query.where = {
-      fieldFilter: { field: { fieldPath: "createdAt" }, op: "GREATER_THAN_OR_EQUAL", value: { stringValue: since } },
-    };
-  }
-  const rows = await adminQuery(query);
-  return rows.map(mapProviderUsage).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const base = { from: [{ collectionId: "providerUsage" }], limit };
+  // Website writes ISO timestamps as strings; the Android Worker writes native
+  // Firestore timestamps. Query both representations or a Today filter would
+  // silently omit one platform's usage records.
+  const queries = since
+    ? [
+        { ...base, where: { fieldFilter: { field: { fieldPath: "createdAt" }, op: "GREATER_THAN_OR_EQUAL", value: { stringValue: since } } } },
+        { ...base, where: { fieldFilter: { field: { fieldPath: "createdAt" }, op: "GREATER_THAN_OR_EQUAL", value: { timestampValue: since } } } },
+      ]
+    : [base];
+  const batches = await Promise.all(queries.map((query) => adminQuery(query)));
+  const byId = new Map<string, Record<string, unknown>>();
+  for (const row of batches.flat()) byId.set(String(row.id ?? ""), row);
+  return [...byId.values()]
+    .map(mapProviderUsage)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, limit);
 }
 
 export async function listCameraSessions(limit = 300): Promise<CameraSession[]> {
