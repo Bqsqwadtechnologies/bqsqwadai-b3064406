@@ -23,7 +23,6 @@ import { getFirebaseAuth } from "@/lib/firebase";
 import { useCredits } from "@/lib/credits-context";
 import {
   generateStudioDocument,
-  generateStudioImage,
   generateStudioPdf,
   generateStudioResume,
   getStudioPrices,
