@@ -37,7 +37,7 @@ type Data = Awaited<ReturnType<typeof getMyReceipts>>;
 
 const KIND_LABEL: Record<string, string> = {
   charged: "Charged",
-  free: "Free daily request",
+  free: "Included",
   refunded: "Refunded",
   included: "Included",
 };
