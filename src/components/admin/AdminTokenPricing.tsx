@@ -29,6 +29,7 @@ const BLANK_TOKEN: TokenRule = {
   inputCreditsPerToken: 0,
   cachedInputCreditsPerToken: 0,
   outputCreditsPerToken: 0,
+  reasoningCreditsPerToken: 0.000029166666666666667,
   minimumCredits: 0,
   inputAudioCreditsPerToken: 0,
   cachedInputAudioCreditsPerToken: 0,
@@ -144,6 +145,10 @@ export function AdminTokenPricing() {
                 <option value="inactive">Inactive</option>
               </select>
             </label>
+            <label className="block text-xs">
+              <span className="text-muted-foreground">Reasoning credits per token</span>
+              <Input type="number" min={0} step="0.000000000000001" value={String(tokenDraft.reasoningCreditsPerToken ?? tokenDraft.outputCreditsPerToken ?? 0)} onChange={(e) => setTokenDraft((p) => ({ ...p, reasoningCreditsPerToken: Number(e.target.value) }))} />
+            </label>
             <Input
               value={tokenDraft.features.join(", ")}
               onChange={(e) =>
@@ -186,6 +191,7 @@ export function AdminTokenPricing() {
                           inputCreditsPerToken: creditsPerToken(tokenDraft),
                           cachedInputCreditsPerToken: cachedInputCreditsPerToken(tokenDraft),
                           outputCreditsPerToken: outputCreditsPerToken(tokenDraft),
+                          reasoningCreditsPerToken: Number(tokenDraft.reasoningCreditsPerToken ?? tokenDraft.outputCreditsPerToken ?? 0),
                           inputAudioCreditsPerToken: Number(tokenDraft.inputAudioCreditsPerToken || 0),
                           cachedInputAudioCreditsPerToken: Number(tokenDraft.cachedInputAudioCreditsPerToken || 0),
                           outputAudioCreditsPerToken: Number(tokenDraft.outputAudioCreditsPerToken || 0),
@@ -231,7 +237,7 @@ export function AdminTokenPricing() {
                   <span className="flex-1">
                     {rule.provider} · {rule.model} · {rule.customerClass ?? "all"}
                     <span className="block text-xs text-muted-foreground">
-                      Customer credits per token: input {Number.isFinite(creditsPerToken(rule)) ? creditsPerToken(rule) : "not set"} · cached {Number.isFinite(cachedInputCreditsPerToken(rule)) ? cachedInputCreditsPerToken(rule) : "not set"} · output {Number.isFinite(outputCreditsPerToken(rule)) ? outputCreditsPerToken(rule) : "not set"} · v{rule.version}
+                      Customer credits per token: input {Number.isFinite(creditsPerToken(rule)) ? creditsPerToken(rule) : "not set"} · cached {Number.isFinite(cachedInputCreditsPerToken(rule)) ? cachedInputCreditsPerToken(rule) : "not set"} · output {Number.isFinite(outputCreditsPerToken(rule)) ? outputCreditsPerToken(rule) : "not set"} · reasoning {Number.isFinite(Number(rule.reasoningCreditsPerToken)) ? Number(rule.reasoningCreditsPerToken) : "same as output"} · v{rule.version}
                     </span>
                   </span>
                   <Badge variant={rule.priceConfigurationError ? "destructive" : rule.status === "active" ? "default" : "secondary"}>{rule.priceConfigurationError ? "missing prices" : rule.status}</Badge>
