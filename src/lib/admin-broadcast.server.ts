@@ -48,7 +48,7 @@ export async function createBroadcast(
       kind: "system",
       title: record.title,
       body: record.body,
-      link: `/notifications/broadcast/${id}`,
+      link: record.link,
     }).catch(() => undefined);
     sent += 1;
   }
