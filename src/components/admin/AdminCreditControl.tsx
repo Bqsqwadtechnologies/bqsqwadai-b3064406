@@ -214,23 +214,35 @@ export function AdminCreditControl({
 
           {users.length > 0 && (
             <ul className="mt-4 divide-y divide-border/40 text-sm">
-              {users.map((u) => (
-                <li key={u.uid} className="flex flex-wrap items-center gap-3 py-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{u.email || u.uid}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {u.fullName || "—"} · BQ ID: {u.userId || "—"} · UID: {u.uid} · {u.subscriptionPlan}
-                      {u.suspended ? " · suspended" : ""}
-                    </p>
-                  </div>
-                  <span className="text-xs text-muted-foreground">
-                    {(u.credits + u.subCredits).toLocaleString()} credits
-                  </span>
-                  <Button size="sm" variant="silver" onClick={() => void open(u.uid)}>
-                    Manage
-                  </Button>
-                </li>
-              ))}
+              {users.map((u) => {
+                const activeSubscription = u.subExpiresAt && Date.parse(u.subExpiresAt) > Date.now()
+                  ? u.subCredits
+                  : 0;
+                const availableCredits = u.credits + activeSubscription;
+                const expiredSubscription = Math.max(0, u.subCredits - activeSubscription);
+                return (
+                  <li key={u.uid} className="flex flex-wrap items-center gap-3 py-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{u.email || u.uid}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {u.fullName || "—"} · BQ ID: {u.userId || "—"} · UID: {u.uid} · {u.subscriptionPlan}
+                        {u.suspended ? " · suspended" : ""}
+                      </p>
+                    </div>
+                    <div className="text-right text-xs">
+                      <p className="font-semibold">{formatCredits(availableCredits)} available</p>
+                      <p className="text-muted-foreground">
+                        {formatCredits(u.credits)} permanent
+                        {activeSubscription > 0 ? ` · ${formatCredits(activeSubscription)} active subscription` : ""}
+                        {expiredSubscription > 0 ? ` · ${formatCredits(expiredSubscription)} expired subscription` : ""}
+                      </p>
+                    </div>
+                    <Button size="sm" variant="silver" onClick={() => void open(u.uid)}>
+                      Manage
+                    </Button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
