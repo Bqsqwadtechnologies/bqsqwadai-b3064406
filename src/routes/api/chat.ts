@@ -414,13 +414,23 @@ export const Route = createFileRoute("/api/chat")({
               });
               estimatedCost = Math.max(estimatedCost, fallbackCost.credits);
             }
-            const reservation = await reserveChatCredits({
-              uid,
-              estimatedCost,
-              requestId: ctx.requestId,
-              modelId: MODEL_ID,
-              purchasedOnly: modelKey === "bq-codron",
-            });
+            let reservation: Awaited<ReturnType<typeof reserveChatCredits>>;
+            try {
+              reservation = await reserveChatCredits({
+                uid,
+                estimatedCost,
+                requestId: ctx.requestId,
+                modelId: MODEL_ID,
+                purchasedOnly: modelKey === "bq-codron",
+              });
+            } catch (e) {
+              const { INSUFFICIENT_CREDITS_MESSAGE } = await import("@/lib/credits.server");
+              if (e instanceof Error && e.message === INSUFFICIENT_CREDITS_MESSAGE) {
+                logTrace(ctx, "Insufficient credits", { uid });
+                return new Response(INSUFFICIENT_CREDITS_MESSAGE, { status: 402 });
+              }
+              throw e;
+            }
 
             if (!reservation.reservationId) {
               logTrace(ctx, "Insufficient credits", { uid });
