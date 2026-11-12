@@ -149,6 +149,8 @@ export type CreditBalance = {
   trial: number;
   daily: number;
   total: number;
+  /** True only for purchased/active subscription credits, not welcome credits. */
+  hasPurchasedCredits: boolean;
   subscriptionExpiresAt: string | null;
   trialExpiresAt: string | null;
   dailyDate: string;
@@ -172,12 +174,9 @@ export function roundCredits(value: number): number {
   return Math.round(value * 10_000_000) / 10_000_000;
 }
 
-/**
- * Retired. BQ Sqwad AI grants no welcome, promotional or bonus credits: the
- * free tier is the server-controlled daily free AI request allowance, and every
- * credit belongs to an active subscription plan.
- */
-export const SIGNUP_BONUS_CREDITS = 0;
+/** New accounts receive two permanent welcome credits exactly once. */
+export const SIGNUP_BONUS_CREDITS = 2;
+const WELCOME_CREDIT_POLICY_START = Date.parse("2026-11-12T00:00:00.000Z");
 
 function isAdminProfile(profile: UserDoc | null): boolean {
   if (!profile) return false;
@@ -214,7 +213,7 @@ function readBalance(profile: UserDoc | null): CreditBalance {
   if (isAdminProfile(profile)) {
     return {
       permanent: ADMIN_CREDITS, subscription: 0, trial: 0, daily: 0,
-      total: ADMIN_CREDITS, subscriptionExpiresAt: null, trialExpiresAt: null,
+      total: ADMIN_CREDITS, hasPurchasedCredits: true, subscriptionExpiresAt: null, trialExpiresAt: null,
       dailyDate: "", dailyFreeCreditsTimeZone: DEFAULT_FREE_CREDIT_TIME_ZONE,
       dailyFreeCreditsRenewalTime: "00:00", plan: "admin",
     };
@@ -228,30 +227,27 @@ function readBalance(profile: UserDoc | null): CreditBalance {
   const trial = 0;
   const zone = String(profile?.dailyFreeCreditsTimeZone || DEFAULT_FREE_CREDIT_TIME_ZONE);
   const renewalTime = String(profile?.dailyFreeCreditsRenewalTime || "00:00");
-  const dailyDate = String(profile?.dailyFreeCreditsDate || "");
-  const today = dailyCreditDateKey(new Date(now), zone, renewalTime);
-  const daily = dailyDate === today ? Math.max(0, Number(profile?.dailyFreeCredits) || 0) : 0;
+  const daily = 0;
+  const hasPurchasedCredits = profile?.hasEverPurchasedCredits === true ||
+    subscription > 0 || (permanent > 0 && !profile?.welcomeCreditsGrantedAt);
   return {
     permanent, subscription, trial, daily,
-    total: permanent + subscription + trial + daily,
+    total: permanent + subscription,
+    hasPurchasedCredits,
     subscriptionExpiresAt: live ? expiresAt : null,
     trialExpiresAt: null,
-    dailyDate, dailyFreeCreditsTimeZone: zone,
+    dailyDate: "", dailyFreeCreditsTimeZone: zone,
     dailyFreeCreditsRenewalTime: renewalTime,
     plan: String(profile?.subscriptionPlan ?? "free"),
   };
 }
 /** One date-scoped allowance shared with the native account, never a trial grant. */
 async function ensureSharedAllowances(uid: string): Promise<void> {
-  const [config, profile] = await Promise.all([
-    adminGetDoc("adminAdvancedOptions/daily_free_credits_config"), adminGetDoc(`users/${uid}`),
-  ]);
+  const profile = await adminGetDoc(`users/${uid}`);
   if (!profile) throw new Error("Account not found.");
-  const enabled = config == null || config.enabled === true;
   let hasPaidHistory = profile.hasEverPurchasedCredits === true || profile.hasEverSubscribed === true ||
     (String(profile.subscriptionPlan || "free").toLowerCase() !== "free" && String(profile.subscriptionPlan || "").length > 0);
-  let historyChecked = hasPaidHistory || profile.dailyFreeCreditsEligibilityChecked === true;
-  if (!hasPaidHistory && !historyChecked) {
+  if (!hasPaidHistory && profile.dailyFreeCreditsEligibilityChecked !== true) {
     try {
       const [purchases, playPurchases] = await Promise.all([
         adminQuery({ from: [{ collectionId: "purchases" }], where: { fieldFilter: { field: { fieldPath: "uid" }, op: "EQUAL", value: { stringValue: uid } } }, limit: 20 }),
@@ -259,26 +255,20 @@ async function ensureSharedAllowances(uid: string): Promise<void> {
       ]);
       hasPaidHistory = purchases.some((p) => p.status === "completed" && ["package", "subscription"].includes(String(p.kind || ""))) ||
         playPurchases.some((p) => p.verified === true && ["inapp", "subs"].includes(String(p.productType || "")));
-      historyChecked = true;
-    } catch { /* Legacy purchase history may not be indexed; current paid markers remain authoritative. */ }
+    } catch { /* Existing paid markers remain authoritative if history is unavailable. */ }
   }
-  const zone = String(config?.timeZone || profile.dailyFreeCreditsTimeZone || DEFAULT_FREE_CREDIT_TIME_ZONE);
-  const renewal = String(config?.renewalTime || profile.dailyFreeCreditsRenewalTime || "00:00");
-  const now = new Date();
-  const today = dailyCreditDateKey(now, zone, renewal);
   await adminUpdateAtomic(`users/${uid}`, current => {
     if (!current) throw new Error("Account not found.");
-    const reset = String(current.dailyFreeCreditsDate || "") !== today;
-    // A timezone edit alone must never replenish a spent allowance.
-    const configuredCredits = Number(config?.credits ?? 1);
-    const grantAmount = Number.isFinite(configuredCredits) ? Math.min(1, Math.max(0, configuredCredits)) : 1;
-    const everPaid = current.hasEverPurchasedCredits === true || current.hasEverSubscribed === true ||
-      (String(current.subscriptionPlan || "free").toLowerCase() !== "free" && String(current.subscriptionPlan || "").length > 0);
-    const eligible = historyChecked && !hasPaidHistory && !everPaid;
-    const daily = enabled && eligible ? (reset ? grantAmount : Math.min(grantAmount, Math.max(0, Number(current.dailyFreeCredits) || 0))) : 0;
-    return { patch: { ...(hasPaidHistory ? { hasEverPurchasedCredits: true } : {}), dailyFreeCreditsEligibilityChecked: historyChecked, dailyFreeCredits: daily, dailyFreeCreditsDate: today,
-      dailyFreeCreditsTimeZone: zone, dailyFreeCreditsRenewalTime: renewal,
-      ...(reset && enabled ? { dailyFreeCreditsGrantedAt: now.toISOString() } : {}) }, result: true };
+    return {
+      patch: {
+        dailyFreeCredits: 0,
+        dailyFreeCreditsDate: "",
+        dailyFreeCreditsRetiredAt: current.dailyFreeCreditsRetiredAt || new Date().toISOString(),
+        dailyFreeCreditsEligibilityChecked: true,
+        ...(hasPaidHistory ? { hasEverPurchasedCredits: true } : {}),
+      },
+      result: undefined,
+    };
   });
 }
 
@@ -316,14 +306,72 @@ export async function verifyCredits(input: {
 }
 
 /**
- * No-op, kept so existing call sites stay valid.
- *
- * Bonus / welcome credits do not exist in BQ Sqwad AI. Accounts without a
- * subscription use the server-controlled daily free AI request allowance, and
- * accounts already holding historical grants keep them untouched.
+ * Grant the fixed two-credit welcome balance only to Firebase Auth accounts
+ * created after the policy rollout. The shared receipt and ledger are written
+ * atomically so website and Worker claims cannot double-grant the same user.
  */
-export async function ensureSignupBonus(_uid: string): Promise<void> {
-  return;
+export async function ensureSignupBonus(input: {
+  uid: string;
+  createdAt: string | null;
+  email?: string | null;
+}): Promise<CreditBalance> {
+  const createdAtMs = Number(input.createdAt) > 0
+    ? Number(input.createdAt)
+    : Date.parse(String(input.createdAt || ""));
+  if (!Number.isFinite(createdAtMs) || createdAtMs < WELCOME_CREDIT_POLICY_START) {
+    return getBalance(input.uid);
+  }
+  const userPath = `users/${input.uid}`;
+  const grantPath = `welcomeCreditGrants/${input.uid}`;
+  const ledgerPath = `creditTransactions/welcome_${input.uid}`;
+  await adminAtomicDocuments([userPath, grantPath, ledgerPath], (docs) => {
+    const profile = docs[userPath];
+    if (docs[grantPath] || profile?.welcomeCreditsGrantedAt || isAdminProfile(profile)) {
+      return { patches: {}, result: false };
+    }
+    const before = readBalance(profile);
+    const nextPermanent = roundCredits(before.permanent + SIGNUP_BONUS_CREDITS);
+    const now = new Date().toISOString();
+    return {
+      patches: {
+        [userPath]: {
+          credits: nextPermanent,
+          dailyFreeCredits: 0,
+          dailyFreeCreditsDate: "",
+          dailyFreeCreditsRetiredAt: now,
+          welcomeCreditsGrantedAt: now,
+          welcomeCreditPolicyVersion: 1,
+          subscriptionPlan: String(profile?.subscriptionPlan || "free"),
+          email: String(profile?.email || input.email || ""),
+          ...(!profile?.createdAt ? { createdAt: new Date(createdAtMs).toISOString() } : {}),
+          updatedAt: now,
+        },
+        [grantPath]: {
+          uid: input.uid,
+          credits: SIGNUP_BONUS_CREDITS,
+          policyVersion: 1,
+          authCreatedAt: new Date(createdAtMs).toISOString(),
+          grantedAt: now,
+          source: "new_account_signup",
+        },
+        [ledgerPath]: {
+          uid: input.uid,
+          type: "grant",
+          feature: "welcome_credit",
+          credits: SIGNUP_BONUS_CREDITS,
+          balanceBefore: before.permanent + before.subscription,
+          balanceAfter: before.permanent + before.subscription + SIGNUP_BONUS_CREDITS,
+          note: "One-time new-account welcome credits",
+          source: "system",
+          platform: "shared",
+          policyVersion: 1,
+          createdAt: now,
+        },
+      },
+      result: true,
+    };
+  });
+  return getBalance(input.uid);
 }
 
 /**
@@ -721,58 +769,14 @@ export async function spendCredits(input: {
  * Spend exactly one shared daily free credit on one eligible operation.
  * The daily credit is a real account-balance deduction, not just a usage counter.
  */
-export async function spendDailyFreeCredit(input: { uid: string; feature: string; note?: string }): Promise<CreditBalance> {
-  await ensureSharedAllowances(input.uid);
-  const profile = await adminGetDoc(`users/${input.uid}`);
-  if (!profile) throw new Error("Account not found.");
-  if (isAdminProfile(profile)) return readBalance(profile);
-  const after = await adminUpdateAtomic(`users/${input.uid}`, current => {
-    if (!current) throw new Error("Account not found.");
-    if (current.suspended === true) throw new Error("Your account is suspended.");
-    const everPaid = current.hasEverPurchasedCredits === true || current.hasEverSubscribed === true ||
-      (String(current.subscriptionPlan || "free").toLowerCase() !== "free" && String(current.subscriptionPlan || "").length > 0);
-    if (everPaid) throw new Error("You need purchased credits to use this feature. Visit the Credit Store to top up.");
-    const live = readBalance(current);
-    if (live.daily < 1) throw new Error("You’ve used your free credit for today. Your free credit refreshes tomorrow. Buy credits to continue.");
-    const next: CreditBalance = { ...live, daily: roundCredits(live.daily - 1), total: roundCredits(live.total - 1) };
-    return { patch: { dailyFreeCredits: next.daily, dailyFreeCreditsDate: live.dailyDate, updatedAt: new Date().toISOString() }, result: next };
-  });
-  await writeLedger({
-    uid: input.uid, type: "usage", feature: input.feature, credits: -1,
-    balanceAfter: after.total, note: input.note ?? "Daily free credit used",
-    metadata: JSON.stringify({ bucket: "dailyFreeCredits", dailyDate: after.dailyDate }).slice(0, 1000),
-  });
-  return after;
+/** Retired compatibility API: daily free credits can no longer be spent. */
+export async function spendDailyFreeCredit(_input: { uid: string; feature: string; note?: string }): Promise<CreditBalance> {
+  throw new Error("Daily free credits have ended. Use your one-time welcome credits or add credits to continue.");
 }
 
-/** Restore the shared daily free credit when a generation fails before delivery. */
-export async function refundDailyFreeCredit(input: { uid: string; feature: string; note?: string }): Promise<void> {
-  await ensureSharedAllowances(input.uid);
-  const profile = await adminGetDoc(`users/${input.uid}`);
-  if (!profile || isAdminProfile(profile)) return;
-  const config = await adminGetDoc("adminAdvancedOptions/daily_free_credits_config");
-  const freeCreditEnabled = config == null || config.enabled === true;
-  const configuredDailyCredits = Number(config?.credits ?? 1);
-  if (!freeCreditEnabled || !Number.isFinite(configuredDailyCredits) || configuredDailyCredits < 1) return;
-  const restored = await adminUpdateAtomic(`users/${input.uid}`, current => {
-    if (!current) return { patch: {}, result: false };
-    const everPaid = current.hasEverPurchasedCredits === true || current.hasEverSubscribed === true ||
-      (String(current.subscriptionPlan || "free").toLowerCase() !== "free" && String(current.subscriptionPlan || "").length > 0);
-    if (everPaid || String(current.dailyFreeCreditsDate || "") !== String(profile.dailyFreeCreditsDate || "")) {
-      return { patch: {}, result: false };
-    }
-    const live = readBalance(current);
-    if (live.daily >= 1) return { patch: {}, result: false };
-    return { patch: { dailyFreeCredits: 1, dailyFreeCreditsDate: live.dailyDate, updatedAt: new Date().toISOString() }, result: true };
-  });
-  if (restored) {
-    const balance = await getBalance(input.uid);
-    await writeLedger({
-      uid: input.uid, type: "refund", feature: input.feature, credits: 1,
-      balanceAfter: balance.total, note: input.note ?? "Daily free credit returned after failed generation",
-      metadata: JSON.stringify({ bucket: "dailyFreeCredits", dailyDate: balance.dailyDate }).slice(0, 1000),
-    });
-  }
+/** Daily-free credits are retired; failed operations have no daily bucket to restore. */
+export async function refundDailyFreeCredit(_input: { uid: string; feature: string; note?: string }): Promise<void> {
+  return;
 }
 
 /** Add permanent (never-expiring) credits. */
@@ -1434,7 +1438,7 @@ export async function estimateChatCost(input: {
   // A plan with active included chat access is a paid customer even if its
   // current subscription-credit bucket happens to be empty.
   const customerClass =
-    balance.permanent > 0 || balance.subscription > 0 || Boolean(balance.subscriptionExpiresAt) || planIncluded
+    balance.hasPurchasedCredits || Boolean(balance.subscriptionExpiresAt) || planIncluded
       ? "paid"
       : "free";
   const quote = await priceProviderTokens({
@@ -1544,7 +1548,7 @@ export async function reserveChatCredits(input: {
     if (docs[path]) throw Object.assign(new Error("This chat request was already received. Wait for it to finish; do not resend it."), { status: 409 });
     const balance = readBalance({ ...current, isAdmin: false, role: "user", email: "", uid: "" });
     const paidCredits = balance.subscription + balance.permanent;
-    const paidEligible = paidCredits > 0 || Boolean(balance.subscriptionExpiresAt) || planIncluded;
+    const paidEligible = balance.hasPurchasedCredits || Boolean(balance.subscriptionExpiresAt) || planIncluded;
     const existingIpClaim = websiteIpClaimPath ? docs[websiteIpClaimPath] : null;
     const ipAllowed = Boolean(websiteIpClaimPath) && (!existingIpClaim || String(existingIpClaim.uid || "") === input.uid);
     const dailyAllowed = isFreeModel && !input.purchasedOnly && !paidEligible && ipAllowed;
