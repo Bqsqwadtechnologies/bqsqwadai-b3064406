@@ -105,10 +105,9 @@ export const syncUserProfile = createServerFn({ method: "POST" })
         voiceId: DEFAULT_VOICE_ID,
       };
       await admin.adminSetDoc(path, profile, false);
-      // Seed the universal, one-time welcome grant via the shared, idempotent
-      // helper so the ledger/audit trail stays consistent and the bonus can
-      // never be double-granted (ensureSignupBonus is a no-op on later calls).
-      // No-op: BQ Sqwad AI grants no welcome or bonus credits.
+      const createdAt = await admin.getAuthAccountCreatedAt(data.idToken);
+      const creditService = await import("./credits.server");
+      await creditService.ensureSignupBonus({ uid: user.uid, email: user.email, createdAt });
       const seeded = await admin.adminGetDoc(path);
       return {
         ...profile,
@@ -132,7 +131,11 @@ export const syncUserProfile = createServerFn({ method: "POST" })
     if (data.country) patch.country = data.country;
     if (data.photoURL) patch.profilePhoto = data.photoURL;
     await admin.adminSetDoc(path, patch);
-    return { ...existing, ...patch, lastLogin: now.toISOString() };
+    const createdAt = await admin.getAuthAccountCreatedAt(data.idToken);
+    const creditService = await import("./credits.server");
+    await creditService.ensureSignupBonus({ uid: user.uid, email: user.email, createdAt });
+    const refreshed = await admin.adminGetDoc(path);
+    return { ...existing, ...patch, ...refreshed, lastLogin: now.toISOString() };
   });
 
 export const getMyProfile = createServerFn({ method: "POST" })
