@@ -37,8 +37,10 @@ const cache = new Map<string, { on: boolean; at: number }>();
 
 export async function planTestOn(uid: string): Promise<boolean> {
   const hit = cache.get(uid);
-  if (hit && Date.now() - hit.at < 10_000) return hit.on;
-  const row = await adminGetDoc(`adminPlanTest/${uid}`).catch(() => null);
+  if (hit && Date.now() - hit.at < 1_000) return hit.on;
+  // Fail closed if the authoritative flag cannot be read. A store outage must
+  // never silently restore the administrator's all-products bypass.
+  const row = await adminGetDoc(`adminPlanTest/${uid}`);
   const on = row?.enabled === true;
   cache.set(uid, { on, at: Date.now() });
   return on;
