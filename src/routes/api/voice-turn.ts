@@ -217,6 +217,7 @@ export const Route = createFileRoute("/api/voice-turn")({
                 const outputDetails = usage?.outputTokenDetails || {};
                 const inputTokens = Math.max(0, Number(usage?.inputTokens ?? 0));
                 const outputTokens = Math.max(0, Number(usage?.outputTokens ?? 0));
+                const reasoningTokens = Math.max(0, Number(outputDetails.reasoningTokens ?? outputDetails.reasoning_tokens ?? usage?.reasoningTokens ?? usage?.reasoning_tokens ?? 0));
                 const cachedInputTokens = Math.max(0, Number(inputDetails.cacheReadTokens ?? inputDetails.cachedTokens ?? 0));
                 const audioInputTokens = Math.max(0, Number(inputDetails.audioTokens ?? usage?.inputAudioTokens ?? 0));
                 const audioOutputTokens = Math.max(0, Number(outputDetails.audioTokens ?? usage?.outputAudioTokens ?? 0));
@@ -230,6 +231,7 @@ export const Route = createFileRoute("/api/voice-turn")({
                   customerClass: profile?.customerClass === "free" ? "free" : "paid",
                   inputTokens,
                   outputTokens,
+                  reasoningTokens,
                   cachedInputTokens,
                   audioInputTokens,
                   audioOutputTokens,
@@ -252,6 +254,7 @@ export const Route = createFileRoute("/api/voice-turn")({
                       ruleVersion: measured.ruleVersion,
                       inputTokens,
                       outputTokens,
+                      reasoningTokens,
                       cachedInputTokens,
                       audioInputTokens,
                       audioOutputTokens,
