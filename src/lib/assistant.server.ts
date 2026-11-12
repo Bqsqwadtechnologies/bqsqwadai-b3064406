@@ -204,6 +204,7 @@ export async function runAssistant(options: AssistantRunOptions): Promise<Assist
             uid: options.uid ?? null,
             feature: options.feature,
             model: candidate.modelId,
+            platform: "web",
             inputTokens,
             outputTokens,
           }),
