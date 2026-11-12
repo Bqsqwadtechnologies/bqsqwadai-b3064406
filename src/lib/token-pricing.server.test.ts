@@ -82,8 +82,8 @@ describe("BQ credit pricing and separate search prices", () => {
     expect(image?.outputImageCreditsPerToken).toBeCloseTo(0.00175, 15);
     expect(Object.keys(image || {}).some(key => /UsdPer(Million|Token)$/i.test(key))).toBe(false);
     expect(mocks.set).toHaveBeenCalledWith(
-      "adminAdvancedOptions/bq_token_credit_pricing_defaults_v5",
-      expect.objectContaining({ applied: true, version: 5 }),
+      "adminAdvancedOptions/bq_token_credit_pricing_defaults_v8",
+      expect.objectContaining({ applied: true, version: 8 }),
     );
   });
   it("preserves seven decimal places for generation credit prices", async () => {
