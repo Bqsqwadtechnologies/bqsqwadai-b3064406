@@ -22,12 +22,6 @@ const attachments = z
   .max(100) // Increased to allow dynamic limit based on credits
   .default([]);
 
-const imageInput = auth.extend({
-  prompt: z.string().trim().min(3).max(1200),
-  quality: z.enum(["standard", "hd", "4k"]).default("standard"),
-  attachments,
-});
-
 const musicInput = auth.extend({
   prompt: z.string().trim().min(3).max(600),
   mode: z.enum(["song", "background", "instrumental", "sfx"]).default("song"),
@@ -144,13 +138,6 @@ const documentInput = auth.extend({
   expand: z.boolean().default(true),
   attachments,
 });
-
-export const generateStudioImage = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => imageInput.parse(data))
-  .handler(async ({ data }) => {
-    const { runImageGeneration } = await import("@/lib/studio-actions.server");
-    return runImageGeneration(data);
-  });
 
 export const generateStudioMusic = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => musicInput.parse(data))
