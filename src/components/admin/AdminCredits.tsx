@@ -802,13 +802,19 @@ function AiUsageMetering() {
     setBusy(true);
     try {
       const idToken = await current.getIdToken();
-      setData(await adminAiUsageLog({ data: { idToken, limit: 200 } }));
+      const now = new Date();
+      const since = period === "today"
+        ? new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString()
+        : period === "7d"
+          ? new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString()
+          : undefined;
+      setData(await adminAiUsageLog({ data: { idToken, limit: 500, ...(since ? { since } : {}) } }));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not load AI usage.");
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [period]);
 
   useEffect(() => {
     void load();
