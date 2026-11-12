@@ -52,7 +52,7 @@ vi.mock("@/lib/admin-plan-switch.server", () => ({ adminBypass: async () => fals
 vi.mock("@/lib/guard.server", () => ({ callerIp: async () => null }));
 vi.mock("@/lib/audit.server", () => ({ logAudit: async () => undefined }));
 
-import { reserveChatCredits, settleChatReservation } from "./credits.server";
+import { ensureSignupBonus, getBalance, reserveChatCredits, settleChatReservation } from "./credits.server";
 
 const USER = "users/user-a";
 const RESERVATION = "chatReservations/res-1";
@@ -223,5 +223,48 @@ describe("chat reservation charges the estimate, never one credit", () => {
     expect(reserveRows).toHaveLength(1);
     expect(reserveRows[0].credits).toBe(-0.04);
     expect(reserveRows.some((row) => Number(row.credits) === -1)).toBe(false);
+  });
+});
+
+
+describe("one-time welcome credit migration", () => {
+  it("grants exactly two credits once to a newly-created account", async () => {
+    const createdAt = "2026-11-12T00:00:00.000Z";
+    const first = await ensureSignupBonus({ uid: "new-user", email: "new@example.com", createdAt });
+    expect(first.permanent).toBe(2);
+    expect(first.daily).toBe(0);
+    expect(store.docs["welcomeCreditGrants/new-user"]).toMatchObject({ uid: "new-user", credits: 2, policyVersion: 1 });
+    expect(store.docs["creditTransactions/welcome_new-user"]).toMatchObject({
+      uid: "new-user", type: "grant", feature: "welcome_credit", credits: 2,
+    });
+
+    const second = await ensureSignupBonus({ uid: "new-user", email: "new@example.com", createdAt });
+    expect(second.permanent).toBe(2);
+    expect(store.docs["creditTransactions/welcome_new-user"]).toMatchObject({ credits: 2 });
+  });
+
+  it("does not grant welcome credits to accounts created before rollout", async () => {
+    store.docs["users/old-user"] = {
+      uid: "old-user", email: "old@example.com", subscriptionPlan: "free",
+      credits: 0, subCredits: 0, dailyFreeCredits: 1, dailyFreeCreditsDate: "2026-11-12",
+    };
+    const balance = await ensureSignupBonus({
+      uid: "old-user", email: "old@example.com", createdAt: "2026-11-11T23:59:59.000Z",
+    });
+    expect(balance.permanent).toBe(0);
+    expect(balance.daily).toBe(0);
+    expect(store.docs["users/old-user"]?.dailyFreeCredits).toBe(0);
+    expect(store.docs["welcomeCreditGrants/old-user"]).toBeUndefined();
+  });
+
+  it("never exposes a legacy daily balance as spendable", async () => {
+    store.docs["users/legacy-user"] = {
+      uid: "legacy-user", email: "legacy@example.com", subscriptionPlan: "free",
+      credits: 0.25, subCredits: 0, dailyFreeCredits: 9, dailyFreeCreditsDate: "2026-11-12",
+    };
+    const balance = await getBalance("legacy-user");
+    expect(balance.total).toBe(0.25);
+    expect(balance.daily).toBe(0);
+    expect(store.docs["users/legacy-user"]?.dailyFreeCredits).toBe(0);
   });
 });
