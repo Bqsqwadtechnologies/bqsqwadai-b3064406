@@ -78,14 +78,14 @@ function toGenerationRule(row: Row): GenerationRule {
 
 
 const TOKEN_CREDIT_DEFAULTS = [
-  { id: "default-openai-gpt-6-luna", model: "gpt-6-luna", inputCreditsPerToken: 0.000005833333333333333, cachedInputCreditsPerToken: 0.0000005833333333333333, outputCreditsPerToken: 0.000029166666666666667 },
-  { id: "default-openai-gpt-5-6-luna", model: "gpt-5.6-luna", inputCreditsPerToken: 0.000011666666666666668, cachedInputCreditsPerToken: 0.0000011666666666666668, outputCreditsPerToken: 0.00007 },
-  { id: "default-openai-gpt-image-2-5-sunburst", model: "gpt-image-2.5-sunburst", inputCreditsPerToken: 0.0002916666666666667, cachedInputCreditsPerToken: 0.00007291666666666667, outputCreditsPerToken: 0, inputImageCreditsPerToken: 0.00046666666666666666, cachedInputImageCreditsPerToken: 0.00011666666666666667, outputImageCreditsPerToken: 0.00175 },
-  { id: "default-openai-gpt-realtime-2-1-mini", model: "gpt-realtime-2.1-mini", inputCreditsPerToken: 0.000035, cachedInputCreditsPerToken: 0.0000035, outputCreditsPerToken: 0.00014, inputAudioCreditsPerToken: 0.0005833333333333334, cachedInputAudioCreditsPerToken: 0.0000175, outputAudioCreditsPerToken: 0.0011666666666666668, inputImageCreditsPerToken: 0.00004666666666666667, cachedInputImageCreditsPerToken: 0.000004666666666666667 },
-  { id: "default-openai-gpt-image-1-mini", model: "gpt-image-1-mini", inputCreditsPerToken: 0.00011666666666666667, cachedInputCreditsPerToken: 0.000011666666666666668, outputCreditsPerToken: 0.00046666666666666666, inputImageCreditsPerToken: 0.00014583333333333335, cachedInputImageCreditsPerToken: 0.000014583333333333333, outputImageCreditsPerToken: 0.00046666666666666666 },
-  { id: "default-openai-gpt-4o-mini-transcribe", model: "gpt-4o-mini-transcribe", inputCreditsPerToken: 0, cachedInputCreditsPerToken: 0, outputCreditsPerToken: 0.0002916666666666667, inputAudioCreditsPerToken: 0.00007291666666666667 },
-  { id: "default-openai-gpt-4o-mini-tts", model: "gpt-4o-mini-tts", inputCreditsPerToken: 0.000035, cachedInputCreditsPerToken: 0.000035, outputCreditsPerToken: 0, outputAudioCreditsPerToken: 0.0007 },
-  { id: "default-openai-text-embedding-3-small", model: "text-embedding-3-small", inputCreditsPerToken: 0.0000011666666666666668, cachedInputCreditsPerToken: 0.0000011666666666666668, outputCreditsPerToken: 0 },
+  { id: "default-openai-gpt-6-luna", model: "gpt-6-luna", inputCreditsPerToken: 0.000005833333333333333, cachedInputCreditsPerToken: 0.0000005833333333333333, outputCreditsPerToken: 0.000029166666666666667, reasoningCreditsPerToken: 0.000029166666666666667 },
+  { id: "default-openai-gpt-5-6-luna", model: "gpt-5.6-luna", inputCreditsPerToken: 0.000011666666666666668, cachedInputCreditsPerToken: 0.0000011666666666666668, outputCreditsPerToken: 0.00007, reasoningCreditsPerToken: 0.00007 },
+  { id: "default-openai-gpt-image-2-5-sunburst", model: "gpt-image-2.5-sunburst", inputCreditsPerToken: 0.0002916666666666667, cachedInputCreditsPerToken: 0.00007291666666666667, outputCreditsPerToken: 0, reasoningCreditsPerToken: 0, inputImageCreditsPerToken: 0.00046666666666666666, cachedInputImageCreditsPerToken: 0.00011666666666666667, outputImageCreditsPerToken: 0.00175 },
+  { id: "default-openai-gpt-realtime-2-1-mini", model: "gpt-realtime-2.1-mini", inputCreditsPerToken: 0.000035, cachedInputCreditsPerToken: 0.0000035, outputCreditsPerToken: 0.00014, reasoningCreditsPerToken: 0.00014, inputAudioCreditsPerToken: 0.0005833333333333334, cachedInputAudioCreditsPerToken: 0.0000175, outputAudioCreditsPerToken: 0.0011666666666666668, inputImageCreditsPerToken: 0.00004666666666666667, cachedInputImageCreditsPerToken: 0.000004666666666666667 },
+  { id: "default-openai-gpt-image-1-mini", model: "gpt-image-1-mini", inputCreditsPerToken: 0.00011666666666666667, cachedInputCreditsPerToken: 0.000011666666666666668, outputCreditsPerToken: 0.00046666666666666666, reasoningCreditsPerToken: 0.00046666666666666666, inputImageCreditsPerToken: 0.00014583333333333335, cachedInputImageCreditsPerToken: 0.000014583333333333333, outputImageCreditsPerToken: 0.00046666666666666666 },
+  { id: "default-openai-gpt-4o-mini-transcribe", model: "gpt-4o-mini-transcribe", inputCreditsPerToken: 0, cachedInputCreditsPerToken: 0, outputCreditsPerToken: 0.0002916666666666667, reasoningCreditsPerToken: 0.0002916666666666667, inputAudioCreditsPerToken: 0.00007291666666666667 },
+  { id: "default-openai-gpt-4o-mini-tts", model: "gpt-4o-mini-tts", inputCreditsPerToken: 0.000035, cachedInputCreditsPerToken: 0.000035, outputCreditsPerToken: 0, reasoningCreditsPerToken: 0, outputAudioCreditsPerToken: 0.0007 },
+  { id: "default-openai-text-embedding-3-small", model: "text-embedding-3-small", inputCreditsPerToken: 0.0000011666666666666668, cachedInputCreditsPerToken: 0.0000011666666666666668, outputCreditsPerToken: 0, reasoningCreditsPerToken: 0 },
   { id: "default-openai-omni-moderation-latest", model: "omni-moderation-latest", inputCreditsPerToken: 0.00001, cachedInputCreditsPerToken: 0.00001, outputCreditsPerToken: 0 }
 ] as const;
 
@@ -109,7 +109,7 @@ async function stripLegacyPricingFieldsOnce(): Promise<void> {
 
 async function ensureMainChatTokenDefaults(): Promise<void> {
   await stripLegacyPricingFieldsOnce();
-  const markerPath = "adminAdvancedOptions/bq_token_credit_pricing_defaults_v5";
+  const markerPath = "adminAdvancedOptions/bq_token_credit_pricing_defaults_v6";
   const marker = await adminGetDoc(markerPath).catch(() => null);
   if (marker?.applied === true && Number(marker.version) >= 5) return;
   const existing = await adminListDocs("tokenPricingRules");
@@ -133,7 +133,7 @@ async function ensureMainChatTokenDefaults(): Promise<void> {
     };
     await adminSetDoc(`tokenPricingRules/${id}`, record as never);
   }
-  await adminSetDoc(markerPath, { applied: true, version: 5, source: "BQ customer credit defaults", updatedAt: now() } as never);
+  await adminSetDoc(markerPath, { applied: true, version: 6, source: "BQ customer credit defaults", updatedAt: now() } as never);
 }
 
 export async function listTokenRules(): Promise<TokenRule[]> {
