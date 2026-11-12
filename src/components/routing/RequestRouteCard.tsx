@@ -2,7 +2,7 @@
  * Renders the outcome of the central request router.
  *
  * It never performs the work itself: it verifies the subscription (companion,
- * learning) or the main credit balance (Studio, video) and then hands the user
+ * learning) or the main credit balance (creative tools) and then hands the user
  * to the existing section that owns that capability. The server re-checks every
  * entitlement and every credit before anything runs.
  */
