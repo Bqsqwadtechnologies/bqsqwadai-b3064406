@@ -56,11 +56,10 @@ const DOC_SYSTEM =
   "(use '#'/'##' headings and '- ' bullets, never tables or code fences). Be complete and specific — no placeholders " +
   "unless the user asked for a template.";
 
-async function enforceFreeDailyGeneration(uid: string, _kind: "imageGenerations" | "fileGenerations"): Promise<boolean> {
-  const balance = await getBalance(uid);
+async function enforceFreeDailyGeneration(_uid: string, _kind: "imageGenerations" | "fileGenerations"): Promise<boolean> {
   // There is no daily-free generation path. Admin and plan entitlements are
   // handled by the authoritative charge/entitlement layer downstream.
-  return balance.plan === "admin" ? false : false;
+  return false;
 }
 
 async function enforceFreeDailyUpload(uid: string, count = 1, _bundledWithGeneration = false) {
