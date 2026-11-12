@@ -794,6 +794,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 function AiUsageMetering() {
   const [data, setData] = useState<Awaited<ReturnType<typeof adminAiUsageLog>> | null>(null);
   const [busy, setBusy] = useState(false);
+  const [period, setPeriod] = useState<"today" | "7d" | "all">("today");
 
   const load = useCallback(async () => {
     const current = getFirebaseAuth().currentUser;
@@ -813,13 +814,28 @@ function AiUsageMetering() {
     void load();
   }, [load]);
 
+  const filteredRows = (data?.rows ?? []).filter((row) => {
+    if (period === "all") return true;
+    const created = new Date(row.createdAt).getTime();
+    if (!Number.isFinite(created)) return false;
+    const age = Date.now() - created;
+    return period === "today"
+      ? new Date(row.createdAt).toDateString() === new Date().toDateString()
+      : age >= 0 && age <= 7 * 24 * 60 * 60 * 1000;
+  });
+
   return (
     <Section
       eyebrow="Metering"
       title="AI usage & credits"
       description="Every metered AI request with real token counts and credit movement."
     >
-      <div className="mb-4 flex items-center gap-3">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <label className="text-xs font-medium text-muted-foreground">Period
+          <select value={period} onChange={(e) => setPeriod(e.target.value as typeof period)} className="ml-2 h-9 rounded-md border border-border bg-background px-3 text-sm text-foreground">
+            <option value="today">Today</option><option value="7d">Last 7 days</option><option value="all">Latest records</option>
+          </select>
+        </label>
         <Button size="sm" variant="outline" onClick={() => void load()} disabled={busy}>
           {busy ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -831,20 +847,24 @@ function AiUsageMetering() {
       </div>
       {data ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <Stat label="Requests" value={data.totals.requests.toLocaleString()} />
-            <Stat label="Free requests" value={data.totals.freeRequests.toLocaleString()} />
-            <Stat label="Credits charged" value={data.totals.credits.toFixed(2)} />
-            <Stat label="Input tokens" value={data.totals.inputTokens.toLocaleString()} />
-            <Stat label="Output tokens" value={data.totals.outputTokens.toLocaleString()} />
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <Stat label="Requests (loaded)" value={filteredRows.length.toLocaleString()} />
+            <Stat label="Free requests (loaded)" value={filteredRows.filter((row) => row.freeRequest).length.toLocaleString()} />
+            <Stat label="Credits charged (loaded)" value={filteredRows.reduce((sum, row) => sum + row.creditsCharged, 0).toFixed(4)} />
+            <Stat label="Input tokens (loaded)" value={filteredRows.reduce((sum, row) => sum + row.inputTokens, 0).toLocaleString()} />
+            <Stat label="Output tokens (loaded)" value={filteredRows.reduce((sum, row) => sum + row.outputTokens, 0).toLocaleString()} />
+            <Stat label="Estimated provider cost" value={`${filteredRows.reduce((sum, row) => sum + row.estimatedApiCostUsd, 0).toFixed(4)}`} />
           </div>
+          <p className="mt-2 text-xs text-muted-foreground">Figures are calculated from the latest {data.rows.length} provider-usage records returned by the server, not a complete historical aggregate.</p>
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-xs">
+            <table className="w-full min-w-[1120px] text-left text-xs">
               <thead className="text-muted-foreground">
                 <tr>
                   <th className="px-2 py-2">When</th>
-                  <th className="px-2 py-2">User</th>
-                  <th className="px-2 py-2">Model</th>
+                  <th className="px-2 py-2">User / email</th>
+                  <th className="px-2 py-2">Platform</th>
+                  <th className="px-2 py-2">Feature / model</th>
+                  <th className="px-2 py-2">Provider cost</th>
                   <th className="px-2 py-2">In / Out / Cached</th>
                   <th className="px-2 py-2">Credits</th>
                   <th className="px-2 py-2">Before → After</th>
@@ -852,13 +872,15 @@ function AiUsageMetering() {
                 </tr>
               </thead>
               <tbody>
-                {data.rows.map((row) => (
+                {filteredRows.map((row) => (
                   <tr key={row.id} className="border-t border-border/50">
                     <td className="px-2 py-2 whitespace-nowrap">
                       {new Date(row.createdAt).toLocaleString()}
                     </td>
-                    <td className="px-2 py-2 font-mono">{row.uid.slice(0, 10)}…</td>
-                    <td className="px-2 py-2">{row.model}</td>
+                    <td className="px-2 py-2"><div className="font-semibold">{row.userName || row.userId || row.uid.slice(0, 10) + "…"}</div><div className="text-muted-foreground">{row.userEmail || row.uid}</div></td>
+                    <td className="px-2 py-2 uppercase">{row.platform}</td>
+                    <td className="px-2 py-2"><div>{row.feature}</div><div className="text-muted-foreground">{row.model}</div></td>
+                    <td className="px-2 py-2">${row.estimatedApiCostUsd.toFixed(6)}</td>
                     <td className="px-2 py-2">
                       {row.inputTokens} / {row.outputTokens} / {row.cachedInputTokens}
                     </td>
