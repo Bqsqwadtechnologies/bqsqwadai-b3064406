@@ -1669,6 +1669,7 @@ export type ProviderUsageRecord = {
   feature: string;
   inputTokens: number;
   outputTokens: number;
+  reasoningTokens?: number;
   cachedInputTokens: number;
   model: string;
   provider: string;
@@ -1701,6 +1702,7 @@ export async function recordProviderUsage(input: Omit<ProviderUsageRecord, "id" 
     feature: input.feature,
     inputTokens: Math.max(0, Math.round(input.inputTokens)),
     outputTokens: Math.max(0, Math.round(input.outputTokens)),
+    reasoningTokens: Math.max(0, Math.round(input.reasoningTokens || 0)),
     cachedInputTokens: Math.max(0, Math.round(input.cachedInputTokens)),
     totalTokens: Math.max(0, Math.round(input.inputTokens + input.outputTokens)),
     model: input.model,
@@ -1748,6 +1750,7 @@ function mapProviderUsage(r: Record<string, unknown>): ProviderUsageRecord {
     feature: String(r.feature ?? ""),
     inputTokens: Number(r.inputTokens) || 0,
     outputTokens: Number(r.outputTokens) || 0,
+    reasoningTokens: Number(r.reasoningTokens) || 0,
     cachedInputTokens: Number(r.cachedInputTokens) || 0,
     model: String(r.model ?? r.modelId ?? ""),
     provider: String(r.provider ?? r.providerId ?? ""),
