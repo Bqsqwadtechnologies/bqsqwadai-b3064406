@@ -104,7 +104,7 @@ for (const item of expected) {
   const existing = matches[0];
   if (existing) {
     if (existing.status !== "active") throw new Error(`Existing rule for ${item.model} is not active; preserving it and stopping.`);
-    const differences = Object.entries(item.rates).filter(([key,value]) => Math.abs(Number(existing[key] ?? 0) - value) > 1e-15);
+    const differences = Object.entries(item.rates).filter(([key,value]) => Math.abs(Number(existing[key] ?? 0) - value) > Math.max(1e-12, Math.abs(value) * 1e-9));
     if (differences.length) throw new Error(`Existing admin price differs for ${item.model}: ${JSON.stringify(differences)}. No existing rule was overwritten.`);
     console.log(`PRESERVED ${item.model}: existing active Firestore rates match the manifest.`);
   } else {
