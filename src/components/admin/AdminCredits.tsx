@@ -25,7 +25,6 @@ import {
   adminSimulateCredits,
   getCreditAdminState,
   savePricingConfig,
-  saveDailyFreeCreditsConfig,
 } from "@/lib/admin-credits.functions";
 import {
   VIDEO_LENGTHS,
@@ -52,8 +51,6 @@ export function AdminCredits() {
   const [grantUid, setGrantUid] = useState("");
   const [grantAmount, setGrantAmount] = useState("100");
   const [grantReason, setGrantReason] = useState("");
-  const [dailyConfig, setDailyConfig] = useState({ enabled: true, credits: 1, timeZone: "Africa/Lagos", renewalTime: "00:00" });
-  const [savingDailyConfig, setSavingDailyConfig] = useState(false);
 
   const load = useCallback(async () => {
     const current = getFirebaseAuth().currentUser;
@@ -64,7 +61,6 @@ export function AdminCredits() {
       const next = await getCreditAdminState({ data: { idToken } });
       setState(next);
       setPricing(next.pricing as PricingConfig);
-      setDailyConfig(next.dailyFreeCredits);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not load credit console.");
     } finally {
@@ -94,25 +90,7 @@ export function AdminCredits() {
     }
   };
 
-  const saveDaily = async () => {
-    const current = getFirebaseAuth().currentUser;
-    if (!current) return;
-    if (!Number.isInteger(dailyConfig.credits) || dailyConfig.credits < 0 || dailyConfig.credits > 1) {
-      toast.error("Daily free credit must be 0 or 1.");
-      return;
-    }
-    setSavingDailyConfig(true);
-    try {
-      const idToken = await current.getIdToken();
-      await saveDailyFreeCreditsConfig({ data: { idToken, ...dailyConfig } });
-      toast.success("Daily free-credit allowance saved for Android and website users.");
-      await load();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not save daily free credits.");
-    } finally {
-      setSavingDailyConfig(false);
-    }
-  };
+
 
   const adjust = async (action: "grant" | "remove") => {
     const current = getFirebaseAuth().currentUser;
@@ -407,32 +385,13 @@ export function AdminCredits() {
             </div>
 
             <div className="panel p-4">
-              <h3 className="mb-3 text-sm font-semibold">Daily free credits</h3>
-              <p className="mb-3 text-xs text-muted-foreground">
-                One shared free credit per day for accounts that have never purchased credits or subscribed. An upload or a generation consumes that credit. Purchased accounts do not receive the daily free credit.
+              <h3 className="mb-2 text-sm font-semibold">New-account welcome credits</h3>
+              <p className="text-xs text-muted-foreground">
+                Every eligible new account receives <strong>2 credits once</strong> after registration.
+                They are stored in the shared Firestore balance, can be used across supported app and
+                website features, and never renew daily. Existing accounts do not receive a retroactive
+                welcome grant. Purchased credits and active subscriptions remain separate.
               </p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="flex items-center gap-2 text-sm">
-                  <Switch checked={dailyConfig.enabled} onCheckedChange={(enabled) => setDailyConfig((current) => ({ ...current, enabled }))} />
-                  Enable daily free credits
-                </label>
-                <label className="text-xs text-muted-foreground">
-                  Credits per day (0–1)
-                  <Input type="number" min="0" max="1" step="1" value={String(dailyConfig.credits)} className="mt-1 h-8" onChange={(e) => setDailyConfig((current) => ({ ...current, credits: Number(e.target.value) }))} />
-                </label>
-                <label className="text-xs text-muted-foreground">
-                  Time zone
-                  <Input value={dailyConfig.timeZone} className="mt-1 h-8" placeholder="Africa/Lagos" onChange={(e) => setDailyConfig((current) => ({ ...current, timeZone: e.target.value }))} />
-                </label>
-                <label className="text-xs text-muted-foreground">
-                  Daily renewal time (24-hour)
-                  <Input value={dailyConfig.renewalTime} className="mt-1 h-8" placeholder="00:00" onChange={(e) => setDailyConfig((current) => ({ ...current, renewalTime: e.target.value }))} />
-                </label>
-              </div>
-              <Button size="sm" className="mt-3" onClick={() => void saveDaily()} disabled={savingDailyConfig}>
-                {savingDailyConfig ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Save className="mr-2 size-4" />}
-                Save daily allowance
-              </Button>
             </div>
 
             <div className="panel p-4">
