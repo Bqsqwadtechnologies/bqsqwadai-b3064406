@@ -331,7 +331,7 @@ export async function ensureSignupBonus(input: {
   const ledgerPath = `creditTransactions/welcome_${input.uid}`;
   await adminAtomicDocuments([userPath, grantPath, ledgerPath], (docs) => {
     const profile = docs[userPath];
-    if (docs[grantPath] || profile?.welcomeCreditsGrantedAt || isAdminProfile(profile)) {
+    if (!profile || docs[grantPath] || profile.welcomeCreditsGrantedAt || isAdminProfile(profile)) {
       return { patches: {}, result: false };
     }
     const before = readBalance(profile);
