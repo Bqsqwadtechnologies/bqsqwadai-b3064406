@@ -856,7 +856,7 @@ export function AiUsageMetering() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <Stat label="Requests (loaded)" value={filteredRows.length.toLocaleString()} />
             <Stat label="Free requests (loaded)" value={filteredRows.filter((row) => row.freeRequest).length.toLocaleString()} />
-            <Stat label="Credits charged (loaded)" value={filteredRows.reduce((sum, row) => sum + row.creditsCharged, 0).toFixed(4)} />
+            <Stat label="Credits charged (reported)" value={filteredRows.filter((row) => row.creditSettlementReported).reduce((sum, row) => sum + row.creditsCharged, 0).toFixed(4)} />
             <Stat label="Input tokens (loaded)" value={filteredRows.reduce((sum, row) => sum + row.inputTokens, 0).toLocaleString()} />
             <Stat label="Output tokens (loaded)" value={filteredRows.reduce((sum, row) => sum + row.outputTokens, 0).toLocaleString()} />
             <Stat label="Reported provider cost (USD)" value={filteredRows.filter((row) => row.costReported).reduce((sum, row) => sum + row.estimatedApiCostUsd, 0).toFixed(4)} />
@@ -873,8 +873,8 @@ export function AiUsageMetering() {
                   <th className="px-2 py-2">Feature / model</th>
                   <th className="px-2 py-2">Provider cost</th>
                   <th className="px-2 py-2">In / Out / Cached</th>
-                  <th className="px-2 py-2">Credits</th>
-                  <th className="px-2 py-2">Before → After</th>
+                  <th className="px-2 py-2">Credits charged</th>
+                  <th className="px-2 py-2">Balance before → after</th>
                   <th className="px-2 py-2">Type</th>
                 </tr>
               </thead>
@@ -892,10 +892,10 @@ export function AiUsageMetering() {
                       {row.usageReported ? `${row.inputTokens.toLocaleString()} / ${row.outputTokens.toLocaleString()} / ${row.cachedInputTokens.toLocaleString()}` : "Token usage not reported"}
                     </td>
                     <td className="px-2 py-2 font-semibold text-neon">
-                      {row.creditsCharged.toFixed(4)}
+                      {row.creditSettlementReported ? row.creditsCharged.toFixed(4) : "Not captured"}
                     </td>
                     <td className="px-2 py-2">
-                      {row.creditsBefore.toFixed(2)} → {row.creditsAfter.toFixed(2)}
+                      {row.balanceReported ? `${row.creditsBefore.toFixed(2)} → ${row.creditsAfter.toFixed(2)}` : "Not captured"}
                     </td>
                     <td className="px-2 py-2">
                       {row.adminBypass
