@@ -834,7 +834,7 @@ export function AiUsageMetering() {
     <Section
       eyebrow="Metering"
       title="AI usage & credits"
-      description="Every metered AI request with real token counts and credit movement."
+      description="Provider-reported token usage, credit settlement, and events where provider metering is not available."
     >
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <label className="text-xs font-medium text-muted-foreground">Period
@@ -859,7 +859,8 @@ export function AiUsageMetering() {
             <Stat label="Credits charged (loaded)" value={filteredRows.reduce((sum, row) => sum + row.creditsCharged, 0).toFixed(4)} />
             <Stat label="Input tokens (loaded)" value={filteredRows.reduce((sum, row) => sum + row.inputTokens, 0).toLocaleString()} />
             <Stat label="Output tokens (loaded)" value={filteredRows.reduce((sum, row) => sum + row.outputTokens, 0).toLocaleString()} />
-            <Stat label="Estimated provider cost" value={`${filteredRows.reduce((sum, row) => sum + row.estimatedApiCostUsd, 0).toFixed(4)}`} />
+            <Stat label="Reported provider cost (USD)" value={filteredRows.filter((row) => row.costReported).reduce((sum, row) => sum + row.estimatedApiCostUsd, 0).toFixed(4)} />
+            <Stat label="Usage not reported" value={filteredRows.filter((row) => !row.usageReported).length.toLocaleString()} />
           </div>
           <p className="mt-2 text-xs text-muted-foreground">Figures are calculated from the latest {data.rows.length} provider-usage records returned by the server, not a complete historical aggregate.</p>
           <div className="mt-4 overflow-x-auto">
@@ -886,9 +887,9 @@ export function AiUsageMetering() {
                     <td className="px-2 py-2"><div className="font-semibold">{row.userName || row.userId || row.uid.slice(0, 10) + "…"}</div><div className="text-muted-foreground">{row.userEmail || row.uid}</div></td>
                     <td className="px-2 py-2 uppercase">{row.platform}</td>
                     <td className="px-2 py-2"><div>{row.feature}</div><div className="text-muted-foreground">{row.model}</div></td>
-                    <td className="px-2 py-2">${row.estimatedApiCostUsd.toFixed(6)}</td>
+                    <td className="px-2 py-2">{row.costReported ? `${row.estimatedApiCostUsd.toFixed(6)}` : "Not reported"}</td>
                     <td className="px-2 py-2">
-                      {row.inputTokens} / {row.outputTokens} / {row.cachedInputTokens}
+                      {row.usageReported ? `${row.inputTokens.toLocaleString()} / ${row.outputTokens.toLocaleString()} / ${row.cachedInputTokens.toLocaleString()}` : "Token usage not reported"}
                     </td>
                     <td className="px-2 py-2 font-semibold text-neon">
                       {row.creditsCharged.toFixed(4)}
