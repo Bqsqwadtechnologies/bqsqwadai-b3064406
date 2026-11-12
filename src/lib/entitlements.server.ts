@@ -6,8 +6,9 @@
  * `entitlements.ts`. The browser's copy of that catalogue is only used to draw
  * the UI — this module is what decides whether work actually runs.
  *
- * Admin accounts resolve to the maximum tier of every product (test access) and
- * every check is audit-logged when it denies.
+ * Admin accounts resolve to the maximum tier only while their Admin Plan Test
+ * Mode is off. When it is on, the administrator is evaluated against the same
+ * verified plan records as a regular account.
  */
 import {
   BUSINESS_TIER_ORDER,
@@ -49,13 +50,14 @@ export async function resolveEntitlements(user: {
   isAdmin?: boolean;
 }): Promise<ResolvedEntitlements> {
   const isAdmin = user.isAdmin === true;
-  if (isAdmin) {
+  const { adminBypass } = await import("@/lib/admin-plan-switch.server");
+  if (await adminBypass({ uid: user.uid, isAdmin })) {
     const tiers: EntitlementTiers = {
       business: "business_enterprise",
       learning: "enterprise",
       companion: "ultimate",
     };
-    return { ...tiers, isAdmin, features: [...featuresFor(tiers)] };
+    return { ...tiers, isAdmin: true, features: [...featuresFor(tiers)] };
   }
 
   // A verified Play subscription is a genuine entitlement on the shared
@@ -75,7 +77,9 @@ export async function resolveEntitlements(user: {
     learning,
     companion: companionPlan ?? companionTierFor(general),
   };
-  return { ...tiers, isAdmin, features: [...featuresFor(tiers)] };
+  // In plan-test mode the user is still an administrator, but must not
+  // receive the automatic all-products entitlement bypass.
+  return { ...tiers, isAdmin: false, features: [...featuresFor(tiers)] };
 }
 
 /** Return every currently verified Google Play plan from the shared account record. */
