@@ -31,6 +31,8 @@ export type TokenRule = {
   outputCreditsPer1k?: number;
   /** Canonical customer price in credits per ONE hidden reasoning token. */
   reasoningCreditsPerToken?: number;
+  liveVoiceReasoningCreditsPerToken?: number;
+  liveCameraReasoningCreditsPerToken?: number;
   /** Customer credits per modality token, independent of text token rates. */
   inputAudioCreditsPerToken?: number;
   cachedInputAudioCreditsPerToken?: number;
