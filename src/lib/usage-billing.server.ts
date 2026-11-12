@@ -27,7 +27,7 @@ type TokenUsageInput = {
   customerClass?: "free" | "paid"; inputTokens: number; outputTokens: number;
   cachedInputTokens?: number; inputImageTokens?: number; cachedInputImageTokens?: number;
   outputImageTokens?: number; audioInputTokens?: number; cachedInputAudioTokens?: number;
-  audioOutputTokens?: number;
+  audioOutputTokens?: number; reasoningTokens?: number;
 };
 
 export async function priceProviderTokens(input: TokenUsageInput) {
@@ -47,6 +47,11 @@ export async function priceProviderTokens(input: TokenUsageInput) {
   }
   const textInputTokens = input.inputTokens - inputAudioTokens - inputImageTokens;
   const textOutputTokens = input.outputTokens - outputAudioTokens - outputImageTokens;
+  const reasoningTokens = Math.min(textOutputTokens, Math.max(0, Number(input.reasoningTokens || 0)));
+  const normalOutputTokens = textOutputTokens - reasoningTokens;
+  const reasoningRate = input.feature === "live-voice" ? 0.0002
+    : input.feature === "live-camera" ? 0.0006
+    : Number(rule.reasoningCreditsPerToken ?? outputCreditsPerToken(rule));
   const cachedInputTokens = Math.min(textInputTokens, Math.max(0, input.cachedInputTokens || 0));
   const modalityRates = [
     ["input audio", inputAudioTokens - cachedInputAudioTokens, rule.inputAudioCreditsPerToken],
@@ -64,7 +69,8 @@ export async function priceProviderTokens(input: TokenUsageInput) {
   const rawCredits =
     Math.max(0, textInputTokens - cachedInputTokens) * creditsPerToken(rule) +
     cachedInputTokens * cachedInputCreditsPerToken(rule) +
-    textOutputTokens * outputCreditsPerToken(rule) +
+    normalOutputTokens * outputCreditsPerToken(rule) +
+    reasoningTokens * reasoningRate +
     (inputAudioTokens - cachedInputAudioTokens) * Number(rule.inputAudioCreditsPerToken || 0) +
     cachedInputAudioTokens * Number(rule.cachedInputAudioCreditsPerToken || 0) +
     outputAudioTokens * Number(rule.outputAudioCreditsPerToken || 0) +
