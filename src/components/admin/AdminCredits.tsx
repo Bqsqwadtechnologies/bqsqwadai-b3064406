@@ -791,7 +791,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 /**
  * AI usage & metering — the audit view behind each credit charge and balance movement.
  */
-function AiUsageMetering() {
+export function AiUsageMetering() {
   const [data, setData] = useState<Awaited<ReturnType<typeof adminAiUsageLog>> | null>(null);
   const [busy, setBusy] = useState(false);
   const [period, setPeriod] = useState<"today" | "7d" | "all">("today");
