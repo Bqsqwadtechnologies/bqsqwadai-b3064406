@@ -92,7 +92,7 @@ const MODE_FOCUS: Record<string, string> = {
   frontier:
     "ACTIVE FEATURE — FRONTIER LAB: take hard problems slowly and rigorously; show the reasoning steps and state assumptions.",
   studio:
-    "ACTIVE FEATURE — STUDIO: the user is making visual work. Prefer generate_image and generate_video for anything they ask to see.",
+    "ACTIVE FEATURE — STUDIO: help organize creative briefs and assets. Image creation and editing are handled by the dedicated Main Chat image tool.",
 };
 
 function connectorInputSchema(raw: unknown): z.ZodTypeAny {
@@ -517,9 +517,6 @@ export const Route = createFileRoute("/api/chat")({
           /** Images the model actually produced this turn (persisted with the reply). */
           const generatedImages: Array<{ url: string; prompt: string }> = [];
 
-          /** Videos the model actually produced this turn (persisted with the reply). */
-          const generatedVideos: Array<{ url: string; prompt: string }> = [];
-
           /** PDFs created by main chat (persisted as downloadable file parts). */
           const generatedPdfs: Array<{ url: string; title: string; fileName: string }> = [];
 
@@ -740,101 +737,6 @@ export const Route = createFileRoute("/api/chat")({
             }
           }
 
-          // Real video generation — reuses the HeyGen studio pipeline (reserves
-          // credits, refunds on provider failure, stores the finished MP4 and
-          // records it in the user's generation history).
-          const generateVideo = tool({
-            description:
-              "Create a real, playable video and show it in the chat. Call this whenever the user asks to make, generate, create or render a video, clip, ad, explainer or talking presenter. Also call it when the user asks to edit a video they described.",
-            inputSchema: z.object({
-              prompt: z
-                .string()
-                .describe(
-                  "Full self-contained brief or spoken script for the video, in the language the user used",
-                ),
-              seconds: z
-                .number()
-                .min(4)
-                .max(120)
-                .optional()
-                .describe("Requested length in seconds; omit to let the script decide"),
-              aspect: z
-                .enum(["16:9", "9:16", "1:1"])
-                .optional()
-                .describe("9:16 for reels/shorts/TikTok, otherwise 16:9"),
-              presenter: z
-                .boolean()
-                .optional()
-                .describe("True only when the user explicitly wants an avatar/person speaking"),
-            }),
-            execute: async ({ prompt, seconds, aspect, presenter }) => {
-              if (typeof idToken !== "string" || idToken.length < 20) {
-                return { error: "Video generation needs you to be signed in to BQ Sqwad AI." };
-              }
-              try {
-                const { runHeygenStart, runHeygenCheck } = await import(
-                  "@/lib/heygen-actions.server"
-                );
-                const started = await runHeygenStart({
-                  idToken,
-                  typeId: presenter === true ? "avatar-iii" : "video-agent",
-                  quality: "1080p",
-                  aspect: aspect ?? "16:9",
-                  text: prompt,
-                  ...(seconds ? { seconds } : {}),
-                  requestId: `${ctx.requestId}-video`,
-                });
-                logTrace(ctx, "generate_video started", {
-                  jobId: started.jobId,
-                  credits: started.estimatedCredits,
-                });
-
-                // Poll server-side for a while so short renders come back inside
-                // this turn; longer ones hand the jobId to the chat UI, which
-                // keeps polling and swaps in the player when it is ready.
-                const deadline = Date.now() + 140_000;
-                let phase = "Generating";
-                let progress = 20;
-                while (Date.now() < deadline) {
-                  await new Promise((r) => setTimeout(r, 6000));
-                  const status: any = await runHeygenCheck({ idToken, jobId: started.jobId });
-                  if (status?.status === "ready" && status.record?.url) {
-                    generatedVideos.push({ url: status.record.url, prompt });
-                    logTrace(ctx, "generate_video ready", { jobId: started.jobId });
-                    return {
-                      ok: true,
-                      url: status.record.url,
-                      seconds: status.seconds,
-                      credits: status.credits,
-                      note: "The video player is already shown in the chat. Describe the video briefly; never paste the URL.",
-                    };
-                  }
-                  if (status?.status === "failed") {
-                    return {
-                      error:
-                        status.message ||
-                        "The video could not be rendered and your credits were refunded.",
-                    };
-                  }
-                  phase = status?.phase ?? phase;
-                  progress = Math.max(progress, Number(status?.progress ?? 0));
-                }
-                return {
-                  ok: true,
-                  jobId: started.jobId,
-                  stage: phase,
-                  progress,
-                  estimatedCredits: started.estimatedCredits,
-                  note: "The render is still running and the chat is already showing a live progress player. Tell the user it is rendering and that they will be notified when it is ready.",
-                };
-              } catch (e) {
-                const message = e instanceof Error ? e.message : "Video generation failed.";
-                logError(ctx, "generate_video failed", e);
-                return { error: message };
-              }
-            },
-          });
-
           const generatePdf = tool({
             description: "Create a real downloadable PDF document. Use whenever the user asks to make, create, generate, export, or turn content into a PDF. The generated PDF is attached to the chat; do not merely provide instructions.",
             inputSchema: z.object({
@@ -914,12 +816,10 @@ If a service appears in this connected-services list, do not tell the user it is
 
 IMAGES: You have a real tool called generate_image. Whenever the user asks you to generate, create, draw, design, edit or transform an image, CALL generate_image. Never reply with ImageMagick/shell commands and never say image generation is unavailable. If the user uploaded an image and asks for an edit, call it with useUploadedImage: true. After it succeeds the image is already shown in the chat — just describe it briefly. If it returns an error, report that error plainly.
 
-VIDEO: You have a real tool called generate_video. Whenever the user asks you to create, make, generate, render or edit a video, clip, reel, ad or explainer, CALL generate_video with a complete brief or script. Never answer "your video has been created" without calling the tool. The chat renders the real player and the progress bar itself, so never paste a URL and never claim the video is ready unless the tool returned a url. If it returns a jobId instead, say the render is still running and that they will be notified when it is done. If it returns an error, report that error exactly.
-
 PDF: You have a real tool called generate_pdf. Whenever the user asks to create, generate, export, or turn content into a PDF, CALL generate_pdf. Never pretend a PDF exists unless the tool succeeds. The resulting PDF is attached to the conversation for download; if the tool returns an error, report it plainly.${modeFocus}`,
               messages: modelMessages,
               maxOutputTokens: aiModelConfig.metering.maxOutputTokens,
-              tools: { web_search: webSearch, generate_image: generateImage, generate_video: generateVideo, generate_pdf: generatePdf, ...(chatContext.memoryEnabled ? { remember_fact: rememberFact } : {}), ...connectorTools },
+              tools: { web_search: webSearch, generate_image: generateImage, generate_pdf: generatePdf, ...(chatContext.memoryEnabled ? { remember_fact: rememberFact } : {}), ...connectorTools },
 
               onStepStart: (event) => {
                 const label = ((event as { stepNumber?: number }).stepNumber ?? 0) > 0 ? "Using connected tools" : "Generating response";
@@ -1049,18 +949,6 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
                       })),
                     ];
                   }
-                  // Attach any real generated video so the player survives a reload.
-                  if (last?.role === "assistant" && generatedVideos.length > 0) {
-                    last.parts = [
-                      ...(last.parts ?? []),
-                      ...generatedVideos.map((vid) => ({
-                        type: "file",
-                        mediaType: "video/mp4",
-                        filename: vid.prompt.slice(0, 120),
-                        url: vid.url,
-                      })),
-                    ];
-                  }
                   // Attach generated PDFs so they remain downloadable after refresh.
                   if (last?.role === "assistant" && generatedPdfs.length > 0) {
                     last.parts = [
@@ -1080,15 +968,7 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
                   try {
                     const { notifyTaskComplete } = await import("@/lib/notifications.server");
                     const link = `/chat?c=${encodeURIComponent((chatId as string) || "default")}`;
-                    if (generatedVideos.length > 0) {
-                      await notifyTaskComplete({
-                        uid,
-                        kind: "video",
-                        title: "Your video is ready",
-                        body: "Open BQ Sqwad AI to view your completed video.",
-                        link,
-                      });
-                    } else if (generatedImages.length > 0) {
+                    if (generatedImages.length > 0) {
                       await notifyTaskComplete({
                         uid,
                         kind: "image",
