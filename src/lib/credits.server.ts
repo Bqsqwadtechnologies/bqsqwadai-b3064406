@@ -229,7 +229,7 @@ function readBalance(profile: UserDoc | null): CreditBalance {
   const zone = String(profile?.dailyFreeCreditsTimeZone || DEFAULT_FREE_CREDIT_TIME_ZONE);
   const renewalTime = String(profile?.dailyFreeCreditsRenewalTime || "00:00");
   const daily = 0;
-  const hasPurchasedCredits = profile?.hasEverPurchasedCredits === true ||
+  const hasPurchasedCredits = profile?.hasEverPurchasedCredits === true || live ||
     subscription > 0 || (permanent > 0 && !profile?.welcomeCreditsGrantedAt);
   return {
     permanent, subscription, trial, daily,
