@@ -31,9 +31,8 @@ export const Route = createFileRoute("/api/public/models")({
               const { getBalance } = await import("@/lib/credits.server");
               const bal = await getBalance(uid);
               balance = typeof bal?.total === "number" ? bal.total : Number(bal) || 0;
-              // Permanent and active subscription balances are paid buckets;
-              // the daily allowance is deliberately excluded from BQ-Codron.
-              hasPurchasedCredits = Number(bal?.permanent || 0) + Number(bal?.subscription || 0) > 0;
+              // One-time welcome credits fund BQ-7-Star but do not unlock BQ-Codron.
+              hasPurchasedCredits = bal.hasPurchasedCredits === true;
             } catch {
               // Treat as anonymous / free-only
             }
