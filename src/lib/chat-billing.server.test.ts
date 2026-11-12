@@ -230,6 +230,10 @@ describe("chat reservation charges the estimate, never one credit", () => {
 describe("one-time welcome credit migration", () => {
   it("grants exactly two credits once to a newly-created account", async () => {
     const createdAt = "2026-11-12T00:00:00.000Z";
+    store.docs["users/new-user"] = {
+      uid: "new-user", email: "new@example.com", subscriptionPlan: "free",
+      credits: 0, subCredits: 0, dailyFreeCredits: 0, dailyFreeCreditsDate: "",
+    };
     const first = await ensureSignupBonus({ uid: "new-user", email: "new@example.com", createdAt });
     expect(first.permanent).toBe(2);
     expect(first.daily).toBe(0);
