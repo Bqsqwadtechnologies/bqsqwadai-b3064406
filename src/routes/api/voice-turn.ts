@@ -262,10 +262,18 @@ export const Route = createFileRoute("/api/voice-turn")({
                   });
                 }
                 const { logUsage } = await import("@/lib/analytics.server");
+                const userAgent = request.headers.get("user-agent") ?? "";
+                const clientHint = (request.headers.get("x-bq-client") ?? "").toLowerCase();
+                const platform = clientHint === "android" ||
+                  (/android/i.test(userAgent) && /(?:;\\s*wv\\)|capacitor)/i.test(userAgent))
+                  ? "android" as const
+                  : "web" as const;
                 await logUsage({
                   uid,
                   feature: billingFeature,
                   model: primary.modelId,
+                  provider: providerId,
+                  platform,
                   inputTokens,
                   outputTokens,
                   creditsCharged: included ? 0 : measured.credits,
