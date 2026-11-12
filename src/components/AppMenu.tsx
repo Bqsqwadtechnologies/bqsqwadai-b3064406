@@ -60,6 +60,7 @@ export function AppMenu({
 } = {}) {
   const { user, isAdmin, signOut } = useAuth();
   const navigate = useNavigate();
+  const [menuOpen, setMenuOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
 
@@ -210,20 +211,22 @@ ${escapeRtf(body)}
 
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen} modal={false}>
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
             size="icon"
+            type="button"
             aria-label="More options"
-            className="h-10 w-10 rounded-xl border border-border/60 bg-card/70 text-muted-foreground shadow-sm transition-all hover:border-primary/40 hover:bg-primary/5 hover:text-foreground"
+            aria-haspopup="menu"
+            className="touch-manipulation h-10 w-10 rounded-xl border border-border/60 bg-card/70 text-muted-foreground shadow-sm transition-all hover:border-primary/40 hover:bg-primary/5 hover:text-foreground"
           >
             {triggerIcon || <MoreVertical className="size-5" />}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="end"
-          className="w-[min(20rem,calc(100vw-1.5rem))] rounded-2xl border border-border/70 bg-card/95 p-2 shadow-2xl backdrop-blur-2xl"
+          className="z-[1000] max-h-[min(80dvh,36rem)] w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border border-border/70 bg-card/95 p-2 shadow-2xl backdrop-blur-2xl"
         >
           {conversation && user && (
             <>
