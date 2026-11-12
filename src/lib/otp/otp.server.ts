@@ -145,7 +145,7 @@ export async function sendOtp(email: string, purpose: "signup" | "security" = "s
     console.error("[otp] Failed to send verification email.");
     void recordIncident({
       source: "auth",
-      severity: "high",
+      severity: "critical",
       message: `Failed to send an OTP for purpose ${purpose}.`,
     });
     return { success: false, message: "Could not send verification code. Please try again." };

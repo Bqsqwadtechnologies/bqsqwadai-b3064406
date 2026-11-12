@@ -60,12 +60,6 @@ async function enforceFreeDailyGeneration(uid: string, kind: "imageGenerations" 
   const balance = await getBalance(uid);
   if (balance.plan === "admin") return false;
   const paidBalance = balance.permanent + balance.subscription;
-  // Free users: the generation's daily credit already covers its first attachment,
-  // so the upload must not spend that same single daily credit a second time.
-  if (bundledWithGeneration && paidBalance <= 0) {
-    if (count > 1) throw new Error("Your daily free credit covers one file upload. Buy credits to upload more files.");
-    return;
-  }
   if (balance.daily >= 1 || paidBalance <= 0) {
     const { spendDailyFreeCredit } = await import("@/lib/credits.server");
     await spendDailyFreeCredit({
