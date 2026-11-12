@@ -58,12 +58,9 @@ const DOC_SYSTEM =
 
 async function enforceFreeDailyGeneration(uid: string, _kind: "imageGenerations" | "fileGenerations"): Promise<boolean> {
   const balance = await getBalance(uid);
-  if (balance.plan === "admin") return false;
-  if (balance.permanent + balance.subscription <= 0) {
-    throw new Error("Your one-time welcome credits have been used. Add credits or activate a plan to continue.");
-  }
-  // The operation is charged by its measured/configured credit price downstream.
-  return false;
+  // There is no daily-free generation path. Admin and plan entitlements are
+  // handled by the authoritative charge/entitlement layer downstream.
+  return balance.plan === "admin" ? false : false;
 }
 
 async function enforceFreeDailyUpload(uid: string, count = 1, _bundledWithGeneration = false) {
