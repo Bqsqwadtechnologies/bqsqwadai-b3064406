@@ -96,8 +96,8 @@ async function writeDoc(path, fields, removeFields = []) {
 const now = new Date().toISOString();
 
 const TOKEN_RULES = [
-  { model:"gpt-6-luna", inputCreditsPerToken:0.000005833333333333333, cachedInputCreditsPerToken:0.0000005833333333333333, outputCreditsPerToken:0.000029166666666666667 },
-  { model:"gpt-5.6-luna", inputCreditsPerToken:0.000011666666666666668, cachedInputCreditsPerToken:0.0000011666666666666668, outputCreditsPerToken:0.00007 },
+  { model:"gpt-6-luna", inputCreditsPerToken:0.000005833333333333333, cachedInputCreditsPerToken:0.0000005833333333333333, outputCreditsPerToken:0.000029166666666666667, reasoningCreditsPerToken:0.000029166666666666667 },
+  { model:"gpt-5.6-luna", inputCreditsPerToken:0.000011666666666666668, cachedInputCreditsPerToken:0.0000011666666666666668, outputCreditsPerToken:0.00007, reasoningCreditsPerToken:0.000029166666666666667 },
   { model:"gpt-image-2.5-sunburst", inputCreditsPerToken:0.0002916666666666667, cachedInputCreditsPerToken:0.00007291666666666667, outputCreditsPerToken:0, inputImageCreditsPerToken:0.00046666666666666666, cachedInputImageCreditsPerToken:0.00011666666666666667, outputImageCreditsPerToken:0.00175 },
   { model:"gpt-realtime-2.1-mini", inputCreditsPerToken:0.000035, cachedInputCreditsPerToken:0.0000035, outputCreditsPerToken:0.00014, inputAudioCreditsPerToken:0.0005833333333333334, cachedInputAudioCreditsPerToken:0.0000175, outputAudioCreditsPerToken:0.0011666666666666668, inputImageCreditsPerToken:0.00004666666666666667, cachedInputImageCreditsPerToken:0.000004666666666666667 },
   { model:"gpt-image-1-mini", inputCreditsPerToken:0.00011666666666666667, cachedInputCreditsPerToken:0.000011666666666666668, outputCreditsPerToken:0.00046666666666666666, inputImageCreditsPerToken:0.00014583333333333335, cachedInputImageCreditsPerToken:0.000014583333333333333, outputImageCreditsPerToken:0.00046666666666666666 },
