@@ -4,7 +4,6 @@ import { useAuth } from "@/lib/auth-context";
 import { ArrowRight, Check, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { SignupCta } from "@/components/SignupCta";
 import { Layout } from "@/components/Layout";
 import { LogoMark } from "@/components/Logo";
 import { features, plans, faqs } from "@/lib/site-data";
@@ -63,7 +62,7 @@ function Home() {
                 Think, learn, create and get things done with BQ Sqwad AI. Chat naturally, use voice, explore creative tools, support your business and power your church production.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <SignupCta variant="hero" size="xl" className="min-h-12 bg-blue-700 text-white hover:bg-blue-800" />
+                <Button asChild variant="hero" size="xl" className="min-h-12 bg-blue-700 text-white hover:bg-blue-800"><Link to="/signup">Create Free Account</Link></Button>
                 <Button asChild size="xl" variant="outline" className="min-h-12 border-slate-300 bg-white text-slate-800 hover:bg-slate-50">
                   <Link to="/pricing">Explore plans <ArrowRight className="ml-2 size-4" /></Link>
                 </Button>
@@ -142,7 +141,7 @@ function Home() {
           <LogoMark size="md" className="mx-auto" />
           <h2 className="mt-5 text-3xl font-extrabold text-slate-950">Ready to get started?</h2>
           <p className="mx-auto mt-3 max-w-xl text-slate-600">Create your BQ Sqwad AI account and explore the tools available to you.</p>
-          <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row"><SignupCta variant="hero" size="xl" className="bg-blue-700 text-white hover:bg-blue-800" /><Button asChild size="xl" variant="outline" className="border-slate-300 bg-white text-slate-800"><Link to="/login">Sign in</Link></Button></div>
+          <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row"><Button asChild variant="hero" size="xl" className="bg-blue-700 text-white hover:bg-blue-800"><Link to="/signup">Create Free Account</Link></Button><Button asChild size="xl" variant="outline" className="border-slate-300 bg-white text-slate-800"><Link to="/login">Sign in</Link></Button></div>
         </section>
       </div>
     </Layout>
