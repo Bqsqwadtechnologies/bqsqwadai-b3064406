@@ -253,6 +253,7 @@ export async function replyAsAssistant(input: {
       uid: assistant.ownerUid,
       feature: "business-assistant",
       model: "gpt-6-luna",
+            platform: "web",
       inputTokens: generated.usage?.inputTokens ?? 0,
       outputTokens: generated.usage?.outputTokens ?? 0,
     }),
