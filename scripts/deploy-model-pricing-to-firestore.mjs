@@ -104,7 +104,7 @@ for (const item of expected) {
   const existing = matches[0];
   if (existing) {
     if (existing.status !== "active") throw new Error(`Existing rule for ${item.model} is not active; preserving it and stopping.`);
-    const differences = Object.entries(item.rates).filter(([key,value]) => Number(existing[key] ?? 0) !== value);
+    const differences = Object.entries(item.rates).filter(([key,value]) => Math.abs(Number(existing[key] ?? 0) - value) > 1e-15);
     if (differences.length) throw new Error(`Existing admin price differs for ${item.model}: ${JSON.stringify(differences)}. No existing rule was overwritten.`);
     console.log(`PRESERVED ${item.model}: existing active Firestore rates match the manifest.`);
   } else {
@@ -116,7 +116,7 @@ for (const item of expected) {
       cachedInputCreditsPer1k: item.rates.cachedInputCreditsPerToken * 1000,
       outputCreditsPer1k: item.rates.outputCreditsPerToken * 1000,
       minimumCredits: 0, plans: [], features: [], effectiveFrom: now,
-      version: 5, seededDefaultVersion: 5, source: "BQ customer credit defaults", updatedAt: now,
+      version: 7, seededDefaultVersion: 7, source: "BQ customer credit defaults", updatedAt: now,
     };
     await patchDoc(`tokenPricingRules/${item.id}`, fields);
     console.log(`CREATED missing model pricing rule for ${item.model}.`);
