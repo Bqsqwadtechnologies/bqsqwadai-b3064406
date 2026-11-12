@@ -11,6 +11,18 @@ import {
 
 type Workspace = "business" | "organization" | "learning" | "truthguard" | "studio" | "organizationStudio" | "frontier" | "companion" | "lifematters";
 
+type WorkspaceTheme = {
+  eyebrow: string;
+  title: string;
+  description: string;
+  icon: typeof Sparkles;
+  surface: string;
+  border: string;
+  iconSurface: string;
+  glow: string;
+  capabilities: string[];
+};
+
 const THEMES = {
   business: {
     eyebrow: "BUSINESS PLAN",
@@ -21,6 +33,7 @@ const THEMES = {
     border: "border-blue-400/25",
     iconSurface: "bg-blue-400/15 text-blue-200",
     glow: "bg-blue-400/10",
+    capabilities: ["AI assistants", "Knowledge base", "Conversations", "Leads & CRM", "Inbox", "Connected channels", "Playbooks", "Analytics", "Team access", "Tool connections"],
   },
   organization: {
     eyebrow: "ORGANIZATION PLAN",
@@ -31,6 +44,7 @@ const THEMES = {
     border: "border-indigo-400/25",
     iconSurface: "bg-indigo-400/15 text-indigo-200",
     glow: "bg-indigo-400/10",
+    capabilities: ["Organization profile", "Departments & members", "Roles & permissions", "Shared knowledge", "Projects", "Channels", "Production sources", "Scenes", "Schedules", "Audit-aware controls"],
   },
   learning: {
     eyebrow: "LEARNING STUDIO",
@@ -41,6 +55,7 @@ const THEMES = {
     border: "border-sky-400/25",
     iconSurface: "bg-sky-400/15 text-sky-200",
     glow: "bg-sky-400/10",
+    capabilities: ["Subject plans", "Guided lessons", "AI tutor", "Homework support", "Revision", "Practice quizzes", "Learning sessions", "Progress tracking"],
   },
   truthguard: {
     eyebrow: "TRUTHGUARD AI",
@@ -51,26 +66,29 @@ const THEMES = {
     border: "border-blue-300/25",
     iconSurface: "bg-blue-300/15 text-blue-100",
     glow: "bg-blue-300/10",
+    capabilities: ["Claim review", "Verdicts & confidence", "Cited evidence", "Source reliability", "Bias signals", "Deep evidence sweep on eligible plans", "Article claim breakdown", "Verification history", "Export-ready summaries on eligible plans"],
   },
   studio: {
     eyebrow: "AI STUDIO",
     title: "Creative Production Workspace",
-    description: "Move from brief to image, video, document and finished downloadable assets in one production space.",
+    description: "Move from a brief to organized creative assets and production work in one focused space.",
     icon: Clapperboard,
     surface: "from-slate-950 via-blue-950 to-black",
     border: "border-blue-400/25",
     iconSurface: "bg-blue-400/15 text-blue-200",
     glow: "bg-blue-400/10",
+    capabilities: ["Creative briefs", "Asset organization", "Production planning", "Document workflows", "Media workspace", "Downloadable outputs where supported"],
   },
   organizationStudio: {
     eyebrow: "ORGANIZATION AI STUDIO",
     title: "Live Production Control Room",
-    description: "Prepare services, connect your YouTube channel, manage on-screen verses and lower thirds, and coordinate camera and media cues from one production desk.",
+    description: "Prepare services, connect supported destinations, manage production sources and scenes, and coordinate production activity.",
     icon: Clapperboard,
     surface: "from-blue-950 via-slate-950 to-black",
     border: "border-blue-400/25",
     iconSurface: "bg-blue-400/15 text-blue-100",
     glow: "bg-blue-400/10",
+    capabilities: ["Production sources", "Scenes", "YouTube Live setup", "X post-event publishing", "AI Director assistance", "Scheduled tasks", "Stream health & events", "Reconnect policy controls"],
   },
   frontier: {
     eyebrow: "FRONTIER LAB",
@@ -81,19 +99,21 @@ const THEMES = {
     border: "border-cyan-400/25",
     iconSurface: "bg-cyan-400/15 text-cyan-100",
     glow: "bg-cyan-400/10",
+    capabilities: ["Research mode", "Experiments", "Prototypes", "Sourced briefs", "Market maps", "Feasibility reviews", "Research sources", "Practical next steps"],
   },
   companion: {
     eyebrow: "AI COMPANION PLAN",
     title: "Personal Companion Workspace",
-    description: "Keep conversations, check-ins, personal preferences and meaningful reflections together in a private, calm space.",
+    description: "Keep conversations, check-ins, preferences and meaningful reflections together in a private, calm space.",
     icon: HeartHandshake,
     surface: "from-blue-950 via-slate-950 to-black",
     border: "border-cyan-400/25",
     iconSurface: "bg-cyan-400/15 text-cyan-100",
     glow: "bg-cyan-400/10",
+    capabilities: ["Persona selection", "Private conversations", "Check-ins", "Personal preferences", "Memory controls", "Conversation continuity"],
   },
   lifematters: {
-    eyebrow: "LIFE MATHIS PLAN",
+    eyebrow: "LIFE MATTERS PLAN",
     title: "Life Planning Workspace",
     description: "Organize personal goals, decisions, routines and next steps in a thoughtful, focused environment.",
     icon: Compass,
@@ -101,17 +121,9 @@ const THEMES = {
     border: "border-sky-400/25",
     iconSurface: "bg-sky-400/15 text-sky-100",
     glow: "bg-sky-400/10",
+    capabilities: ["Personal planning", "Goals", "Routines", "Tasks", "Decision support", "Practical next steps"],
   },
-} satisfies Record<Workspace, {
-  eyebrow: string;
-  title: string;
-  description: string;
-  icon: typeof Sparkles;
-  surface: string;
-  border: string;
-  iconSurface: string;
-  glow: string;
-}>;
+} satisfies Record<Workspace, WorkspaceTheme>;
 
 export function PlanWorkspaceHero({ workspace }: { workspace: Workspace }) {
   const theme = THEMES[workspace];
@@ -128,6 +140,20 @@ export function PlanWorkspaceHero({ workspace }: { workspace: Workspace }) {
           <h2 className="mt-1 text-xl font-bold tracking-tight text-white sm:text-2xl">{theme.title}</h2>
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-200/75">{theme.description}</p>
         </div>
+      </div>
+      <div className="relative mt-6 border-t border-white/10 pt-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-100/90">Workspace capabilities</h3>
+          <span className="text-[11px] text-slate-300/70">Availability follows your verified plan and connected services</span>
+        </div>
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+          {theme.capabilities.map((feature) => (
+            <li key={feature} className="flex min-h-9 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.045] px-3 py-2 text-xs leading-snug text-slate-100/90">
+              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-sky-300" />
+              {feature}
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );
