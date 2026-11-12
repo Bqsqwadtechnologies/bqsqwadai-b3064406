@@ -89,9 +89,9 @@ export function PageHeader({
             {eyebrow}
           </span>
         )}
-        <h1 className="text-4xl font-black sm:text-6xl tracking-tight text-white mb-6 leading-tight">{title}</h1>
+        <h1 className="text-4xl font-black sm:text-6xl tracking-tight text-slate-950 mb-6 leading-tight">{title}</h1>
         {description && (
-          <p className="mx-auto max-w-2xl text-lg font-medium text-white/90 sm:text-xl leading-relaxed">
+          <p className="mx-auto max-w-2xl text-lg font-medium text-slate-600 sm:text-xl leading-relaxed">
             {description}
           </p>
         )}
