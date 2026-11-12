@@ -276,6 +276,28 @@ ${escapeRtf(body)}
             App Options
           </DropdownMenuLabel>
 
+          {!user && (
+            <>
+              <DropdownMenuItem
+                asChild
+                className="my-1 h-12 rounded-xl bg-primary px-3 text-base font-bold text-primary-foreground focus:bg-primary/90 focus:text-primary-foreground"
+              >
+                <Link to="/signup" className="flex w-full items-center justify-center">
+                  Sign up · Create free account
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                asChild
+                className="h-11 rounded-xl border border-border px-3 text-sm font-semibold"
+              >
+                <Link to="/login" className="flex w-full items-center justify-center">
+                  Sign in
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
+
           {(isAdmin || user?.email === "isaacoshiomole0@gmail.com") && (
             <DropdownMenuItem
               asChild
@@ -412,13 +434,6 @@ ${escapeRtf(body)}
               }}
             >
               Sign out
-            </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem
-              asChild
-              className="h-11 px-3 text-[1.0625rem] font-semibold text-neon focus:text-neon"
-            >
-              <Link to="/login">Sign in</Link>
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
