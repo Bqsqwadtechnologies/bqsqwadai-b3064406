@@ -177,6 +177,19 @@ export async function runTeamAiTurn(input: {
     }
   }
 
+  const targetForAudit = getUsageTarget();
+  void import("@/lib/analytics.server").then(({ logUsage }) =>
+    logUsage({
+      uid: user.uid,
+      feature: "team_chat",
+      model: targetForAudit.modelId,
+      provider: targetForAudit.provider,
+      inputTokens,
+      outputTokens,
+      creditsCharged,
+    }),
+  );
+
   const aiMsg = await postAiMessage(teamId, projectId, {
     text: result.text,
     tokenUsage: {
