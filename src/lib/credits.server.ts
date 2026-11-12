@@ -1749,7 +1749,7 @@ function mapProviderUsage(r: Record<string, unknown>): ProviderUsageRecord {
     inputTokens: Number(r.inputTokens) || 0,
     outputTokens: Number(r.outputTokens) || 0,
     cachedInputTokens: Number(r.cachedInputTokens) || 0,
-    model: String(r.model ?? ""),
+    model: String(r.model ?? r.modelId ?? ""),
     provider: String(r.provider ?? r.providerId ?? ""),
     estimatedApiCostUsd: Number(r.estimatedApiCostUsd ?? r.providerCostUsd) || 0,
     creditsCharged: Number(r.creditsCharged ?? r.chargedCredits) || 0,
