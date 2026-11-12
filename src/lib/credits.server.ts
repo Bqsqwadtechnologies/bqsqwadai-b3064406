@@ -666,6 +666,10 @@ export type AdminUserSummary = {
   userId: string;
   email: string;
   fullName: string;
+  customerId: string;
+  accountId: string;
+  externalId: string;
+  phone: string;
   subscriptionPlan: string;
   suspended: boolean;
   credits: number;
@@ -675,10 +679,14 @@ export type AdminUserSummary = {
 
 function mapUserSummary(r: Record<string, unknown>, uid?: string): AdminUserSummary {
   return {
-    uid: String(uid ?? r.id ?? r.uid ?? ""),
+    uid: String(uid ?? r.id ?? r.uid ?? r.firebaseUid ?? ""),
     userId: String(r.userId ?? ""),
     email: String(r.email ?? ""),
     fullName: String(r.fullName ?? ""),
+    customerId: String(r.customerId ?? ""),
+    accountId: String(r.accountId ?? ""),
+    externalId: String(r.externalId ?? r.uuid ?? ""),
+    phone: String(r.phone ?? r.phoneNumber ?? ""),
     subscriptionPlan: String(r.subscriptionPlan ?? "free"),
     suspended: r.suspended === true,
     credits: Number(r.credits) || 0,
@@ -688,19 +696,28 @@ function mapUserSummary(r: Record<string, unknown>, uid?: string): AdminUserSumm
 }
 
 /**
- * Finds accounts by email, BQ user id or uid. Exact matches are tried first
- * (cheap, indexed); a bounded scan then supports partial name/email search.
+ * Find accounts by Firebase UID/document ID, email, BQ user ID, UUID,
+ * customer/account/external ID, phone or name. Exact indexed lookups run first;
+ * a bounded profile scan supports partial matches without exposing the full
+ * user directory to the client.
  */
 export async function findUsers(query: string, limit = 20): Promise<AdminUserSummary[]> {
   const term = query.trim();
   if (!term) return [];
   const found = new Map<string, AdminUserSummary>();
 
+  // Firebase UID is normally the users/{uid} document ID.
   const byId = await adminGetDoc(`users/${term}`).catch(() => null);
   if (byId) found.set(term, mapUserSummary(byId, term));
 
-  for (const field of ["email", "userId"] as const) {
-    const value = field === "email" ? term.toLowerCase() : term.toUpperCase();
+  const exactFields = [
+    "email", "userId", "customerId", "accountId", "externalId",
+    "uuid", "firebaseUid", "phone", "phoneNumber",
+  ] as const;
+  for (const field of exactFields) {
+    const value = field === "email" ? term.toLowerCase()
+      : field === "userId" ? term.toUpperCase()
+      : term;
     try {
       const rows = await adminQuery({
         from: [{ collectionId: "users" }],
@@ -714,7 +731,7 @@ export async function findUsers(query: string, limit = 20): Promise<AdminUserSum
         if (summary.uid) found.set(summary.uid, summary);
       }
     } catch {
-      /* field may not be indexed on legacy documents */
+      // Optional identifiers may not exist or be indexed in older profiles.
     }
   }
 
@@ -724,8 +741,10 @@ export async function findUsers(query: string, limit = 20): Promise<AdminUserSum
       const rows = await adminQuery({ from: [{ collectionId: "users" }], limit: 400 });
       for (const row of rows) {
         const summary = mapUserSummary(row);
-        const haystack =
-          `${summary.email} ${summary.fullName} ${summary.userId} ${summary.uid}`.toLowerCase();
+        const haystack = [
+          summary.email, summary.fullName, summary.userId, summary.uid,
+          summary.customerId, summary.accountId, summary.externalId, summary.phone,
+        ].join(" ").toLowerCase();
         if (summary.uid && haystack.includes(lower)) found.set(summary.uid, summary);
         if (found.size >= limit) break;
       }
