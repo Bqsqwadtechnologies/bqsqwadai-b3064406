@@ -29,7 +29,6 @@ import {
   listMyGenerations,
 } from "@/lib/studio.functions";
 import { ImageEditPanel } from "@/components/studio/ImageEditPanel";
-import { ImageStudioPanel } from "@/components/studio/ImageStudioPanel";
 import { MusicStudioPanel } from "@/components/studio/MusicStudioPanel";
 import { PlanWorkspaceHero } from "@/components/workspaces/PlanWorkspaceHero";
 
@@ -47,7 +46,7 @@ type Generation = {
   createdAt: string;
 };
 
-type ToolId = "image" | "image-edit";
+type ToolId = "image-edit";
 
 type Attachment = { name: string; mimeType: string; dataUrl: string; size: number };
 
@@ -66,7 +65,6 @@ const ACCEPT: Record<string, { accept: string; hint: string }> = {
 };
 
 const TOOLS: Array<{ id: ToolId; label: string; icon: any; blurb: string }> = [
-  { id: "image", label: "Image assets", icon: ImageIcon, blurb: "Image creation is available in Main Chat" },
   { id: "image-edit", label: "Image editing", icon: Sparkles, blurb: "Refine and edit your image assets" },
 ];
 
@@ -139,7 +137,7 @@ function ResultPreview({ item }: { item: Generation }) {
 
 export function StudioWorkbench() {
   const { refresh: refreshCredits, total: creditTotal, openUpgrade } = useCredits();
-  const [tool, setTool] = useState<ToolId>("image");
+  const [tool, setTool] = useState<ToolId>("image-edit");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [result, setResult] = useState<Generation | null>(null);
@@ -219,7 +217,6 @@ export function StudioWorkbench() {
           <h2 className="text-lg font-semibold">{activeTool.label}</h2>
         </div>
 
-        {tool === "image" && <ImageStudioPanel onGenerated={(record) => void finish(record)} />}
         {tool === "image-edit" && <ImageEditPanel onGenerated={(record) => void finish(record)} />}
 
         {result && <ResultPreview item={result} />}
