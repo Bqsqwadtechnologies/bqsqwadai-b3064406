@@ -1,7 +1,7 @@
 import {
   BriefcaseBusiness,
   Building2,
-  Clapperboard,
+  Layers3,
   GraduationCap,
   ShieldCheck,
   Sparkles,
@@ -84,15 +84,15 @@ const THEMES = {
   studio: {
     eyebrow: "AI STUDIO",
     title: "Creative Production Workspace",
-    description: "Organize creative briefs, video production, documents and generated assets. Image creation and editing stay inside Main Chat.",
-    icon: Clapperboard,
+    description: "A focused production hub for creative briefs, documents, music projects and your saved assets. Image creation and editing are handled directly in Main Chat.",
+    icon: Layers3,
     surface: "from-[#101b36] via-[#0b1732] to-[#080d1c]",
     border: "border-blue-400/25",
     iconSurface: "bg-blue-400/15 text-blue-200",
     glow: "bg-blue-400/15",
-    capabilities: ["Creative briefs", "Video generation", "Asset organization", "Production planning", "Document workflows", "Downloadable outputs where supported"],
-    workflow: ["Brief", "Prepare", "Generate", "Review", "Export"],
-    actions: [{ label: "Open Main Chat", href: "/chat" }, { label: "Video generator", href: "/ai-video-generator" }, { label: "My tasks", href: "/tasks" }],
+    capabilities: ["Creative briefs", "Music projects", "Document workflows", "Saved assets", "Production planning", "Export history"],
+    workflow: ["Brief", "Prepare", "Create", "Review", "Organize"],
+    actions: [{ label: "Open Main Chat", href: "/chat" }, { label: "My tasks", href: "/tasks" }],
   },
   organizationStudio: {
     eyebrow: "ORGANIZATION AI STUDIO",
@@ -187,7 +187,7 @@ export function PlanWorkspaceHero({
           )}
         </div>
 
-        <div className="mt-6 grid gap-3 lg:grid-cols-[1fr_auto]">
+        <div className="mt-6 grid gap-3 lg:grid-cols-[minmax(0,1fr)_240px]">
           <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-300/75">Your workspace flow</p>
@@ -202,7 +202,7 @@ export function PlanWorkspaceHero({
               ))}
             </div>
           </div>
-          <div className="flex flex-wrap gap-2 lg:max-w-[260px] lg:content-start">
+          <div className="flex flex-wrap gap-2 lg:content-start">
             {theme.actions.map((action) => (
               <a key={action.href} href={action.href} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/12 bg-white/[0.06] px-3 py-2 text-xs font-semibold text-white transition hover:border-sky-200/40 hover:bg-sky-200/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300">
                 {action.label}<ArrowUpRight className="size-3.5" />
@@ -213,8 +213,8 @@ export function PlanWorkspaceHero({
 
         <div className="mt-5 border-t border-white/10 pt-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-100/90">Workspace capabilities</h3>
-            <span className="text-[11px] text-slate-300/70">Access is checked against your verified plan and service connections</span>
+            <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-100/90">Workspace areas</h3>
+            <span className="text-[11px] text-slate-300/70">Your available actions are checked by the connected workspace services</span>
           </div>
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {theme.capabilities.map((feature) => (
