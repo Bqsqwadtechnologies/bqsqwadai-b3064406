@@ -2,14 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Download,
   FileText,
-  Film,
   History,
   Image as ImageIcon,
   Loader2,
   Music,
   Plus,
   Sparkles,
-  Wand2,
   X,
   UserRound,
   Files,
@@ -32,7 +30,6 @@ import {
 } from "@/lib/studio.functions";
 import { ImageEditPanel } from "@/components/studio/ImageEditPanel";
 import { ImageStudioPanel } from "@/components/studio/ImageStudioPanel";
-import { VideoStudioPanel } from "@/components/studio/VideoStudioPanel";
 import { MusicStudioPanel } from "@/components/studio/MusicStudioPanel";
 import { PlanWorkspaceHero } from "@/components/workspaces/PlanWorkspaceHero";
 
@@ -50,7 +47,7 @@ type Generation = {
   createdAt: string;
 };
 
-type ToolId = "image" | "video" | "image-edit" | "animation";
+type ToolId = "image" | "image-edit";
 
 type Attachment = { name: string; mimeType: string; dataUrl: string; size: number };
 
@@ -62,25 +59,15 @@ const ACCEPT: Record<string, { accept: string; hint: string }> = {
     accept: "image/*",
     hint: "Upload a photo to edit professionally.",
   },
-  video: {
-    accept: "image/*",
-    hint: "Attach a starting photo to animate into a clip.",
-  },
   music: {
     accept: "audio/*,image/*,text/*,.pdf",
     hint: "Attach a reference track, lyric sheet or mood image.",
   },
-  animation: {
-    accept: "image/*",
-    hint: "Attach storyboard frames or references.",
-  },
 };
 
 const TOOLS: Array<{ id: ToolId; label: string; icon: any; blurb: string }> = [
-  { id: "video", label: "Video", icon: Film, blurb: "Generate videos or edit an existing clip" },
-  { id: "animation", label: "Image-to-Video Animation", icon: Wand2, blurb: "Animate reference images into a video" },
-  { id: "image-edit", label: "Visual FX", icon: Wand2, blurb: "Edit images and create production effects" },
-  { id: "image", label: "Image", icon: ImageIcon, blurb: "Generate images from a prompt" },
+  { id: "image", label: "Image assets", icon: ImageIcon, blurb: "Image creation is available in Main Chat" },
+  { id: "image-edit", label: "Image editing", icon: Sparkles, blurb: "Refine and edit your image assets" },
 ];
 
 async function idToken(): Promise<string> {
@@ -152,7 +139,7 @@ function ResultPreview({ item }: { item: Generation }) {
 
 export function StudioWorkbench() {
   const { refresh: refreshCredits, total: creditTotal, openUpgrade } = useCredits();
-  const [tool, setTool] = useState<ToolId>("video");
+  const [tool, setTool] = useState<ToolId>("image");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [result, setResult] = useState<Generation | null>(null);
@@ -233,17 +220,7 @@ export function StudioWorkbench() {
         </div>
 
         {tool === "image" && <ImageStudioPanel onGenerated={(record) => void finish(record)} />}
-        {tool === "video" && <VideoStudioPanel onGenerated={(record) => void finish(record)} />}
         {tool === "image-edit" && <ImageEditPanel onGenerated={(record) => void finish(record)} />}
-        {tool === "animation" && (
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              Create an animated clip from a prompt and reference images. Add your images in scene
-              order, choose a duration and quality, then preview or download the finished video.
-            </p>
-            <VideoStudioPanel onGenerated={(record) => void finish(record)} />
-          </div>
-        )}
 
         {result && <ResultPreview item={result} />}
       </div>
