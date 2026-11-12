@@ -1679,6 +1679,8 @@ export type ProviderUsageRecord = {
   freeRequest: boolean;
   adminBypass: boolean;
   status: "completed" | "failed";
+  platform: string;
+  source: string;
   createdAt: string;
 };
 
@@ -1748,6 +1750,8 @@ function mapProviderUsage(r: Record<string, unknown>): ProviderUsageRecord {
     freeRequest: r.freeRequest === true,
     adminBypass: r.adminBypass === true,
     status: r.status === "failed" ? "failed" : "completed",
+    platform: String(r.platform ?? r.source ?? "unknown"),
+    source: String(r.source ?? "unknown"),
     createdAt: String(r.createdAt ?? ""),
   };
 }
