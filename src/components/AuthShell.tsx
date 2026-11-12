@@ -74,7 +74,7 @@ export function AuthShell({
   const visible = show && !mediaFailed;
 
   return (
-    <div className="relative isolate flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-14">
+    <div className="relative isolate flex min-h-screen items-center justify-center overflow-hidden bg-white px-4 py-14 text-slate-900">
       {/* Always-on branded fallback; media layers on top once (and only if) it loads. */}
       <div className="pointer-events-none fixed inset-0 -z-20 bg-[radial-gradient(55%_60%_at_50%_0%,color-mix(in_oklab,var(--primary)_30%,transparent),transparent)]" aria-hidden />
       {visible && media ? (
@@ -121,7 +121,7 @@ export function AuthShell({
           className={
             visible
               ? "animate-rise relative w-full rounded-2xl border border-border/40 bg-transparent p-8 sm:p-10 [text-shadow:0_1px_6px_rgb(0_0_0/0.8)] [&_input]:bg-background/45 [&_input]:backdrop-blur-sm [&_input]:[text-shadow:none] [&_textarea]:bg-background/45"
-              : "animate-rise panel relative w-full p-8 sm:p-10"
+              : "animate-rise relative w-full rounded-2xl border border-slate-200 bg-white p-8 text-slate-900 shadow-xl shadow-slate-200/70 sm:p-10 [&_label]:text-slate-700 [&_input]:border-slate-300 [&_input]:bg-white [&_input]:text-slate-900 [&_input]:placeholder:text-slate-400"
           }
         >
           <Link to="/" className="mx-auto block w-fit">
