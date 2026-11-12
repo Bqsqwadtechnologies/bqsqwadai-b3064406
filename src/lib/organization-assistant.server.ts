@@ -109,7 +109,6 @@ export async function answerForOrganization(input: {
   try {
     const charge = await chargeForTokens({
       model: used.modelId,
-            platform: "web",
       provider: used.provider,
       feature: "organization.assistant",
       planId: plan.id,
@@ -153,6 +152,7 @@ export async function answerForOrganization(input: {
       feature: "organization.assistant",
       model: used.modelId,
       provider: used.provider,
+      platform: "web",
       inputTokens,
       outputTokens,
       creditsCharged,
