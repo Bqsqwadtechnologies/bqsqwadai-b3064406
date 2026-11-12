@@ -6,8 +6,27 @@ import { createFileRoute } from "@tanstack/react-router";
  * charge, so extra calls never over-charge. Streams out of balance are ended.
  */
 export const Route = createFileRoute("/api/public/studio-live-meter")({
-  server: { handlers: { POST: () => run(), GET: () => run() } },
+  server: { handlers: { POST: ({ request }) => guarded(request), GET: ({ request }) => guarded(request) } },
 });
+
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/** Only the scheduler holding BILLING_CRON_SECRET may run the billing meter. */
+async function guarded(request: Request): Promise<Response> {
+  const secret = process.env["BILLING_CRON_SECRET"];
+  if (!secret) return new Response("Not configured", { status: 503 });
+  const header =
+    request.headers.get("x-cron-secret") ??
+    (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const provided = header || (new URL(request.url).searchParams.get("key") ?? "");
+  if (!provided || !safeEqual(provided, secret)) return new Response("Unauthorized", { status: 401 });
+  return run();
+}
 
 async function run(): Promise<Response> {
   const fb = await import("@/lib/firebase-admin.server");
