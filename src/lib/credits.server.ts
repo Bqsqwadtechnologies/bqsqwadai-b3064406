@@ -711,14 +711,13 @@ export async function spendCredits(input: {
     return balance;
   }
 
-  // Initialise the same date-scoped daily and one-time trial buckets used by
-  // the native Worker before checking or deducting the shared account balance.
+  // Clear retired daily-free fields before checking the shared account balance.
   await ensureSharedAllowances(input.uid);
   profile = await adminGetDoc(`users/${input.uid}`);
   if (!profile) throw new Error("Account not found.");
   balance = readBalance(profile);
-  // Regular fixed-price charges use paid buckets. The explicitly eligible daily free actions
-  // (one upload or one image/file generation) deduct their one credit through spendDailyFreeCredit.
+  // Fixed-price operations use the shared permanent/subscription balance.
+  // There is no recurring daily-free bucket.
   const paidSpendable = balance.permanent + balance.subscription;
   if (paidSpendable < cost) {
     throw new Error(`Not enough purchased credits. This operation costs ${cost} credits and you have ${paidSpendable} paid credits. Buy credits to continue.`);
@@ -729,7 +728,7 @@ export async function spendCredits(input: {
     if (current.suspended === true) throw new Error("Your account is suspended.");
     const liveBalance = readBalance(current);
     const paidLiveSpendable = liveBalance.permanent + liveBalance.subscription;
-    if (paidLiveSpendable < cost) throw new Error(`Not enough paid credits. Daily free credits can only be used for BQ-7-Star chat. This costs ${cost} credits and you have ${paidLiveSpendable} paid credits. Visit the Credit Store to top up.`);
+    if (paidLiveSpendable < cost) throw new Error(`Not enough credits. This operation costs ${cost} credits and your available balance is ${paidLiveSpendable}. Visit the Credit Store to top up.`);
     const fromDaily = 0;
     const afterDaily = cost;
     const fromTrial = Math.min(liveBalance.trial, afterDaily);
@@ -773,10 +772,6 @@ export async function spendCredits(input: {
   return after;
 }
 
-/**
- * Spend exactly one shared daily free credit on one eligible operation.
- * The daily credit is a real account-balance deduction, not just a usage counter.
- */
 /** Retired compatibility API: daily free credits can no longer be spent. */
 export async function spendDailyFreeCredit(_input: { uid: string; feature: string; note?: string }): Promise<CreditBalance> {
   throw new Error("Daily free credits have ended. Use your one-time welcome credits or add credits to continue.");
