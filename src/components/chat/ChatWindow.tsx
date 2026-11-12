@@ -27,7 +27,6 @@ import { useDictation } from "@/hooks/use-dictation";
 import { useElapsed } from "@/hooks/useElapsed";
 import { useComposerAttachments } from "@/hooks/use-composer-attachments";
 import { useCredits } from "@/lib/credits-context";
-import { generateStudioImage } from "@/lib/studio.functions";
 
 async function idToken(): Promise<string> {
   const current = getFirebaseAuth().currentUser;
@@ -40,8 +39,6 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const { openUpgrade, refresh } = useCredits();
   const navigate = useNavigate();
   const [input, setInput] = useState("");
-  const [generatedImages, setGeneratedImages] = useState<Array<{ id: string; title: string; url: string; fileName: string }>>([]);
-  const [imageGenerating, setImageGenerating] = useState(false);
   const [dictationError, setDictationError] = useState<string | null>(null);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [featuresOpen, setFeaturesOpen] = useState(false);
@@ -236,42 +233,25 @@ export function ChatWindow({ chatId }: { chatId: string }) {
 
   const submit = async () => {
     const text = input.trim();
-    if ((!text && attachments.attachments.length === 0) || isBusy || imageGenerating) return;
-    if (!user) { promptSignIn(); return; }
-    if (attachments.uploading || attachments.failed) { toast.error("Wait for attachments to finish or remove the failed file."); return; }
-
-    // Use the authenticated Studio server function so image generation shares
-    // the existing plan checks, measured credit settlement and Firebase storage.
-    const isImageRequest = /^Create an image:/i.test(text);
-    const imagePrompt = text.replace(/^Create an image:\s*/i, "").trim();
-    if (isImageRequest) {
-      if (imagePrompt.length < 3) {
-        toast.error("Describe the image you want to create first.");
-        return;
-      }
-      setImageGenerating(true);
-      setInput("");
-      try {
-        const result = await generateStudioImage({
-          data: { idToken: await idToken(), prompt: imagePrompt, quality: "standard", attachments: [] },
-        });
-        setGeneratedImages((current) => [
-          { id: result.id, title: result.title, url: result.url, fileName: result.fileName },
-          ...current,
-        ]);
-        void refresh();
-        toast.success("Your image is ready in this conversation.");
-      } catch (error) {
-        setInput(text);
-        toast.error(error instanceof Error ? error.message : "Image generation failed. Please try again.");
-      } finally {
-        setImageGenerating(false);
-      }
+    if ((!text && attachments.attachments.length === 0) || isBusy) return;
+    if (!user) {
+      promptSignIn();
+      return;
+    }
+    if (attachments.uploading || attachments.failed) {
+      toast.error("Wait for attachments to finish or remove the failed file.");
       return;
     }
 
+    // Main Chat owns image generation. The normal chat pipeline invokes its
+    // authenticated generate_image tool and persists the result in this chat.
     setInput("");
-    const files = attachments.readyParts().map((file) => ({ type: "file" as const, url: file.url, mediaType: file.contentType, filename: file.name }));
+    const files = attachments.readyParts().map((file) => ({
+      type: "file" as const,
+      url: file.url,
+      mediaType: file.contentType,
+      filename: file.name,
+    }));
     await sendMessage({ text, files } as any);
     attachments.clear();
   };
@@ -390,19 +370,6 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               </Message>
             );
           })}
-          {generatedImages.map((image) => (
-            <article key={image.id} className="mx-auto w-full max-w-2xl overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
-              <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">Generated image</p>
-                  <p className="truncate text-xs text-muted-foreground">{image.title || image.fileName}</p>
-                </div>
-                <a href={image.url} target="_blank" rel="noreferrer" className="shrink-0 text-xs font-medium text-primary underline underline-offset-4">Open full size</a>
-              </div>
-              <img src={image.url} alt={image.title || "Image generated in Main Chat"} className="block h-auto max-h-[640px] w-full object-contain" />
-            </article>
-          ))}
-          {imageGenerating && <div className="mx-auto flex w-full max-w-2xl items-center gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-4 text-sm"><Sparkles className="size-4 animate-pulse text-primary" /><span>Creating your image…</span></div>}
           {isBusy && <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground"><span>Working · {elapsed}</span></div>}
           {status === "submitted" && <BqLoader size={22} label="Understanding your request" />}
         </ConversationContent>
@@ -433,10 +400,10 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               <PromptInput className="w-full" inputGroupClassName="!flex !flex-col !items-stretch !gap-1 !overflow-visible !rounded-none !border-0 !bg-transparent !shadow-none !ring-0" onSubmit={submit}>
                 <div className="flex min-w-0 items-start gap-2">
                   <div className="flex w-9 shrink-0 flex-col items-center gap-1">
-                    <Button type="button" variant="ghost" size="icon" aria-label="Start voice dictation" disabled={isBusy || imageGenerating} onClick={() => { setDictationError(null); void dictation.start(); }} className="size-8 rounded-full">
+                    <Button type="button" variant="ghost" size="icon" aria-label="Start voice dictation" disabled={isBusy} onClick={() => { setDictationError(null); void dictation.start(); }} className="size-8 rounded-full">
                       <Mic className="size-5" />
                     </Button>
-                    <PlusAttachmentMenu onAction={handlePlusAction} disabled={isBusy || imageGenerating || attachments.uploading} />
+                    <PlusAttachmentMenu onAction={handlePlusAction} disabled={isBusy || attachments.uploading} />
                   </div>
                   <div className="relative min-w-0 flex-1">
                     <PromptInputTextarea
@@ -446,7 +413,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                         setInput(e.target.value);
                       }}
                       placeholder="Message BQ Sqwad AI…"
-                      disabled={isBusy || imageGenerating}
+                      disabled={isBusy}
                       className="min-h-10 max-h-36 min-w-0 w-full resize-none px-2 py-2 pr-10 text-base"
                     />
                     <Button type="button" variant="ghost" size="icon" onClick={() => setFeaturesOpen(true)} className="absolute right-1 top-1 size-7 rounded-full" aria-label="Open more AI features">
@@ -464,7 +431,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     className="flex min-w-0 items-center gap-2"
                   />
                   <div className="flex-1" />
-                  <PromptInputSubmit disabled={isBusy || imageGenerating || (!input.trim() && attachments.attachments.length === 0) || attachments.uploading || attachments.failed} className="size-8 shrink-0" />
+                  <PromptInputSubmit disabled={isBusy || (!input.trim() && attachments.attachments.length === 0) || attachments.uploading || attachments.failed} className="size-8 shrink-0" />
                 </div>
               </PromptInput>
             </>
