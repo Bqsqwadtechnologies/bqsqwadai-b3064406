@@ -24,6 +24,18 @@ type MetaBody = {
   }>;
 };
 
+async function validSignature(raw: string, header: string | null, secret: string): Promise<boolean> {
+  if (!header?.startsWith("sha256=")) return false;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(raw)));
+  const expected = Array.from(mac, (b) => b.toString(16).padStart(2, "0")).join("");
+  const got = header.slice(7).toLowerCase();
+  if (got.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < got.length; i++) diff |= got.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+
 export const Route = createFileRoute("/api/public/meta")({
   server: {
     handlers: {
@@ -40,7 +52,15 @@ export const Route = createFileRoute("/api/public/meta")({
         return new Response(challenge, { headers: { "content-type": "text/plain", "X-Robots-Tag": "noindex" } });
       },
       POST: async ({ request }) => {
-        const body = (await request.json().catch(() => null)) as MetaBody | null;
+        // Only Meta can deliver events: verify the X-Hub-Signature-256 HMAC.
+        const appSecret = process.env["META_APP_SECRET"];
+        if (!appSecret) return new Response("Not configured", { status: 503 });
+        const raw = await request.text();
+        if (!(await validSignature(raw, request.headers.get("x-hub-signature-256"), appSecret))) {
+          return new Response("forbidden", { status: 403 });
+        }
+        let body: MetaBody | null = null;
+        try { body = JSON.parse(raw) as MetaBody; } catch { body = null; }
         if (!body?.entry?.length) return new Response("ok");
 
         const workspace = await import("@/lib/business-workspace.server");
