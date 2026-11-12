@@ -340,6 +340,7 @@ export async function ensureSignupBonus(input: {
     return {
       patches: {
         [userPath]: {
+          uid: input.uid,
           credits: nextPermanent,
           dailyFreeCredits: 0,
           dailyFreeCreditsDate: "",
