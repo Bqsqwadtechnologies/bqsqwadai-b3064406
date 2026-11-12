@@ -154,7 +154,12 @@ export function OrganizationConsole() {
 
   return (
     <div className="space-y-5">
-      <PlanWorkspaceHero workspace="organization" />
+      <PlanWorkspaceHero
+        workspace="organization"
+        planName={snapshot?.plan?.name}
+        planFeatures={snapshot?.planFeatures ?? []}
+        planStatus={snapshot?.planActive ? "Active" : "Not active"}
+      />
       <div className="panel flex flex-wrap items-center gap-3 p-4">
         <span className="text-xs text-muted-foreground">Organization</span>
         <select
