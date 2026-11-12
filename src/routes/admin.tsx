@@ -54,6 +54,9 @@ const AdminCreditControl = lazy(() =>
 const AdminCredits = lazy(() =>
   import("@/components/admin/AdminCredits").then((m) => ({ default: m.AdminCredits })),
 );
+const AdminAiUsage = lazy(() =>
+  import("@/components/admin/AdminCredits").then((m) => ({ default: m.AiUsageMetering })),
+);
 const AdminBusiness = lazy(() =>
   import("@/components/admin/AdminBusiness").then((m) => ({ default: m.AdminBusiness })),
 );
@@ -271,6 +274,13 @@ const CATEGORIES: Category[] = [
     icon: ShieldCheck,
     keywords: ["adjust balance", "credit ledger", "test mode", "camera quality", "manual grant"],
     render: () => <AdminCreditControl />,
+  },
+  {
+    id: "ai-usage",
+    label: "AI token usage & costs",
+    icon: Gauge,
+    keywords: ["tokens", "token usage", "provider cost", "API spend", "AI requests", "Android", "website", "metering"],
+    render: () => <AdminAiUsage />,
   },
   {
     id: "video",
