@@ -265,7 +265,7 @@ export const Route = createFileRoute("/api/voice-turn")({
                 const userAgent = request.headers.get("user-agent") ?? "";
                 const clientHint = (request.headers.get("x-bq-client") ?? "").toLowerCase();
                 const platform = clientHint === "android" ||
-                  (/android/i.test(userAgent) && /(?:;\\s*wv\\)|capacitor)/i.test(userAgent))
+                  (/android/i.test(userAgent) && /(?:;\s*wv\)|capacitor)/i.test(userAgent))
                   ? "android" as const
                   : "web" as const;
                 await logUsage({
