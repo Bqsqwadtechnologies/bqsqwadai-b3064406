@@ -58,11 +58,11 @@ describe("chat model credit eligibility", () => {
   const bq7 = { status: "active" as const, requiresPurchasedCredits: false, allowFreeCredit: true };
   const codron = { status: "active" as const, requiresPurchasedCredits: true, allowFreeCredit: false };
 
-  it("allows BQ-7-Star to use the daily free allowance", () => {
+  it("allows BQ-7-Star to use one-time welcome credits", () => {
     expect(canUseModel({ balance: 1, hasPurchasedCredits: false }, bq7)).toEqual({ ok: true });
   });
 
-  it("does not let the daily free allowance unlock BQ-Codron", () => {
+  it("does not let one-time welcome credits unlock BQ-Codron", () => {
     expect(canUseModel({ balance: 1, hasPurchasedCredits: false }, codron)).toEqual({
       ok: false,
       reason: "purchased_credits_required",
