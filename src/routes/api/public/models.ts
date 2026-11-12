@@ -32,7 +32,7 @@ export const Route = createFileRoute("/api/public/models")({
               const bal = await getBalance(uid);
               balance = typeof bal?.total === "number" ? bal.total : Number(bal) || 0;
               // One-time welcome credits fund BQ-7-Star but do not unlock BQ-Codron.
-              hasPurchasedCredits = bal.hasPurchasedCredits === true;
+              hasPurchasedCredits = bal.hasPurchasedCredits === true || Boolean(bal.subscriptionExpiresAt);
             } catch {
               // Treat as anonymous / free-only
             }
