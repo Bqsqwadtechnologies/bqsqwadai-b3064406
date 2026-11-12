@@ -9,7 +9,7 @@
  *  - companion        → the EXISTING Loneliness AI companion section
  *  - learning         → the EXISTING Learning section (no learning mode is ever
  *    created inside general chat or the companion)
- *  - studio / video   → the EXISTING AI Studio, paid from the main credit wallet
+ *  - studio image/music → the existing creative tools, paid from the main credit wallet
  *  - normal chat      → nothing to route; the model answers
  *
  * This module only classifies text. Entitlements and credits are checked by the
@@ -23,8 +23,7 @@ export type RouteKind =
   | "general"
   | "learning"
   | "studio_image"
-  | "studio_music"
-  | "studio_video";
+  | "studio_music";
 
 export type RequestRoute = {
   kind: RouteKind;
@@ -64,13 +63,6 @@ const ADVICE_PATTERNS = [
   /\bwhat should i do about my (life|marriage|career|family)\b/i,
 ];
 
-const VIDEO_PATTERNS = [
-  /\b(make|create|generate|produce|render)\b.{0,30}\bvideo\b/i,
-  /\bvideo (generator|generation)\b/i,
-  /\bavatar video\b/i,
-  /\b(animate|turn).{0,20}\b(this|my)? ?(photo|image) into a video\b/i,
-];
-
 const MUSIC_PATTERNS = [
   /\b(make|create|generate|compose|produce|write)\b.{0,30}\b(song|music|track|beat|melody|instrumental|jingle)\b/i,
   /\bmusic (studio|generator)\b/i,
@@ -102,12 +94,6 @@ export function routeRequest(input: string, currentSurface: "chat" | "companion"
       reason: "That belongs with your AI companion — it has its own space and its own plan.",
     };
   }
-  if (match(VIDEO_PATTERNS, text)) {
-    return {
-      kind: "studio_video",
-      reason: "Video generation runs in the AI Studio and is paid from your main credits.",
-    };
-  }
   if (match(MUSIC_PATTERNS, text)) {
     return {
       kind: "studio_music",
@@ -137,7 +123,6 @@ export function routeRequest(input: string, currentSurface: "chat" | "companion"
 
 /** Rough minimum credit cost used only to warn before opening the Studio. */
 export const ROUTE_MIN_CREDITS: Partial<Record<RouteKind, number>> = {
-  studio_video: 35,
   studio_music: 15,
   studio_image: 10,
 };
