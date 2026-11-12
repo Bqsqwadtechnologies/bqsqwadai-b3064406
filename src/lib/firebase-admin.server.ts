@@ -400,3 +400,33 @@ export async function adminAtomicDocuments<T>(
   }
   throw new Error("The balance is busy right now. Please try again.");
 }
+
+/**
+ * Read Firebase Auth's server-owned account creation timestamp.
+ * The Firebase Web API key is public configuration, not an authentication secret;
+ * the ID token is verified separately before this value is trusted.
+ */
+export async function getAuthAccountCreatedAt(idToken: string): Promise<string | null> {
+  const apiKey = "AIzaSyDaVf8JR6fbgdtfg9cw6svPm1nfOzACEu8";
+  const response = await fetch(
+    "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + encodeURIComponent(apiKey),
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ idToken }),
+    },
+  );
+  const body = await response.json().catch(() => ({})) as {
+    users?: Array<{ localId?: string; createdAt?: string | number }>;
+    error?: { message?: string };
+  };
+  if (!response.ok || !body.users?.[0]?.localId) {
+    throw new Error("Could not verify the Firebase account creation date.");
+  }
+  const raw = body.users[0].createdAt;
+  const millis = Number(raw);
+  const createdAt = Number.isFinite(millis) && millis > 0
+    ? new Date(millis).toISOString()
+    : (raw ? new Date(String(raw)).toISOString() : null);
+  return createdAt;
+}
