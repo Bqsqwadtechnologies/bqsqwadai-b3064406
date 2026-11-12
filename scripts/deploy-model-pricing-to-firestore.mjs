@@ -1,14 +1,14 @@
 import crypto from "node:crypto";
 
 const PROJECT_ID = "bqsqwadai";
-const MARKER = "adminAdvancedOptions/bq_token_credit_pricing_defaults_v7";
+const MARKER = "adminAdvancedOptions/bq_token_credit_pricing_defaults_v8";
 const SERVICE_ACCOUNT_RAW = process.env.FIREBASE_SERVICE_ACCOUNT;
 
 const expected = [
   { id: "default-openai-gpt-6-luna", model: "gpt-6-luna", rates: { inputCreditsPerToken: 0.000005833333333333333, cachedInputCreditsPerToken: 0.0000005833333333333333, outputCreditsPerToken: 0.000029166666666666667, reasoningCreditsPerToken: 0.000029166666666666667 } },
-  { id: "default-openai-gpt-5-6-luna", model: "gpt-5.6-luna", rates: { inputCreditsPerToken: 0.000011666666666666668, cachedInputCreditsPerToken: 0.0000011666666666666668, outputCreditsPerToken: 0.00007, reasoningCreditsPerToken: 0.000029166666666666667 } },
+  { id: "default-openai-gpt-5-6-luna", model: "gpt-5.6-luna", rates: { inputCreditsPerToken: 0.000011666666666666668, cachedInputCreditsPerToken: 0.0000011666666666666668, outputCreditsPerToken: 0.00007, reasoningCreditsPerToken: 0.000069345667 } },
   { id: "default-openai-gpt-image-2-5-sunburst", model: "gpt-image-2.5-sunburst", rates: { inputCreditsPerToken: 0.0002916666666666667, cachedInputCreditsPerToken: 0.00007291666666666667, outputCreditsPerToken: 0, inputImageCreditsPerToken: 0.00046666666666666666, cachedInputImageCreditsPerToken: 0.00011666666666666667, outputImageCreditsPerToken: 0.00175 } },
-  { id: "default-openai-gpt-realtime-2-1-mini", model: "gpt-realtime-2.1-mini", rates: { inputCreditsPerToken: 0.000035, cachedInputCreditsPerToken: 0.0000035, outputCreditsPerToken: 0.00014, inputAudioCreditsPerToken: 0.0005833333333333334, cachedInputAudioCreditsPerToken: 0.0000175, outputAudioCreditsPerToken: 0.0011666666666666668, inputImageCreditsPerToken: 0.00004666666666666667, cachedInputImageCreditsPerToken: 0.000004666666666666667 } },
+  { id: "default-openai-gpt-realtime-2-1-mini", model: "gpt-realtime-2.1-mini", rates: { inputCreditsPerToken: 0.000035, cachedInputCreditsPerToken: 0.0000035, outputCreditsPerToken: 0.00014, reasoningCreditsPerToken: 0.0002, liveVoiceReasoningCreditsPerToken: 0.0002, liveCameraReasoningCreditsPerToken: 0.0006, inputAudioCreditsPerToken: 0.0005833333333333334, cachedInputAudioCreditsPerToken: 0.0000175, outputAudioCreditsPerToken: 0.0011666666666666668, inputImageCreditsPerToken: 0.00004666666666666667, cachedInputImageCreditsPerToken: 0.000004666666666666667 } },
   { id: "default-openai-gpt-image-1-mini", model: "gpt-image-1-mini", rates: { inputCreditsPerToken: 0.00011666666666666667, cachedInputCreditsPerToken: 0.000011666666666666668, outputCreditsPerToken: 0.00046666666666666666, inputImageCreditsPerToken: 0.00014583333333333335, cachedInputImageCreditsPerToken: 0.000014583333333333333, outputImageCreditsPerToken: 0.00046666666666666666 } },
   { id: "default-openai-gpt-4o-mini-transcribe", model: "gpt-4o-mini-transcribe", rates: { inputCreditsPerToken: 0, cachedInputCreditsPerToken: 0, outputCreditsPerToken: 0.0002916666666666667, inputAudioCreditsPerToken: 0.00007291666666666667 } },
   { id: "default-openai-gpt-4o-mini-tts", model: "gpt-4o-mini-tts", rates: { inputCreditsPerToken: 0.000035, cachedInputCreditsPerToken: 0.000035, outputCreditsPerToken: 0, outputAudioCreditsPerToken: 0.0007 } },
@@ -116,7 +116,7 @@ for (const item of expected) {
       cachedInputCreditsPer1k: item.rates.cachedInputCreditsPerToken * 1000,
       outputCreditsPer1k: item.rates.outputCreditsPerToken * 1000,
       minimumCredits: 0, plans: [], features: [], effectiveFrom: now,
-      version: 7, seededDefaultVersion: 7, source: "BQ customer credit defaults", updatedAt: now,
+      version: 8, seededDefaultVersion: 8, source: "BQ customer credit defaults", updatedAt: now,
     };
     await patchDoc(`tokenPricingRules/${item.id}`, fields);
     console.log(`CREATED missing model pricing rule for ${item.model}.`);
@@ -131,8 +131,8 @@ for (const item of expected) {
   }
   console.log(`VERIFIED ${item.model}: ${JSON.stringify(item.rates)}`);
 }
-if (!(marker?.fields?.applied === true && Number(marker.fields.version) >= 5)) {
-  await patchDoc(MARKER, { applied: true, version: 5, source: "BQ customer credit defaults", updatedAt: new Date().toISOString() });
+if (!(marker?.fields?.applied === true && Number(marker.fields.version) >= 8)) {
+  await patchDoc(MARKER, { applied: true, version: 8, source: "BQ customer credit defaults", updatedAt: new Date().toISOString() });
   console.log("SET shared version-five marker after every model rate passed verification.");
 } else {
   console.log("PRESERVED shared version-five marker; no admin rates were overwritten.");
