@@ -39,17 +39,22 @@ export async function logUsage(entry: {
   uid: string | null;
   feature: string;
   model: string;
+  provider?: string;
+  platform?: "web" | "android" | "unknown";
   inputTokens?: number;
   outputTokens?: number;
   webSearch?: boolean;
   creditsCharged?: number;
   providerCostUsd?: number;
 }): Promise<void> {
+  const inputTokens = Math.max(0, Math.round(entry.inputTokens ?? 0));
+  const outputTokens = Math.max(0, Math.round(entry.outputTokens ?? 0));
+  const uid = entry.uid ?? "anonymous";
+  const requestId = newId();
+  const createdAt = new Date().toISOString();
   try {
-    const inputTokens = Math.max(0, Math.round(entry.inputTokens ?? 0));
-    const outputTokens = Math.max(0, Math.round(entry.outputTokens ?? 0));
-    await adminSetDoc(`usageLogs/${newId()}`, {
-      uid: entry.uid ?? "anonymous",
+    await adminSetDoc(`usageLogs/${requestId}`, {
+      uid,
       feature: entry.feature,
       model: entry.model,
       inputTokens,
@@ -57,10 +62,38 @@ export async function logUsage(entry: {
       totalTokens: inputTokens + outputTokens,
       webSearch: entry.webSearch === true,
       creditsCharged: Math.max(0, Number(entry.creditsCharged ?? 0)),
-      providerCostUsd: Math.max(0, Number(entry.providerCostUsd ?? 0)),
-      createdAt: new Date().toISOString(),
+      ...(typeof entry.providerCostUsd === "number" ? { providerCostUsd: Math.max(0, entry.providerCostUsd) } : {}),
+      provider: entry.provider ?? "unknown",
+      platform: entry.platform ?? "unknown",
+      requestId,
+      createdAt,
     });
-  } catch (error) {
+    // Mirror every analytics usage event into the admin's unified provider feed.
+    // Missing provider token/cost reports remain explicitly marked as unreported.
+    const { recordProviderUsage } = await import("@/lib/credits.server");
+    await recordProviderUsage({
+      uid,
+      requestId,
+      feature: entry.feature,
+      inputTokens,
+      outputTokens,
+      cachedInputTokens: 0,
+      model: entry.model,
+      provider: entry.provider ?? "unknown",
+      estimatedApiCostUsd: Math.max(0, Number(entry.providerCostUsd ?? 0)),
+      creditsCharged: Math.max(0, Number(entry.creditsCharged ?? 0)),
+      creditsBefore: 0,
+      creditsAfter: 0,
+      freeRequest: false,
+      adminBypass: false,
+      status: "completed",
+      platform: entry.platform ?? "unknown",
+      source: entry.platform ?? "unknown",
+      usageReported: inputTokens > 0 || outputTokens > 0,
+      costReported: typeof entry.providerCostUsd === "number",
+    });
+  } catch {
+    // Usage analytics must never break the AI response path.
     console.error("logUsage failed");
   }
 }
