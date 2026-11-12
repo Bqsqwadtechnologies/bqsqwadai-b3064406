@@ -16,7 +16,7 @@ No separate MD for you to paste. Admin Legal Center still edits drafts; public a
 | Area | Status |
 |------|--------|
 | Main chat stream + credits | Working when keys + pricing rules set |
-| Daily free credits (GMT+1) | Working |
+| One-time welcome credits | 2 credits once for eligible new accounts; shared Firestore receipt across website and Worker |
 | Connectors panel + OAuth link validation | Working via Worker |
 | Chat connector tools when connected | Wired in `api/chat` |
 | Teams create/join/leave/Ask AI | Working on website |
