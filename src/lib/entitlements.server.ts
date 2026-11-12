@@ -212,19 +212,19 @@ async function resolveLearningTier(
 
 async function resolveGeneralTier(uid: string): Promise<string> {
   try {
-    const { getBalance } = await import("@/lib/credits.server");
-    const balance = await getBalance(uid);
-    const plan = String(balance.plan ?? "free");
-    if (plan === "admin") return plan;
+    // Read the server-owned subscription fields directly. getBalance() presents
+    // an unlimited synthetic balance to admin accounts, which must not leak
+    // into plan-test mode when the administrator is checking a real plan.
+    const { adminGetDoc } = await import("@/lib/firebase-admin.server");
+    const profile = await adminGetDoc(`users/${uid}`);
+    const plan = String(profile?.subscriptionPlan ?? "free");
+    if (!profile || !plan || plan === "admin") return "free";
 
     // A stale subscriptionPlan string must not keep premium features unlocked
-    // after the server-authoritative subscription period expires. Permanent
-    // credit balance remains intact; only the subscription-derived tier falls
-    // back to free. Product/plan identifiers are not modified.
-    const expiresAt = balance.subscriptionExpiresAt;
-    if (!expiresAt || !Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now()) {
-      return "free";
-    }
+    // after the server-authoritative subscription period expires.
+    const expiresAt = typeof profile.subExpiresAt === "string" ? profile.subExpiresAt : "";
+    const expiry = Date.parse(expiresAt);
+    if (!expiresAt || !Number.isFinite(expiry) || expiry <= Date.now()) return "free";
     return plan;
   } catch {
     return "free";
