@@ -13,13 +13,13 @@ import { withFallback } from "./ai-fallback.server";
  */
 export function getMainChatModel(
   _tier: RoutingTier = "normal",
-  options: { geminiFallbackModelId?: string; modelId?: string } = {},
+  options: { geminiFallbackModelId?: string; modelId?: string; useDedicatedKey?: boolean } = {},
 ): {
   model: LanguageModel;
   modelId: string;
   getUsageTarget: () => { provider: "openai" | "google-gemini"; modelId: string };
 } {
-  const key = getOpenAiApiKey();
+  const key = options.useDedicatedKey ? getMainChatOpenAiApiKey() : getOpenAiApiKey();
   if (!key || key.length < 10) {
     throw new Error("The primary model service is not configured for main chat.");
   }

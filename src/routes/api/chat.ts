@@ -398,7 +398,7 @@ export const Route = createFileRoute("/api/chat")({
           }
 
           if (modelKey !== "bq-codron" && geminiFallbackModelId) {
-            const fallbackReady = getMainChatModel(tier, { geminiFallbackModelId, modelId: MODEL_ID });
+            const fallbackReady = getMainChatModel(tier, { geminiFallbackModelId, modelId: MODEL_ID, useDedicatedKey: true });
             model = fallbackReady.model;
             getUsageTarget = fallbackReady.getUsageTarget;
             logTrace(ctx, "Gemini emergency fallback armed", { modelId: geminiFallbackModelId });
