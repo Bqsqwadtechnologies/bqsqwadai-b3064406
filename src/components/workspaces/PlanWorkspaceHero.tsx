@@ -85,14 +85,14 @@ const THEMES = {
   studio: {
     eyebrow: "AI STUDIO",
     title: "Creative Production Workspace",
-    description: "A focused production hub for creative briefs, documents, music projects and your saved assets. Image creation and editing are handled directly in Main Chat.",
+    description: "A focused creative workspace for editing images, organizing assets and managing production files. Image creation stays in Main Chat.",
     icon: Layers3,
     surface: "from-[#101b36] via-[#0b1732] to-[#080d1c]",
     border: "border-blue-400/25",
     iconSurface: "bg-blue-400/15 text-blue-200",
     glow: "bg-blue-400/15",
-    capabilities: ["Creative briefs", "Music projects", "Document workflows", "Saved assets", "Production planning", "Export history"],
-    workflow: ["Brief", "Prepare", "Create", "Review", "Organize"],
+    capabilities: ["Image editing", "Asset organization", "Document workflows", "Saved outputs", "Production planning", "Export history"],
+    workflow: ["Brief", "Prepare", "Edit", "Review", "Organize"],
     actions: [{ label: "Open Main Chat", href: "/chat" }, { label: "My tasks", href: "/tasks" }],
   },
   organizationStudio: {
