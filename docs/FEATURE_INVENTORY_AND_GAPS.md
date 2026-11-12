@@ -36,8 +36,8 @@ Generated 2026-10-29 from website `main` + Android contract docs.
 - Connectors (Drive, Calendar, Gmail, GitHub, OneDrive, Outlook, Dropbox, Notion, Slack, Trello, Linear, Docs, Sheets, Meet, Figma, Jira, Airtable) with read_only / full_access
 
 ### Credits & monetization
-- Permanent / subscription / daily free buckets
-- Daily free allowance (Africa/Lagos, reload at configured time, default 00:00)
+- Permanent and subscription balances, plus a one-time 2-credit welcome grant for eligible new accounts
+- Recurring daily free-credit bucket retired; legacy Firestore values are zeroed on balance access
 - Admin token rates (input / cached / output) with 7-decimal step
 - Generation operation prices (web search, research, live voice/camera, transcription)
 - Paystack (web) + Google Play (Android) — IDs immutable
