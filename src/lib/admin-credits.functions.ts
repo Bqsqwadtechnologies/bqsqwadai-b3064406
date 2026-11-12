@@ -13,7 +13,22 @@ export const adminAiUsageLog = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await requireAdmin(data.idToken, "audit.read");
     const { listAllProviderUsage } = await import("./credits.server");
-    const rows = await listAllProviderUsage(data.limit ?? 200);
+    const { adminGetDoc } = await import("./firebase-admin.server");
+    const usageRows = await listAllProviderUsage(data.limit ?? 200);
+    const profileIds = [...new Set(usageRows.map((row) => row.uid).filter(Boolean))];
+    const profiles = new Map(await Promise.all(profileIds.map(async (uid) => {
+      const profile = await adminGetDoc(`users/${uid}`).catch(() => null);
+      return [uid, profile] as const;
+    })));
+    const rows = usageRows.map((row) => {
+      const profile = profiles.get(row.uid);
+      return {
+        ...row,
+        userEmail: typeof profile?.email === "string" ? profile.email : "",
+        userName: typeof profile?.fullName === "string" ? profile.fullName : "",
+        userId: typeof profile?.userId === "string" ? profile.userId : "",
+      };
+    });
     return {
       rows,
       totals: {
