@@ -1608,7 +1608,7 @@ async function finishChatReservation(id: string, charge: number, status: "settle
       // request's usage payload must not overwrite it with "failed".
       [path]: { ...usage, status, finalCost, settledAt: now },
       [ledger]: { uid: reservation.uid, type: finalCost < Number(row.estimatedCost || 0) ? "refund" : "usage", feature: "chat", credits: roundCredits(Number(row.estimatedCost || 0) - finalCost), balanceAfter: after, requestId: row.requestId, source: row.platform === "android" ? "android" : "web", platform: row.platform === "android" ? "android" : "web", createdAt: now },
-      [usagePath]: { ...usage, uid: reservation.uid, reservationId: id, requestId: row.requestId, feature: "chat", creditsCharged: finalCost, creditsBefore: row.balanceBefore, creditsAfter: after, adminBypass: row.admin === true, freeRequest: false, status: status === "released" ? "failed" : "completed", source: row.platform === "android" ? "android" : "web", platform: row.platform === "android" ? "android" : "web", createdAt: now },
+      [usagePath]: { ...usage, uid: reservation.uid, reservationId: id, requestId: row.requestId, feature: "chat", creditsCharged: finalCost, creditsBefore: row.balanceBefore, creditsAfter: after, adminBypass: row.admin === true, freeRequest: row.freeEligible === true, status: status === "released" ? "failed" : "completed", source: row.platform === "android" ? "android" : "web", platform: row.platform === "android" ? "android" : "web", usageReported: (Number(usage.inputTokens) || 0) > 0 || (Number(usage.outputTokens) || 0) > 0, costReported: typeof usage.estimatedApiCostUsd === "number", creditSettlementReported: true, balanceReported: true, createdAt: now },
     }, result: true };
   });
   return getBalance(reservation.uid);
