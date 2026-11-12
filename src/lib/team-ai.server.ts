@@ -146,6 +146,7 @@ export async function runTeamAiTurn(input: {
 
   // Settle using the same token pricing path as main chat when available.
   let creditsCharged = 0;
+  let creditSettlementReported = false;
   try {
     const target = getUsageTarget();
     const { chargeForTokens } = await import("@/lib/token-pricing.server");
@@ -157,6 +158,7 @@ export async function runTeamAiTurn(input: {
       outputTokens,
     });
     creditsCharged = breakdown.credits;
+    creditSettlementReported = true;
   } catch {
     // Fail closed on pricing: still deliver the reply but do not invent a 1-credit charge.
     creditsCharged = 0;
@@ -188,6 +190,7 @@ export async function runTeamAiTurn(input: {
       inputTokens,
       outputTokens,
       creditsCharged,
+      creditSettlementReported,
     }),
   );
 
