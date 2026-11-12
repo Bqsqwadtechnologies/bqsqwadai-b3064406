@@ -22,7 +22,7 @@ export type DailyChatUsage = {
 type CreditsState = {
   /** Total usable credits (permanent + unexpired subscription credits). */
   total: number | null;
-  /** Today's free AI chat request usage. */
+  /** Legacy compatibility DTO; recurring free chat requests are disabled. */
   dailyChat: DailyChatUsage | null;
   loading: boolean;
   refresh: () => Promise<void>;
@@ -30,7 +30,7 @@ type CreditsState = {
   openUpgrade: (reason?: string) => void;
   /** Returns false and shows the upgrade popup when the balance is too low. */
   ensureCredits: (needed?: number) => boolean;
-  /** Returns false and shows the upgrade popup when free chat requests are exhausted. */
+  /** Returns false and shows the upgrade popup when the credit balance is exhausted. */
   ensureFreeChat: () => boolean;
 };
 
@@ -144,20 +144,13 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
   );
 
   const ensureFreeChat = useCallback(() => {
-    // Unknown state → never block; the server is the source of truth.
-    if (dailyChat === null) return true;
-    if (dailyChat.limit <= 0) return true;
-    
-    // Check if free allowance is spent
-    if (dailyChat.used < dailyChat.limit) return true;
-    
-    // Free allowance is spent — check if we have paid credits
-    // Use the most recent total; if null (loading), allow the server call to handle it
-    if (total === null || total > 0.001) return true;
-    setReason("You've reached your free AI usage limit for today.");
+    // Unknown balance → never block; the server remains authoritative.
+    if (total === null) return true;
+    if (total > 0) return true;
+    setReason("Your one-time welcome credits have been used. Add credits or activate a plan to continue.");
     setOpen(true);
     return false;
-  }, [dailyChat, total]);
+  }, [total]);
 
   const value = useMemo<CreditsState>(
     () => ({ total, dailyChat, loading, refresh, openUpgrade, ensureCredits, ensureFreeChat }),
