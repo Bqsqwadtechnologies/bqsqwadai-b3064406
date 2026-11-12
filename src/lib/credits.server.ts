@@ -2,7 +2,7 @@
  * Server-side credit engine.
  *
  * Firestore collections
- *  - users/{uid}               credits, subCredits, trialCredits, dailyFreeCredits, expiries and plan
+ *  - users/{uid}               permanent credits, subscription credits, one-time welcome grant and plan
  *  - config/pricing            live pricing catalogue (admin editable)
  *  - creditTransactions/{id}   every spend / grant / purchase / refund
  *  - purchases/{id}            purchase records (packages + subscriptions)
@@ -257,6 +257,12 @@ async function ensureSharedAllowances(uid: string): Promise<void> {
         playPurchases.some((p) => p.verified === true && ["inapp", "subs"].includes(String(p.productType || "")));
     } catch { /* Existing paid markers remain authoritative if history is unavailable. */ }
   }
+  if (
+    Number(profile.dailyFreeCredits || 0) === 0 &&
+    !String(profile.dailyFreeCreditsDate || "") &&
+    profile.dailyFreeCreditsEligibilityChecked === true &&
+    (!hasPaidHistory || profile.hasEverPurchasedCredits === true)
+  ) return;
   await adminUpdateAtomic(`users/${uid}`, current => {
     if (!current) throw new Error("Account not found.");
     return {
@@ -273,8 +279,7 @@ async function ensureSharedAllowances(uid: string): Promise<void> {
 }
 
 export async function getBalance(uid: string): Promise<CreditBalance> {
-  // Match the Worker /credits endpoint: refresh date-scoped daily and
-  // configured trial allowances before returning the shared balance.
+  // Retire any legacy daily bucket before returning the shared balance.
   await ensureSharedAllowances(uid);
   const profile = await adminGetDoc(`users/${uid}`);
   return readBalance(profile);
