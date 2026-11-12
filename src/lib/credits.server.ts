@@ -1768,8 +1768,14 @@ export async function listProviderUsage(uid: string, limit = 100): Promise<Provi
 }
 
 /** Every metered AI request, newest first — the admin usage dashboard feed. */
-export async function listAllProviderUsage(limit = 200): Promise<ProviderUsageRecord[]> {
-  const rows = await adminQuery({ from: [{ collectionId: "providerUsage" }], limit });
+export async function listAllProviderUsage(limit = 200, since?: string): Promise<ProviderUsageRecord[]> {
+  const query: Record<string, unknown> = { from: [{ collectionId: "providerUsage" }], limit };
+  if (since) {
+    query.where = {
+      fieldFilter: { field: { fieldPath: "createdAt" }, op: "GREATER_THAN_OR_EQUAL", value: { stringValue: since } },
+    };
+  }
+  const rows = await adminQuery(query);
   return rows.map(mapProviderUsage).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
