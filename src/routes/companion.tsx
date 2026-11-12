@@ -5,6 +5,7 @@ import { PersonaChat } from "@/components/chat/PersonaChat";
 import { PlanWorkspaceHero } from "@/components/workspaces/PlanWorkspaceHero";
 import { useAuth } from "@/lib/auth-context";
 import { canonical, publicPageMeta } from "@/lib/seo";
+import { useEntitlements } from "@/hooks/useEntitlements";
 
 export const Route = createFileRoute("/companion")({
   head: () => ({
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/companion")({
 
 function CompanionPage() {
   const { user, loading } = useAuth();
+  const { entitlements, loading: entitlementsLoading } = useEntitlements();
 
   if (!loading && !user) {
     return (
@@ -46,7 +48,7 @@ function CompanionPage() {
       <h1 className="sr-only">BQ Sqwad AI Companion</h1>
         <PersonaChat
           persona="companion"
-          workspaceHero={<PlanWorkspaceHero workspace="companion" />}
+          workspaceHero={<PlanWorkspaceHero workspace="companion" planName={entitlements?.companion ?? "Companion"} planFeatures={entitlements?.features.filter((feature) => feature.startsWith("companion.")).map((feature) => feature.replace("companion.", "").replaceAll("_", " ")) ?? []} planStatus={entitlementsLoading ? undefined : entitlements?.companion && entitlements.companion !== "free" ? "Active" : "Free access"} />}
           title="Your AI companion"
           subtitle="Here to listen, any time of day."
           emptyTitle="Hi, I'm glad you're here"
