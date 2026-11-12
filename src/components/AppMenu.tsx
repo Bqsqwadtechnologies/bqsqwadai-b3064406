@@ -435,7 +435,7 @@ ${escapeRtf(body)}
             >
               Sign out
             </DropdownMenuItem>
-          )}
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
       <VoiceDialog open={voiceOpen} onOpenChange={setVoiceOpen} />
