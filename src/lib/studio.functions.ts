@@ -22,38 +22,10 @@ const attachments = z
   .max(100) // Increased to allow dynamic limit based on credits
   .default([]);
 
-/** Video accepts up to 10 scene images, one per scene of the sequence. */
-const sceneAttachments = z
-  .array(
-    z.object({
-      name: z.string().trim().min(1).max(180),
-      mimeType: z.string().trim().min(3).max(120),
-      dataUrl: z
-        .string()
-        .max(14_000_000)
-        .refine((v) => v.startsWith("data:"), "Unsupported file"),
-    }),
-  )
-  .max(10)
-  .default([]);
-
 const imageInput = auth.extend({
   prompt: z.string().trim().min(3).max(1200),
   quality: z.enum(["standard", "hd", "4k"]).default("standard"),
   attachments,
-});
-
-const videoInput = auth.extend({
-  // BQ supports long cinematic briefs; the provider-side instruction is
-  // compiled server-side (see video-prompt.server.ts).
-  prompt: z.string().trim().min(3).max(50_000),
-  quality: z.enum(["standard", "hd", "2k", "4k"]).default("hd"),
-  seconds: z.number().min(4).max(60).default(8),
-  modelId: z.string().trim().min(2).max(60).optional(),
-  requestId: z.string().trim().min(6).max(80).optional(),
-  /** Presenter-avatar rendering (default true — scriptless prompts included). */
-  presenter: z.boolean().optional(),
-  attachments: sceneAttachments,
 });
 
 const musicInput = auth.extend({
@@ -180,20 +152,6 @@ export const generateStudioImage = createServerFn({ method: "POST" })
     return runImageGeneration(data);
   });
 
-export const startStudioVideo = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => videoInput.parse(data))
-  .handler(async ({ data }) => {
-    const { runVideoGenerate } = await import("@/lib/studio-actions.server");
-    return runVideoGenerate(data);
-  });
-
-export const checkStudioVideo = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => auth.extend({ jobId: z.string().min(6) }).parse(data))
-  .handler(async ({ data }) => {
-    const { runVideoJobCheck } = await import("@/lib/studio-actions.server");
-    return runVideoJobCheck(data);
-  });
-
 export const generateStudioMusic = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => musicInput.parse(data))
   .handler(async ({ data }) => {
@@ -239,18 +197,6 @@ export const checkStudioVideoEdit = createServerFn({ method: "POST" })
 export const getStudioQualityPricing = createServerFn({ method: "GET" }).handler(async () => {
   const { runQualityPricing } = await import("@/lib/studio-actions.server");
   return runQualityPricing();
-});
-
-/**
- * Active video models and their credit rates — the single source the Video
- * Studio UI reads. Provider names and provider model ids are never exposed.
- */
-export const getStudioVideoModels = createServerFn({ method: "GET" }).handler(async () => {
-  const { getVideoModels } = await import("@/lib/video-catalog.server");
-  const { activeVideoModels, toPublicVideoModel, CREDIT_USD_VALUE } =
-    await import("@/lib/video-models");
-  const models = activeVideoModels(await getVideoModels()).map(toPublicVideoModel);
-  return { models, creditUsdValue: CREDIT_USD_VALUE };
 });
 
 export const generateStudioPdf = createServerFn({ method: "POST" })
