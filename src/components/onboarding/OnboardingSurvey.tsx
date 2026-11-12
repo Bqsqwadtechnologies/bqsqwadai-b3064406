@@ -69,18 +69,29 @@ export function OnboardingSurvey({
               </p>
             ) : (
               <>
-                <Input
-                  type="number"
-                  min={1}
-                  max={120}
+                <label htmlFor="onboarding-age" className="mt-8 block text-sm font-medium text-foreground">
+                  Select your age
+                </label>
+                <select
+                  id="onboarding-age"
+                  name="age"
+                  required
                   value={age}
-                  onChange={(e) => setAge(e.target.value)}
-                  placeholder="Your age"
-                  className="mt-8"
-                />
+                  onChange={(event) => {
+                    setAge(event.target.value);
+                    setBlocked(false);
+                  }}
+                  className="mt-2 h-14 w-full touch-manipulation rounded-xl border border-input bg-background px-4 text-base text-foreground shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label="Select your age"
+                >
+                  <option value="" disabled>Tap to choose your age</option>
+                  {Array.from({ length: 120 }, (_, index) => index + 1).map((value) => (
+                    <option key={value} value={String(value)}>{value} years old</option>
+                  ))}
+                </select>
                 <Button
                   className="mt-6"
-                  disabled={!age}
+                  disabled={!age || !Number.isInteger(Number(age)) || Number(age) < 1 || Number(age) > 120}
                   onClick={() => {
                     const n = Number(age);
                     if (isUnderAge(n, minAge)) {
