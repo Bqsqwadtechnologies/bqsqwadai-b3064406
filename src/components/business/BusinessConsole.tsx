@@ -173,7 +173,12 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
 
   return (
     <Section className="pt-0">
-      <PlanWorkspaceHero workspace="business" />
+      <PlanWorkspaceHero
+        workspace="business"
+        planName={ws.tier?.name ?? "Business"}
+        planFeatures={ws.features.map((feature) => FEATURE_LABEL[feature])}
+        planStatus={ws.access.status === "active" || ws.access.status === "trialing" ? "Active" : ws.access.status}
+      />
       <div className="mb-6 flex flex-wrap items-center gap-2">
         <Badge className="gap-1">
           <Building2 className="size-3" /> {ws.tier?.name ?? "Business"}
