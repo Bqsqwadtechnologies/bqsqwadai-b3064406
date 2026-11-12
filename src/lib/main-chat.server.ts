@@ -2,7 +2,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { type RoutingTier } from "./ai-models.server";
 import { type LanguageModel } from "ai";
-import { getGeminiApiKey, getOpenAiApiKey } from "./ai-gateway.server";
+import { getGeminiApiKey, getMainChatOpenAiApiKey, getOpenAiApiKey } from "./ai-gateway.server";
 import { withFallback } from "./ai-fallback.server";
 
 /**

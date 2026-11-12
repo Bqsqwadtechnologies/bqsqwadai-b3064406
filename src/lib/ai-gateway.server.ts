@@ -111,6 +111,12 @@ export function createGeminiProvider(apiKey: string) {
   return createGoogleGenerativeAI({ apiKey });
 }
 
+/** Main Chat's isolated credential. It never falls back to a shared provider key. */
+export function getMainChatOpenAiApiKey(): string | undefined {
+  const key = process.env.OPENAI_TEXT_CHAT_API_KEY;
+  return key && key.trim().length >= 10 ? key.trim() : undefined;
+}
+
 /** OpenAI service-account credential — lives only in server environment secrets. */
 export function getOpenAiApiKey(): string | undefined {
   // Accept the canonical BQ secret plus common deployment aliases so a valid

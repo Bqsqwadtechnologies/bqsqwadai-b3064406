@@ -245,7 +245,7 @@ export const Route = createFileRoute("/api/chat")({
             });
           }
           const requestedModelId = modelKey === "bq-codron" ? "gpt-5.6-luna" : "gpt-6-luna";
-          const initialMainChat = getMainChatModel(tier, { modelId: requestedModelId });
+          const initialMainChat = getMainChatModel(tier, { modelId: requestedModelId, useDedicatedKey: true });
           const MODEL_ID = initialMainChat.modelId;
           let model = initialMainChat.model;
           let getUsageTarget = initialMainChat.getUsageTarget;
