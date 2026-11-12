@@ -45,6 +45,7 @@ export async function logUsage(entry: {
   outputTokens?: number;
   webSearch?: boolean;
   creditsCharged?: number;
+  creditSettlementReported?: boolean;
   providerCostUsd?: number;
 }): Promise<void> {
   const inputTokens = Math.max(0, Math.round(entry.inputTokens ?? 0));
@@ -91,6 +92,8 @@ export async function logUsage(entry: {
       source: entry.platform ?? "unknown",
       usageReported: inputTokens > 0 || outputTokens > 0,
       costReported: typeof entry.providerCostUsd === "number",
+      creditSettlementReported: entry.creditSettlementReported ?? (typeof entry.creditsCharged === "number"),
+      balanceReported: false,
     });
   } catch {
     // Usage analytics must never break the AI response path.
