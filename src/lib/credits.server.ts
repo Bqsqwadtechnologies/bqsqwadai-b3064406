@@ -1750,18 +1750,18 @@ function mapProviderUsage(r: Record<string, unknown>): ProviderUsageRecord {
     outputTokens: Number(r.outputTokens) || 0,
     cachedInputTokens: Number(r.cachedInputTokens) || 0,
     model: String(r.model ?? ""),
-    provider: String(r.provider ?? ""),
-    estimatedApiCostUsd: Number(r.estimatedApiCostUsd) || 0,
-    creditsCharged: Number(r.creditsCharged) || 0,
+    provider: String(r.provider ?? r.providerId ?? ""),
+    estimatedApiCostUsd: Number(r.estimatedApiCostUsd ?? r.providerCostUsd) || 0,
+    creditsCharged: Number(r.creditsCharged ?? r.chargedCredits) || 0,
     creditsBefore: Number(r.creditsBefore) || 0,
     creditsAfter: Number(r.creditsAfter) || 0,
     freeRequest: r.freeRequest === true,
     adminBypass: r.adminBypass === true,
     status: r.status === "failed" ? "failed" : "completed",
-    platform: String(r.platform ?? r.source ?? "unknown"),
-    source: String(r.source ?? "unknown"),
+    platform: String(r.platform ?? r.source ?? (r.migrationSource === "aiUsageLedger" ? "android" : "unknown")),
+    source: String(r.source ?? (r.migrationSource === "aiUsageLedger" ? "android" : "unknown")),
     usageReported: r.usageReported === true || (r.usageReported === undefined && (Number(r.inputTokens) > 0 || Number(r.outputTokens) > 0)),
-    costReported: r.costReported === true || (r.costReported === undefined && Number(r.estimatedApiCostUsd) > 0),
+    costReported: r.costReported === true || (r.costReported === undefined && (Number(r.estimatedApiCostUsd ?? r.providerCostUsd) > 0 || Boolean(r.costStatus))),
     creditSettlementReported: r.creditSettlementReported === true || (r.creditSettlementReported === undefined && (Number(r.creditsCharged) > 0 || r.freeRequest === true || r.adminBypass === true)),
     balanceReported: r.balanceReported === true || (r.balanceReported === undefined && (Number(r.creditsBefore) !== 0 || Number(r.creditsAfter) !== 0)),
     createdAt: String(r.createdAt ?? ""),
@@ -1781,20 +1781,32 @@ export async function listProviderUsage(uid: string, limit = 100): Promise<Provi
 
 /** Every metered AI request, newest first — the admin usage dashboard feed. */
 export async function listAllProviderUsage(limit = 200, since?: string): Promise<ProviderUsageRecord[]> {
-  const base = { from: [{ collectionId: "providerUsage" }], limit };
-  // Website writes ISO timestamps as strings; the Android Worker writes native
-  // Firestore timestamps. Query both representations or a Today filter would
-  // silently omit one platform's usage records.
-  const queries = since
-    ? [
-        { ...base, where: { fieldFilter: { field: { fieldPath: "createdAt" }, op: "GREATER_THAN_OR_EQUAL", value: { stringValue: since } } } },
-        { ...base, where: { fieldFilter: { field: { fieldPath: "createdAt" }, op: "GREATER_THAN_OR_EQUAL", value: { timestampValue: since } } } },
-      ]
-    : [base];
+  const collections = ["providerUsage", "aiUsageLedger"];
+  const queries = collections.flatMap((collectionId) => {
+    const base = { from: [{ collectionId }], limit };
+    // Website writes ISO timestamp strings; Android Worker writes Firestore
+    // timestamps. Legacy Worker rows may use either representation.
+    return since
+      ? [
+          { ...base, where: { fieldFilter: { field: { fieldPath: "createdAt" }, op: "GREATER_THAN_OR_EQUAL", value: { stringValue: since } } } },
+          { ...base, where: { fieldFilter: { field: { fieldPath: "createdAt" }, op: "GREATER_THAN_OR_EQUAL", value: { timestampValue: since } } } },
+        ]
+      : [base];
+  });
   const batches = await Promise.all(queries.map((query) => adminQuery(query)));
-  const byId = new Map<string, Record<string, unknown>>();
-  for (const row of batches.flat()) byId.set(String(row.id ?? ""), row);
-  return [...byId.values()]
+  const canonicalRows = batches.slice(0, queries.length / collections.length).flat();
+  const legacyRows = batches.slice(queries.length / collections.length).flat();
+  const byRequest = new Map<string, Record<string, unknown>>();
+  // Canonical rows win when the same Android request also exists in the legacy ledger.
+  for (const row of canonicalRows) {
+    const key = String(row.uid ?? "") + ":" + String(row.requestId ?? row.id ?? "");
+    byRequest.set(key, row);
+  }
+  for (const row of legacyRows) {
+    const key = String(row.uid ?? "") + ":" + String(row.requestId ?? row.id ?? "");
+    if (!byRequest.has(key)) byRequest.set(key, { ...row, source: row.source ?? "android", platform: row.platform ?? "android", migrationSource: "aiUsageLedger" });
+  }
+  return [...byRequest.values()]
     .map(mapProviderUsage)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, limit);
