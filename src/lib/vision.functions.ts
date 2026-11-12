@@ -117,6 +117,7 @@ export const analyzeCameraFrame = createServerFn({ method: "POST" })
       uid,
       feature: "live-camera",
       model: visionModel,
+            platform: "web",
       inputTokens,
       outputTokens,
     });
