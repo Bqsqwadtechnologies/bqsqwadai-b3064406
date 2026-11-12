@@ -7,6 +7,9 @@ import {
   Sparkles,
   HeartHandshake,
   Compass,
+  ArrowUpRight,
+  CheckCircle2,
+  LockKeyhole,
 } from "lucide-react";
 
 type Workspace = "business" | "organization" | "learning" | "truthguard" | "studio" | "organizationStudio" | "frontier" | "companion" | "lifematters";
@@ -21,107 +24,127 @@ type WorkspaceTheme = {
   iconSurface: string;
   glow: string;
   capabilities: string[];
+  workflow: string[];
+  actions: { label: string; href: string }[];
 };
 
 const THEMES = {
   business: {
     eyebrow: "BUSINESS PLAN",
     title: "Business AI Workspace",
-    description: "Build assistants, train knowledge, manage conversations, connect channels and automate everyday work.",
+    description: "Your operating hub for customer conversations, trained assistants, knowledge, sales activity and connected business tools.",
     icon: BriefcaseBusiness,
-    surface: "from-blue-950 via-slate-950 to-black",
+    surface: "from-[#071b42] via-[#0b1732] to-[#080d1c]",
     border: "border-blue-400/25",
     iconSurface: "bg-blue-400/15 text-blue-200",
-    glow: "bg-blue-400/10",
-    capabilities: ["AI assistants", "Knowledge base", "Conversations", "Leads & CRM", "Inbox", "Connected channels", "Playbooks", "Analytics", "Team access", "Tool connections"],
+    glow: "bg-blue-400/15",
+    capabilities: ["AI assistants", "Knowledge base", "Conversations", "Leads & CRM", "Shared inbox", "Connected channels", "Playbooks", "Analytics", "Team access", "Tool connections"],
+    workflow: ["Train", "Configure", "Connect", "Serve", "Measure"],
+    actions: [{ label: "Open Main Chat", href: "/chat" }, { label: "Manage Business", href: "/business" }, { label: "Connect tools", href: "/connectors" }],
   },
   organization: {
     eyebrow: "ORGANIZATION PLAN",
     title: "Organization Control Center",
-    description: "Bring departments, teams, workspaces, projects and permission-aware knowledge into one secure workspace.",
+    description: "A permission-aware command center for departments, teams, workspaces, projects and shared organizational knowledge.",
     icon: Building2,
-    surface: "from-indigo-950 via-slate-950 to-black",
+    surface: "from-[#111746] via-[#10162f] to-[#080d1c]",
     border: "border-indigo-400/25",
     iconSurface: "bg-indigo-400/15 text-indigo-200",
-    glow: "bg-indigo-400/10",
-    capabilities: ["Organization profile", "Departments & members", "Roles & permissions", "Shared knowledge", "Projects", "Channels", "Production sources", "Scenes", "Schedules", "Audit-aware controls"],
+    glow: "bg-indigo-400/15",
+    capabilities: ["Organization profile", "Departments & members", "Roles & permissions", "Shared knowledge", "Projects & tasks", "Workspaces", "Channels", "Audit-aware controls"],
+    workflow: ["Structure", "Assign", "Collaborate", "Review", "Govern"],
+    actions: [{ label: "Open organization", href: "/organization" }, { label: "Open Live Studio", href: "/organization/studio" }, { label: "Main Chat", href: "/chat" }],
   },
   learning: {
     eyebrow: "LEARNING STUDIO",
     title: "Your Learning Workspace",
-    description: "Organize subjects, lessons, practice and progress in a calm, focused learning environment.",
+    description: "A focused learning environment for subjects, guided lessons, practice, revision and measurable progress.",
     icon: GraduationCap,
-    surface: "from-sky-950 via-blue-950 to-black",
+    surface: "from-[#06294a] via-[#0b1b3b] to-[#080d1c]",
     border: "border-sky-400/25",
     iconSurface: "bg-sky-400/15 text-sky-200",
-    glow: "bg-sky-400/10",
+    glow: "bg-sky-400/15",
     capabilities: ["Subject plans", "Guided lessons", "AI tutor", "Homework support", "Revision", "Practice quizzes", "Learning sessions", "Progress tracking"],
+    workflow: ["Choose subject", "Learn", "Practise", "Revise", "Track progress"],
+    actions: [{ label: "Open Learning", href: "/learning" }, { label: "Main Chat", href: "/chat" }, { label: "My tasks", href: "/tasks" }],
   },
   truthguard: {
     eyebrow: "TRUTHGUARD AI",
     title: "Verification Workspace",
-    description: "Review claims carefully, compare evidence and keep your fact-check history organized.",
+    description: "Review claims carefully, compare evidence and keep source-backed fact-checks organized.",
     icon: ShieldCheck,
-    surface: "from-blue-950 via-indigo-950 to-black",
+    surface: "from-[#071b42] via-[#10183b] to-[#080d1c]",
     border: "border-blue-300/25",
     iconSurface: "bg-blue-300/15 text-blue-100",
-    glow: "bg-blue-300/10",
-    capabilities: ["Claim review", "Verdicts & confidence", "Cited evidence", "Source reliability", "Bias signals", "Deep evidence sweep on eligible plans", "Article claim breakdown", "Verification history", "Export-ready summaries on eligible plans"],
+    glow: "bg-blue-300/15",
+    capabilities: ["Claim review", "Verdicts & confidence", "Cited evidence", "Source reliability", "Bias signals", "Deep evidence on eligible plans", "Article breakdown", "Verification history", "Export-ready summaries where included"],
+    workflow: ["Submit claim", "Gather evidence", "Compare sources", "Review verdict", "Save result"],
+    actions: [{ label: "Open TruthGuard", href: "/truthguard" }, { label: "Main Chat", href: "/chat" }, { label: "View plans", href: "/pricing" }],
   },
   studio: {
     eyebrow: "AI STUDIO",
     title: "Creative Production Workspace",
-    description: "Move from a brief to organized creative assets and production work in one focused space.",
+    description: "Organize creative briefs, video production, documents and generated assets. Image creation and editing stay inside Main Chat.",
     icon: Clapperboard,
-    surface: "from-slate-950 via-blue-950 to-black",
+    surface: "from-[#101b36] via-[#0b1732] to-[#080d1c]",
     border: "border-blue-400/25",
     iconSurface: "bg-blue-400/15 text-blue-200",
-    glow: "bg-blue-400/10",
-    capabilities: ["Creative briefs", "Asset organization", "Production planning", "Document workflows", "Media workspace", "Downloadable outputs where supported"],
+    glow: "bg-blue-400/15",
+    capabilities: ["Creative briefs", "Video generation", "Asset organization", "Production planning", "Document workflows", "Downloadable outputs where supported"],
+    workflow: ["Brief", "Prepare", "Generate", "Review", "Export"],
+    actions: [{ label: "Open Main Chat", href: "/chat" }, { label: "Video generator", href: "/ai-video-generator" }, { label: "My tasks", href: "/tasks" }],
   },
   organizationStudio: {
     eyebrow: "ORGANIZATION AI STUDIO",
     title: "Live Production Control Room",
     description: "Prepare services, connect supported destinations, manage production sources and scenes, and coordinate production activity.",
     icon: Clapperboard,
-    surface: "from-blue-950 via-slate-950 to-black",
+    surface: "from-[#071b42] via-[#0b1732] to-[#080d1c]",
     border: "border-blue-400/25",
     iconSurface: "bg-blue-400/15 text-blue-100",
-    glow: "bg-blue-400/10",
-    capabilities: ["Production sources", "Scenes", "YouTube Live setup", "X post-event publishing", "AI Director assistance", "Scheduled tasks", "Stream health & events", "Reconnect policy controls"],
+    glow: "bg-blue-400/15",
+    capabilities: ["Production sources", "Scenes", "YouTube Live setup", "X post-event publishing", "AI Director assistance", "Scheduled tasks", "Stream health & events", "Reconnect controls"],
+    workflow: ["Prepare", "Connect", "Preview", "Go live", "Review"],
+    actions: [{ label: "Open Live Studio", href: "/organization/studio" }, { label: "Organization", href: "/organization" }, { label: "Main Chat", href: "/chat" }],
   },
   frontier: {
     eyebrow: "FRONTIER LAB",
     title: "Research & Innovation Workspace",
     description: "Turn open questions into sourced research briefs, market maps, feasibility reviews and practical next steps.",
     icon: Compass,
-    surface: "from-blue-950 via-slate-950 to-black",
+    surface: "from-[#062b3b] via-[#0b1b35] to-[#080d1c]",
     border: "border-cyan-400/25",
     iconSurface: "bg-cyan-400/15 text-cyan-100",
-    glow: "bg-cyan-400/10",
+    glow: "bg-cyan-400/15",
     capabilities: ["Research mode", "Experiments", "Prototypes", "Sourced briefs", "Market maps", "Feasibility reviews", "Research sources", "Practical next steps"],
+    workflow: ["Question", "Research", "Evaluate", "Prototype", "Recommend"],
+    actions: [{ label: "Open Frontier Lab", href: "/frontier" }, { label: "Main Chat", href: "/chat" }, { label: "My tasks", href: "/tasks" }],
   },
   companion: {
     eyebrow: "AI COMPANION PLAN",
     title: "Personal Companion Workspace",
-    description: "Keep conversations, check-ins, preferences and meaningful reflections together in a private, calm space.",
+    description: "A private, calm space for conversation, check-ins, preferences and continuity with clear memory controls.",
     icon: HeartHandshake,
-    surface: "from-blue-950 via-slate-950 to-black",
+    surface: "from-[#102449] via-[#101a35] to-[#080d1c]",
     border: "border-cyan-400/25",
     iconSurface: "bg-cyan-400/15 text-cyan-100",
-    glow: "bg-cyan-400/10",
+    glow: "bg-cyan-400/15",
     capabilities: ["Persona selection", "Private conversations", "Check-ins", "Personal preferences", "Memory controls", "Conversation continuity"],
+    workflow: ["Talk", "Reflect", "Save preferences", "Review memory"],
+    actions: [{ label: "Open Companion", href: "/companion" }, { label: "Live Voice", href: "/voice" }, { label: "Memory settings", href: "/settings" }],
   },
   lifematters: {
     eyebrow: "LIFE MATTERS PLAN",
     title: "Life Planning Workspace",
     description: "Organize personal goals, decisions, routines and next steps in a thoughtful, focused environment.",
     icon: Compass,
-    surface: "from-sky-950 via-blue-950 to-black",
+    surface: "from-[#082849] via-[#0b1b3b] to-[#080d1c]",
     border: "border-sky-400/25",
     iconSurface: "bg-sky-400/15 text-sky-100",
-    glow: "bg-sky-400/10",
+    glow: "bg-sky-400/15",
     capabilities: ["Personal planning", "Goals", "Routines", "Tasks", "Decision support", "Practical next steps"],
+    workflow: ["Reflect", "Set a goal", "Plan steps", "Take action", "Review"],
+    actions: [{ label: "Open Life Matters", href: "/lifematters" }, { label: "My tasks", href: "/tasks" }, { label: "Main Chat", href: "/chat" }],
   },
 } satisfies Record<Workspace, WorkspaceTheme>;
 
@@ -138,54 +161,90 @@ export function PlanWorkspaceHero({
 }) {
   const theme = THEMES[workspace];
   const Icon = theme.icon;
+  const hasVerifiedFeatures = Array.isArray(planFeatures);
+  const active = planStatus?.toLowerCase() === "active" || planStatus?.toLowerCase() === "trialing";
   return (
-    <section className={`relative isolate mb-6 overflow-hidden rounded-3xl border bg-gradient-to-br p-5 shadow-sm sm:p-7 ${theme.surface} ${theme.border}`}>
-      <div aria-hidden="true" className={`pointer-events-none absolute -right-10 -top-14 size-48 rounded-full blur-3xl ${theme.glow}`} />
-      <div className="relative flex items-start gap-4">
-        <div className={`flex size-12 shrink-0 items-center justify-center rounded-2xl border border-white/10 ${theme.iconSurface}`}>
-          <Icon className="size-6" />
-        </div>
-        <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-blue-200/80">{theme.eyebrow}</p>
-          <h2 className="mt-1 text-xl font-bold tracking-tight text-white sm:text-2xl">{theme.title}</h2>
-          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-200/75">{theme.description}</p>
-        </div>
-      </div>
-      <div className="relative mt-6 border-t border-white/10 pt-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-100/90">Workspace capabilities</h3>
-          <span className="text-[11px] text-slate-300/70">Availability follows your verified plan and connected services</span>
-        </div>
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-          {theme.capabilities.map((feature) => (
-            <li key={feature} className="flex min-h-9 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.045] px-3 py-2 text-xs leading-snug text-slate-100/90">
-              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-sky-300" />
-              {feature}
-            </li>
-          ))}
-        </ul>
-        {planFeatures && (
-          <div className="mt-4 rounded-2xl border border-sky-300/15 bg-sky-300/[0.06] p-3 sm:p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-white">
-                {planName ? `${planName} · included features` : "Included in your verified plan"}
-              </p>
-              {planStatus && <span className="rounded-full border border-sky-200/20 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-sky-100">{planStatus}</span>}
+    <section aria-label={theme.title} className={`relative isolate mb-6 overflow-hidden rounded-[28px] border bg-gradient-to-br p-5 shadow-[0_24px_80px_-44px_rgba(37,99,235,0.7)] sm:p-7 ${theme.surface} ${theme.border}`}>
+      <div aria-hidden="true" className={`pointer-events-none absolute -right-12 -top-16 size-64 rounded-full blur-3xl ${theme.glow}`} />
+      <div aria-hidden="true" className="pointer-events-none absolute -bottom-20 left-1/3 size-56 rounded-full bg-cyan-400/[0.06] blur-3xl" />
+      <div className="relative">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-4">
+            <div className={`flex size-14 shrink-0 items-center justify-center rounded-2xl border border-white/10 shadow-inner ${theme.iconSurface}`}>
+              <Icon className="size-7" />
             </div>
-            {planFeatures.length > 0 ? (
-              <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {planFeatures.map((feature) => (
-                  <li key={feature} className="flex items-start gap-2 text-xs text-slate-100/90">
-                    <span aria-hidden="true" className="mt-1 size-1.5 shrink-0 rounded-full bg-cyan-300" />
-                    <span>{feature}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2 text-xs text-slate-200/70">The server has not supplied an included-feature list for this plan yet.</p>
-            )}
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-sky-200/80">{theme.eyebrow}</p>
+              <h2 className="mt-1 text-xl font-bold tracking-tight text-white sm:text-2xl">{theme.title}</h2>
+              <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-200/75">{theme.description}</p>
+            </div>
           </div>
-        )}
+          {planStatus && (
+            <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold ${active ? "border-emerald-300/25 bg-emerald-300/10 text-emerald-100" : "border-white/15 bg-white/[0.06] text-slate-200"}`}>
+              {active ? <CheckCircle2 className="size-3.5" /> : <LockKeyhole className="size-3.5" />}
+              {planStatus}
+            </span>
+          )}
+        </div>
+
+        <div className="mt-6 grid gap-3 lg:grid-cols-[1fr_auto]">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-300/75">Your workspace flow</p>
+              {planName && <p className="text-xs font-semibold text-white">{planName}</p>}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {theme.workflow.map((step, index) => (
+                <div key={step} className="flex items-center gap-2">
+                  <span className="rounded-lg border border-sky-200/15 bg-sky-200/[0.08] px-3 py-2 text-xs font-medium text-slate-100">{step}</span>
+                  {index < theme.workflow.length - 1 && <span aria-hidden="true" className="text-sky-200/45">/</span>}
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2 lg:max-w-[260px] lg:content-start">
+            {theme.actions.map((action) => (
+              <a key={action.href} href={action.href} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/12 bg-white/[0.06] px-3 py-2 text-xs font-semibold text-white transition hover:border-sky-200/40 hover:bg-sky-200/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300">
+                {action.label}<ArrowUpRight className="size-3.5" />
+              </a>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-5 border-t border-white/10 pt-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-100/90">Workspace capabilities</h3>
+            <span className="text-[11px] text-slate-300/70">Access is checked against your verified plan and service connections</span>
+          </div>
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            {theme.capabilities.map((feature) => (
+              <li key={feature} className="flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-xs leading-snug text-slate-100/90">
+                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-sky-300" />
+                {feature}
+              </li>
+            ))}
+          </ul>
+          {hasVerifiedFeatures && (
+            <div className="mt-4 rounded-2xl border border-sky-300/15 bg-sky-300/[0.06] p-3 sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-white">{planName ? `${planName} · server-confirmed features` : "Features returned by your plan service"}</p>
+                {planStatus && <span className="text-[10px] font-semibold uppercase tracking-wide text-sky-100">{planStatus}</span>}
+              </div>
+              {planFeatures.length > 0 ? (
+                <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {planFeatures.map((feature) => (
+                    <li key={feature} className="flex items-start gap-2 text-xs text-slate-100/90">
+                      <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-cyan-200" />
+                      <span>{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-xs text-slate-200/70">No feature list was returned by the plan service for this account.</p>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );
