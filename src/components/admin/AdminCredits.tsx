@@ -859,6 +859,7 @@ export function AiUsageMetering() {
             <Stat label="Credits charged (reported)" value={filteredRows.filter((row) => row.creditSettlementReported).reduce((sum, row) => sum + row.creditsCharged, 0).toFixed(4)} />
             <Stat label="Input tokens (loaded)" value={filteredRows.reduce((sum, row) => sum + row.inputTokens, 0).toLocaleString()} />
             <Stat label="Output tokens (loaded)" value={filteredRows.reduce((sum, row) => sum + row.outputTokens, 0).toLocaleString()} />
+            <Stat label="Reasoning tokens (included in output)" value={filteredRows.reduce((sum, row) => sum + (row.reasoningTokens || 0), 0).toLocaleString()} />
             <Stat label="Reported provider cost (USD)" value={filteredRows.filter((row) => row.costReported).reduce((sum, row) => sum + row.estimatedApiCostUsd, 0).toFixed(4)} />
             <Stat label="Usage not reported" value={filteredRows.filter((row) => !row.usageReported).length.toLocaleString()} />
           </div>
@@ -872,7 +873,7 @@ export function AiUsageMetering() {
                   <th className="px-2 py-2">Platform</th>
                   <th className="px-2 py-2">Feature / model</th>
                   <th className="px-2 py-2">Provider cost</th>
-                  <th className="px-2 py-2">In / Out / Cached</th>
+                  <th className="px-2 py-2">In / Out / Reasoning / Cached</th>
                   <th className="px-2 py-2">Credits charged</th>
                   <th className="px-2 py-2">Balance before → after</th>
                   <th className="px-2 py-2">Type</th>
