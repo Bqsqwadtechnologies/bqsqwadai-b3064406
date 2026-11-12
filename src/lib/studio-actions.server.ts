@@ -72,11 +72,17 @@ async function enforceFreeDailyGeneration(uid: string, kind: "imageGenerations" 
   return false;
 }
 
-async function enforceFreeDailyUpload(uid: string, count = 1) {
+async function enforceFreeDailyUpload(uid: string, count = 1, bundledWithGeneration = false) {
   if (count <= 0) return;
   const balance = await getBalance(uid);
   if (balance.plan === "admin") return;
   const paidBalance = balance.permanent + balance.subscription;
+  // Free users: the generation's daily credit already covers its first attachment,
+  // so the upload must not spend that same single daily credit a second time.
+  if (bundledWithGeneration && paidBalance <= 0) {
+    if (count > 1) throw new Error("Your daily free credit covers one file upload. Buy credits to upload more files.");
+    return;
+  }
   const { chargeForGeneration } = await import("@/lib/token-pricing.server");
   const chargePaidUploads = async (paidCount: number) => {
     if (paidCount <= 0) return;
@@ -117,7 +123,7 @@ export async function runImageGeneration(input: {
   const tier = IMAGE_QUALITY[input.quality];
   const balance = await getBalance(uid);
 
-  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid, input.attachments?.length ?? 0);
+  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid, input.attachments?.length ?? 0, true);
   const { planIncludesUsage, priceProviderTokens } = await import("@/lib/usage-billing.server");
   const feature = (await getPricing()).features.find((f) => f.id === tier.featureId);
   if (feature?.enabled === false) throw new Error("This feature is disabled.");
@@ -310,7 +316,7 @@ export async function runPdfGeneration(input: {
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
   const balance = await getBalance(uid);
-  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid, input.attachments?.length ?? 0);
+  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid, input.attachments?.length ?? 0, true);
   const dailyIncluded = await enforceFreeDailyGeneration(uid, "fileGenerations");
 
   const credits = dailyIncluded ? 0 : await chargeFeature({
@@ -385,7 +391,7 @@ export async function runResumeGeneration(input: {
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
   const balance = await getBalance(uid);
-  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid, input.attachments?.length ?? 0);
+  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid, input.attachments?.length ?? 0, true);
   const dailyIncluded = await enforceFreeDailyGeneration(uid, "fileGenerations");
 
   const credits = dailyIncluded ? 0 : await chargeFeature({
@@ -448,7 +454,7 @@ export async function runDocumentGeneration(input: {
   const dailyIncluded = await enforceFreeDailyGeneration(uid, "fileGenerations");
   const spec = DOC_FORMATS[input.format];
   const balance = await getBalance(uid);
-  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid, input.attachments?.length ?? 0);
+  if ((input.attachments?.length ?? 0) > 0) await enforceFreeDailyUpload(uid, input.attachments?.length ?? 0, true);
 
   const credits = dailyIncluded ? 0 : await chargeFeature({
     uid,
@@ -576,7 +582,7 @@ export async function runImageEdit(input: {
 }): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
   const balance = await getBalance(uid);
-  await enforceFreeDailyUpload(uid, 1 + (input.backgroundImage ? 1 : 0));
+  await enforceFreeDailyUpload(uid, 1 + (input.backgroundImage ? 1 : 0), true);
   const dailyIncluded = await enforceFreeDailyGeneration(uid, "imageGenerations");
   const { priceProviderTokens } = await import("@/lib/usage-billing.server");
   // The shared GPT Image token rule is the price; this is only a tiny preflight hold.

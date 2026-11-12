@@ -174,11 +174,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // makes an Android-uploaded wallpaper appear on the website, and vice versa.
   const setTheme = useThemeStore((state) => state.setTheme);
   const resetTheme = useThemeStore((state) => state.resetTheme);
+  // Apply the account theme only when its saved content actually changes, so the
+  // 30-second profile poll never overwrites unsaved local appearance edits.
+  const themeKey = profile?.theme && typeof profile.theme === "object" ? JSON.stringify(profile.theme) : "";
+  const appliedThemeRef = useRef("");
   useEffect(() => {
-    if (profile?.theme && typeof profile.theme === "object") {
-      setTheme(profile.theme);
-    }
-  }, [profile?.uid, profile?.theme, setTheme]);
+    if (!themeKey || appliedThemeRef.current === `${profile?.uid}:${themeKey}`) return;
+    appliedThemeRef.current = `${profile?.uid}:${themeKey}`;
+    setTheme(JSON.parse(themeKey));
+  }, [profile?.uid, themeKey, setTheme]);
 
   // Keep the active AI voice in sync with the account (or the device default).
   useEffect(() => {
