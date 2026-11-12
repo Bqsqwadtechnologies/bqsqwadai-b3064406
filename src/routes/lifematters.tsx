@@ -272,7 +272,7 @@ function LifeMattersPage() {
         <h1 className="sr-only">AI Life Mathis</h1>
         <PersonaChat
           persona="lifematters"
-          workspaceHero={<PlanWorkspaceHero workspace="lifematters" />}
+          workspaceHero={<PlanWorkspaceHero workspace="lifematters" planName={entitlement?.planName} planStatus={entitlement ? "Active" : user ? "Free access" : undefined} />}
           voice
           title="AI Life Mathis"
           subtitle={allowance}
