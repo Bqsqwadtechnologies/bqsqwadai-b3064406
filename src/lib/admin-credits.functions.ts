@@ -8,13 +8,13 @@ const tokenOnly = z.object({ idToken: z.string().min(20) });
 /** Detailed AI metering feed: user, model, tokens, cost and credit movement. */
 export const adminAiUsageLog = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
-    z.object({ idToken: z.string().min(20), limit: z.number().int().min(1).max(500).optional() }).parse(data),
+    z.object({ idToken: z.string().min(20), limit: z.number().int().min(1).max(500).optional(), since: z.string().datetime().optional() }).parse(data),
   )
   .handler(async ({ data }) => {
     await requireAdmin(data.idToken, "audit.read");
     const { listAllProviderUsage } = await import("./credits.server");
     const { adminGetDoc } = await import("./firebase-admin.server");
-    const usageRows = await listAllProviderUsage(data.limit ?? 200);
+    const usageRows = await listAllProviderUsage(data.limit ?? 500, data.since);
     const profileIds = [...new Set(usageRows.map((row) => row.uid).filter(Boolean))];
     const profiles = new Map(await Promise.all(profileIds.map(async (uid) => {
       const profile = await adminGetDoc(`users/${uid}`).catch(() => null);
