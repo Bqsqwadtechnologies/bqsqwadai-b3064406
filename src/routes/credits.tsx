@@ -95,7 +95,7 @@ function CreditsPage() {
         <PageHeader
           eyebrow="AI Credits"
           title="Credits & subscriptions"
-          description="View your available credits, daily allowance, subscription, and recent activity."
+          description="View your available credits, one-time welcome grant, subscription, and recent activity."
         />
         <Section className="py-8">
           <CreditStore />
@@ -336,10 +336,10 @@ function CreditStore() {
           />
         </div>
         <p className="mt-3 text-xs leading-5 text-muted-foreground">
-          Accounts that have never purchased credits or subscribed receive one shared free credit
-          each day. One file upload or one image/file generation consumes it. After it is used,
-          buy credits to continue. Accounts with a previous purchase or subscription use their
-          purchased balance at the configured prices. Image analysis and homework allowances remain separate.
+          Eligible new accounts receive two welcome credits once after registration. The grant
+          is shared across supported features and does not renew daily. After it is used, add credits
+          or activate a subscription. Image analysis and homework help have separate usage limits;
+          those limits do not add credits to the account balance.
         </p>
       </div>
 
