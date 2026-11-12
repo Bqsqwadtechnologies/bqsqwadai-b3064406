@@ -423,10 +423,11 @@ export function AdminCredits() {
           <div className="panel p-4">
             <h3 className="mb-3 text-sm font-semibold">Single source of truth</h3>
             <p className="text-xs text-muted-foreground">
-              BQ Sqwad AI sells subscriptions only — Daily, Weekly, Monthly and Yearly. There are no
-              one-time credits and no bonus credits: a plan grants exactly the allowance shown. The
-              values saved here drive the pricing page, checkout, entitlements and the credit
-              engine. Past purchases stay in the customer&apos;s history and are unaffected.
+              BQ Sqwad AI sells subscriptions — Daily, Weekly, Monthly and Yearly. Eligible new
+              accounts receive two one-time welcome credits after registration; they never renew.
+              Purchased subscription plans grant exactly the allowance shown. The values saved here
+              drive the pricing page, checkout, entitlements and the credit engine. Past purchases
+              stay in the customer&apos;s history and are unaffected.
             </p>
           </div>
 
