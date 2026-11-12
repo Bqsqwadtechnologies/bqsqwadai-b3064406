@@ -29,13 +29,17 @@ export function BqStreamText({ text, streaming = false, phase, className = "", c
   if (streaming && !text && !children) {
     return <div className={`flex items-center gap-2 ${className}`}><BqLoader size={18} /><span className="text-sm text-muted-foreground">{phase || "Understanding your request"}</span></div>;
   }
-  const logoStyle: CSSProperties = { display: "inline-block", verticalAlign: "middle", marginLeft: 4, opacity: showLogo ? 1 : 0, transition: "opacity 0.35s ease", background: "transparent" };
+  const logoStyle: CSSProperties = { opacity: showLogo ? 1 : 0, transition: "opacity 0.35s ease", background: "transparent" };
   return (
     <div className={className}>
-      <span className="whitespace-pre-wrap text-sm leading-relaxed">
-        {children ?? text}
-        {streaming && <TransparentLogo width={16} height={16} alt="" className="bq-spin" style={logoStyle} />}
-      </span>
+      <div className="flex items-start gap-2">
+        {streaming && (
+          <span className="mt-1 inline-flex size-4 shrink-0 items-center justify-center" role="status" aria-label="BQ Sqwad AI is replying">
+            <TransparentLogo width={16} height={16} alt="" className="bq-spin" style={logoStyle} />
+          </span>
+        )}
+        <div className="min-w-0 flex-1 whitespace-pre-wrap text-sm leading-relaxed">{children ?? text}</div>
+      </div>
       <style>{`@keyframes bq-spin { to { transform: rotate(360deg); } }
         .bq-spin { animation: bq-spin 0.85s linear infinite; background: transparent !important; }
         @media (prefers-reduced-motion: reduce) { .bq-spin { animation: none; } }`}</style>

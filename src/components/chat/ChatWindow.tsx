@@ -371,7 +371,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             );
           })}
           {isBusy && <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground"><span>Working · {elapsed}</span></div>}
-          {status === "submitted" && <BqLoader size={22} label="Understanding your request" />}
+          {status === "submitted" && (
+            <Message from="assistant">
+              <MessageContent>
+                <BqLoader size={18} label="BQ Sqwad AI is thinking…" />
+              </MessageContent>
+            </Message>
+          )}
         </ConversationContent>
       </Conversation>
 
