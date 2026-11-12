@@ -11,6 +11,7 @@ import {
   X,
   UserRound,
   Files,
+  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -64,8 +65,13 @@ const ACCEPT: Record<string, { accept: string; hint: string }> = {
   },
 };
 
-const TOOLS: Array<{ id: ToolId; label: string; icon: any; blurb: string }> = [
-  { id: "image-edit", label: "Image editing", icon: Sparkles, blurb: "Refine and edit your image assets" },
+const TOOLS: Array<{ id: ToolId; label: string; icon: LucideIcon; blurb: string }> = [
+  {
+    id: "image-edit",
+    label: "Image editing",
+    icon: Sparkles,
+    blurb: "Refine and edit your image assets",
+  },
 ];
 
 async function idToken(): Promise<string> {
@@ -230,15 +236,26 @@ export function StudioWorkbench() {
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {history.slice(0, 12).map((item) => (
-              <div key={item.id} className="group relative rounded-xl border border-border/60 bg-card/40 p-3 transition hover:border-neon/40">
+              <div
+                key={item.id}
+                className="group relative rounded-xl border border-border/60 bg-card/40 p-3 transition hover:border-neon/40"
+              >
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <p className="truncate text-xs font-medium">{item.title}</p>
-                  <a href={downloadUrl(item)} download={item.fileName} className="text-muted-foreground hover:text-neon">
+                  <a
+                    href={downloadUrl(item)}
+                    download={item.fileName}
+                    className="text-muted-foreground hover:text-neon"
+                  >
                     <Download className="size-3.5" />
                   </a>
                 </div>
                 {item.kind === "image" && (
-                  <img src={item.url} alt="" className="aspect-square w-full rounded-lg object-cover grayscale transition group-hover:grayscale-0" />
+                  <img
+                    src={item.url}
+                    alt=""
+                    className="aspect-square w-full rounded-lg object-cover grayscale transition group-hover:grayscale-0"
+                  />
                 )}
                 {item.kind === "video" && (
                   <video
