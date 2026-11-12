@@ -18,7 +18,7 @@ export const Route = createFileRoute("/pricing")({
       {
         name: "description",
         content:
-          "Compare BQ Sqwad AI plans and credits: start free, upgrade for advanced memory, live vision and AI video generation, or choose a business or education plan. Cancel anytime.",
+          "Compare BQ Sqwad AI plans and credits: start free, upgrade for advanced memory and live vision, or choose a business or education plan. Cancel anytime.",
       },
       { property: "og:title", content: "BQ Sqwad AI Pricing — AI Plans & Credits" },
       { property: "og:description", content: "Free, Premium and Business plans. Cancel anytime." },
