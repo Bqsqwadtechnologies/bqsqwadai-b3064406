@@ -468,12 +468,17 @@ export const Route = createFileRoute("/api/chat")({
               });
               estimatedCost = Math.max(estimatedCost, fallbackCost.credits);
             }
+            const userAgent = request.headers.get("user-agent") ?? "";
+            const clientHint = (request.headers.get("x-bq-client") ?? "").toLowerCase();
+            const isNativeAndroid = clientHint === "android" ||
+              (/android/i.test(userAgent) && (/(?:;\s*wv\)|capacitor)/i.test(userAgent)));
             const reservation = await reserveChatCredits({
               uid,
               estimatedCost,
               requestId: ctx.requestId,
               modelId: MODEL_ID,
               purchasedOnly: modelKey === "bq-codron",
+              platform: isNativeAndroid ? "android" : "web",
             });
 
             if (!reservation.reservationId) {
