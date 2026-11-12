@@ -20,7 +20,7 @@ export const Route = createFileRoute("/ref/$code")({
       {
         name: "description",
         content:
-          "Join BQ Sqwad AI with an invite: AI chat, live voice, camera vision, video generation, animation and learning in one place.",
+          "Join BQ Sqwad AI with an invite: AI chat, live voice, camera vision, image creation and learning in one place.",
       },
       { property: "og:title", content: "You have been invited to BQ Sqwad AI" },
       {
