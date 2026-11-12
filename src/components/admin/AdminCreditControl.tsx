@@ -186,8 +186,8 @@ export function AdminCreditControl({
       <Section title="Credit management" className="pt-0">
         <p className="mb-4 flex items-center gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="size-4 text-neon" />
-          Every adjustment is verified on the server, needs a reason, and is written to the
-          append-only credit ledger and audit log.
+          Search for a user, tap <strong>Manage</strong>, enter the number of credits, add a reason,
+          then tap <strong>Gift credits</strong>. Every adjustment is verified on the server and audited.
         </p>
 
         <div className="panel p-4">
@@ -235,6 +235,56 @@ export function AdminCreditControl({
           )}
         </div>
 
+        <div className="panel mt-4 p-4">
+          <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold">
+            <Coins className="size-4 text-neon" /> Gift credits
+          </h3>
+          <p className="mb-3 text-xs text-muted-foreground">
+            {detail?.profile
+              ? `Selected account: ${detail.profile.email || detail.profile.uid}`
+              : "First search for the user above and tap Manage. Then choose the amount and gift it here."}
+          </p>
+          <div className="grid gap-3 sm:grid-cols-[160px_minmax(220px,1fr)_auto_auto]">
+            <label className="block text-xs font-medium text-muted-foreground">
+              Number of credits
+              <Input
+                type="number"
+                min="1"
+                max="1000000"
+                step="1"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                inputMode="numeric"
+                aria-label="Number of credits to gift"
+                className="mt-1"
+              />
+            </label>
+            <label className="block text-xs font-medium text-muted-foreground">
+              Gift reason (required)
+              <Input
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="e.g. Customer support gift"
+                aria-label="Reason for the credit gift"
+                className="mt-1"
+              />
+            </label>
+            <Button className="self-end" size="sm" variant="hero" disabled={busy || !detail?.profile} onClick={() => void adjust("grant")}>
+              Gift credits
+            </Button>
+            <Button
+              className="self-end"
+              size="sm"
+              variant="silver"
+              disabled={busy || !detail?.profile}
+              onClick={() => void adjust("remove")}
+            >
+              Remove credits
+            </Button>
+          </div>
+          {!detail?.profile && <p className="mt-2 text-xs text-muted-foreground">Gift buttons become active after you select a user with Manage.</p>}
+        </div>
+
         {detail?.profile && (
           <div className="panel mt-4 p-4">
             <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold">
@@ -251,34 +301,7 @@ export function AdminCreditControl({
               <Stat label="Total" value={formatCredits(detail.balance.total)} />
             </div>
 
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Input
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                inputMode="numeric"
-                placeholder="Credits"
-                aria-label="Credit amount"
-                className="max-w-[120px]"
-              />
-              <Input
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                placeholder="Gift reason (required)"
-                aria-label="Reason for the adjustment"
-                className="max-w-sm"
-              />
-              <Button size="sm" variant="hero" disabled={busy} onClick={() => void adjust("grant")}>
-                Gift credits
-              </Button>
-              <Button
-                size="sm"
-                variant="silver"
-                disabled={busy}
-                onClick={() => void adjust("remove")}
-              >
-                Remove credits
-              </Button>
-            </div>
+
 
             <h4 className="mt-6 mb-2 text-sm font-semibold">Transaction history</h4>
             <div className="overflow-x-auto">
