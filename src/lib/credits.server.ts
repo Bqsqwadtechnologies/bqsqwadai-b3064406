@@ -1681,6 +1681,8 @@ export type ProviderUsageRecord = {
   status: "completed" | "failed";
   platform?: string;
   source?: string;
+  usageReported?: boolean;
+  costReported?: boolean;
   createdAt: string;
 };
 
@@ -1708,8 +1710,10 @@ export async function recordProviderUsage(input: Omit<ProviderUsageRecord, "id" 
     freeRequest: input.freeRequest === true,
     adminBypass: input.adminBypass === true,
     status: input.status,
-    source: "web",
-    platform: "web",
+    source: input.source ?? input.platform ?? "unknown",
+    platform: input.platform ?? "unknown",
+    usageReported: input.usageReported ?? (input.inputTokens > 0 || input.outputTokens > 0),
+    costReported: input.costReported ?? (typeof input.estimatedApiCostUsd === "number" && input.estimatedApiCostUsd > 0),
     createdAt: new Date().toISOString(),
   };
   await adminAtomicDocuments([path], (docs) => {
@@ -1752,6 +1756,8 @@ function mapProviderUsage(r: Record<string, unknown>): ProviderUsageRecord {
     status: r.status === "failed" ? "failed" : "completed",
     platform: String(r.platform ?? r.source ?? "unknown"),
     source: String(r.source ?? "unknown"),
+    usageReported: r.usageReported === true || (r.usageReported === undefined && (Number(r.inputTokens) > 0 || Number(r.outputTokens) > 0)),
+    costReported: r.costReported === true || (r.costReported === undefined && Number(r.estimatedApiCostUsd) > 0),
     createdAt: String(r.createdAt ?? ""),
   };
 }
