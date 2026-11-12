@@ -3,6 +3,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   createUserWithEmailAndPassword,
+  getAdditionalUserInfo,
   signInWithPopup,
   updateProfile,
 } from "firebase/auth";
@@ -17,6 +18,7 @@ import { GoogleButton } from "@/components/GoogleButton";
 import { firebaseAuthErrorMessage, getFirebaseAuth, googleProvider } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth-context";
 import { requestSignupOtp, validateSignupOtp } from "@/lib/otp/otp.functions";
+import { claimWelcomeCredits } from "@/lib/credits.functions";
 
 export const Route = createFileRoute("/signup")({
   head: () => ({
@@ -105,7 +107,12 @@ function SignUp() {
       if (fullName.trim()) {
         await updateProfile(cred.user, { displayName: fullName.trim() });
       }
-      
+      try {
+        await claimWelcomeCredits({ data: { idToken: await cred.user.getIdToken() } });
+      } catch {
+        toast.info("Your account is ready. Your one-time welcome credits will appear after account sync.");
+      }
+
       trackEvent("sign_up", { method: "email" });
       toast.success("Welcome to BQ Sqwad AI!");
       await navigate({ to: "/chat" });
@@ -121,7 +128,14 @@ function SignUp() {
     if (busy) return;
     setBusy(true);
     try {
-      await signInWithPopup(getFirebaseAuth(), googleProvider());
+      const result = await signInWithPopup(getFirebaseAuth(), googleProvider());
+      if (getAdditionalUserInfo(result)?.isNewUser === true) {
+        try {
+          await claimWelcomeCredits({ data: { idToken: await result.user.getIdToken() } });
+        } catch {
+          toast.info("Your account is ready. Your one-time welcome credits will appear after account sync.");
+        }
+      }
       trackEvent("sign_up", { method: "google" });
       await navigate({ to: "/chat" });
     } catch (error) {
