@@ -422,7 +422,7 @@ ${escapeRtf(body)}
             Version {APP_VERSION} · Stable
           </DropdownMenuItem>
 
-          {user ? (
+          {user && (
             <DropdownMenuItem
               className="h-11 px-3 text-[1.0625rem] font-semibold text-destructive focus:text-destructive"
               onSelect={async () => {
