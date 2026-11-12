@@ -87,16 +87,12 @@ export function AdminOverview() {
     };
   }, []);
 
-  const act = async (
-    uid: string,
-    action: "suspend" | "reactivate" | "makePremium" | "makeFree" | "grantCredits",
-    amount?: number,
-  ) => {
+  const act = async (uid: string, action: "suspend" | "reactivate") => {
     const current = getFirebaseAuth().currentUser;
     if (!current) return;
     try {
       const idToken = await current.getIdToken();
-      await adminUpdateUser({ data: { idToken, uid, action, amount } });
+      await adminUpdateUser({ data: { idToken, uid, action } });
       toast.success("Updated.");
       await load();
     } catch (error) {
@@ -399,22 +395,9 @@ export function AdminOverview() {
                       >
                         {u.suspended ? "Reactivate" : "Suspend"}
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                          act(u.uid, u.subscriptionPlan === "free" ? "makePremium" : "makeFree")
-                        }
-                      >
-                        {u.subscriptionPlan === "free" ? "Make premium" : "Make free"}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => act(u.uid, "grantCredits", 100)}
-                      >
-                        +100 credits
-                      </Button>
+                      <span className="text-xs text-muted-foreground">
+                        Use Plans & Test Access for plan grants and Credits for audited balance adjustments.
+                      </span>
                     </div>
                   </td>
                 </tr>
