@@ -125,7 +125,17 @@ const THEMES = {
   },
 } satisfies Record<Workspace, WorkspaceTheme>;
 
-export function PlanWorkspaceHero({ workspace }: { workspace: Workspace }) {
+export function PlanWorkspaceHero({
+  workspace,
+  planName,
+  planFeatures,
+  planStatus,
+}: {
+  workspace: Workspace;
+  planName?: string;
+  planFeatures?: string[];
+  planStatus?: string;
+}) {
   const theme = THEMES[workspace];
   const Icon = theme.icon;
   return (
@@ -154,6 +164,28 @@ export function PlanWorkspaceHero({ workspace }: { workspace: Workspace }) {
             </li>
           ))}
         </ul>
+        {planFeatures && (
+          <div className="mt-4 rounded-2xl border border-sky-300/15 bg-sky-300/[0.06] p-3 sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-white">
+                {planName ? `${planName} · included features` : "Included in your verified plan"}
+              </p>
+              {planStatus && <span className="rounded-full border border-sky-200/20 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-sky-100">{planStatus}</span>}
+            </div>
+            {planFeatures.length > 0 ? (
+              <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {planFeatures.map((feature) => (
+                  <li key={feature} className="flex items-start gap-2 text-xs text-slate-100/90">
+                    <span aria-hidden="true" className="mt-1 size-1.5 shrink-0 rounded-full bg-cyan-300" />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-xs text-slate-200/70">The server has not supplied an included-feature list for this plan yet.</p>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );
