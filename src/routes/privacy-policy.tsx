@@ -27,10 +27,10 @@ function PrivacyPolicy() {
     <>
       <div className="mx-auto max-w-4xl px-4 pt-4">
         <p className="rounded-lg border border-border/60 bg-card/50 p-3 text-sm text-muted-foreground">
-          Website free-credit protection: to prevent multiple daily free-credit claims from the same
-          network, the website uses a date-scoped SHA-256 fingerprint of the network IP address.
-          The raw IP address is not stored for this feature. This website-only restriction does not
-          change Android app credit handling.
+          New-account welcome credits: eligible accounts receive a one-time grant of two credits
+          after registration. A Firestore grant receipt linked to the account prevents duplicate
+          grants. Welcome credits do not renew daily, and existing accounts are not granted them
+          retroactively.
         </p>
       </div>
       <LegalDocumentView doc={Route.useLoaderData()} />
