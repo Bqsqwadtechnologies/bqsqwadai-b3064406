@@ -6,6 +6,7 @@ import {
   useMemo,
   useState,
   type ReactNode,
+  useRef,
 } from "react";
 import { reportSignIn } from "@/lib/alerts.functions";
 import { onAuthStateChanged, signOut as fbSignOut, type User } from "firebase/auth";
