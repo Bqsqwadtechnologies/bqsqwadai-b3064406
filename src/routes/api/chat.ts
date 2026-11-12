@@ -337,7 +337,7 @@ export const Route = createFileRoute("/api/chat")({
             }
             const modelAccess = canUseModel({
               balance: balance.total,
-              hasPurchasedCredits: balance.permanent + balance.subscription > 0,
+              hasPurchasedCredits: balance.hasPurchasedCredits,
             }, catalogModel);
             if (!modelAccess.ok) {
               return new Response(JSON.stringify({ error: modelAccess.reason }), {
