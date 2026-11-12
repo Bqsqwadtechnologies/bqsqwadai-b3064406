@@ -210,15 +210,17 @@ function dailyCreditDateKey(now: Date, timeZone: string, renewalTime: string): s
   catch { return format(DEFAULT_FREE_CREDIT_TIME_ZONE); }
 }
 
+function adminBalance(): CreditBalance {
+  return {
+    permanent: ADMIN_CREDITS, subscription: 0, trial: 0, daily: 0,
+    total: ADMIN_CREDITS, hasPurchasedCredits: true, welcomeGrantReceived: false,
+    subscriptionExpiresAt: null, trialExpiresAt: null, dailyDate: "",
+    dailyFreeCreditsTimeZone: DEFAULT_FREE_CREDIT_TIME_ZONE,
+    dailyFreeCreditsRenewalTime: "00:00", plan: "admin",
+  };
+}
+
 function readBalance(profile: UserDoc | null): CreditBalance {
-  if (isAdminProfile(profile)) {
-    return {
-      permanent: ADMIN_CREDITS, subscription: 0, trial: 0, daily: 0,
-      total: ADMIN_CREDITS, hasPurchasedCredits: true, welcomeGrantReceived: false, subscriptionExpiresAt: null, trialExpiresAt: null,
-      dailyDate: "", dailyFreeCreditsTimeZone: DEFAULT_FREE_CREDIT_TIME_ZONE,
-      dailyFreeCreditsRenewalTime: "00:00", plan: "admin",
-    };
-  }
   const now = Date.now();
   const permanent = Math.max(0, Number(profile?.credits) || 0);
   const expiresAt = typeof profile?.subExpiresAt === "string" ? profile.subExpiresAt : null;
@@ -284,7 +286,10 @@ export async function getBalance(uid: string): Promise<CreditBalance> {
   // Retire any legacy daily bucket before returning the shared balance.
   await ensureSharedAllowances(uid);
   const profile = await adminGetDoc(`users/${uid}`);
-  return readBalance(profile);
+  const { adminBypass } = await import("@/lib/admin-plan-switch.server");
+  return await adminBypass({ uid, isAdmin: isAdminProfile(profile) })
+    ? adminBalance()
+    : readBalance(profile);
 }
 
 /**
@@ -755,10 +760,12 @@ export async function spendCredits(input: {
   let profile = await adminGetDoc(`users/${input.uid}`);
   if (!profile) throw new Error("Account not found.");
   if (profile.suspended === true) throw new Error("Your account is suspended.");
+  const { adminBypass } = await import("@/lib/admin-plan-switch.server");
+  const admin = await adminBypass({ uid: input.uid, isAdmin: isAdminProfile(profile) });
   const balance = readBalance(profile);
-  if (cost === 0) return balance;
+  if (cost === 0) return admin ? adminBalance() : balance;
 
-  if (isAdminProfile(profile)) {
+  if (admin) {
     const testMode = await getAdminTestMode();
     await writeLedger({
       uid: input.uid, type: input.type ?? "spend", feature: input.feature,
@@ -775,7 +782,7 @@ export async function spendCredits(input: {
       action: "credits.admin_bypass", target: input.feature, amount: cost,
       metadata: { note: input.note, testMode: testMode.enabled },
     });
-    return balance;
+    return adminBalance();
   }
 
   await ensureSharedAllowances(input.uid);
