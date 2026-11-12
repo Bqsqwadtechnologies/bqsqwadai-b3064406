@@ -51,21 +51,6 @@ export const getMyBalance = createServerFn({ method: "POST" })
     return credits.getBalance(user.uid);
   });
 
-/** Claim the fixed one-time welcome balance for a newly-created Firebase account. */
-export const claimWelcomeCredits = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => tokenOnly.parse(data))
-  .handler(async ({ data }) => {
-    const user = await requireUser(data.idToken);
-    const admin = await import("./firebase-admin.server");
-    const createdAt = await admin.getAuthAccountCreatedAt(data.idToken);
-    const credits = await import("./credits.server");
-    return credits.ensureSignupBonus({
-      uid: user.uid,
-      email: user.email,
-      createdAt,
-    });
-  });
-
 export const getDailyChatUsage = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => tokenOnly.parse(data))
   .handler(async ({ data }) => {
