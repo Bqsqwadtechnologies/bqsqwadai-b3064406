@@ -105,6 +105,7 @@ export async function answerForOrganization(input: {
 
   // Charging happens only against measured usage and a configured rate.
   let creditsCharged = 0;
+  let creditSettlementReported = false;
   let ruleVersion = "unpriced";
   try {
     const charge = await chargeForTokens({
@@ -116,6 +117,7 @@ export async function answerForOrganization(input: {
       outputTokens,
     });
     creditsCharged = charge.credits;
+    creditSettlementReported = true;
     ruleVersion = charge.ruleVersion;
     if (creditsCharged > 0) {
       await spendCredits({
@@ -156,6 +158,7 @@ export async function answerForOrganization(input: {
       inputTokens,
       outputTokens,
       creditsCharged,
+      creditSettlementReported,
     }),
   );
 
