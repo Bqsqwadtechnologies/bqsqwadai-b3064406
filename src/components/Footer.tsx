@@ -7,7 +7,6 @@ const nav = [
   { to: "/about", label: "About" },
   { to: "/features", label: "Features" },
   { to: "/ai-assistant", label: "AI Assistant" },
-  { to: "/ai-video-generator", label: "AI Video Generator" },
   { to: "/pricing", label: "Pricing" },
   { to: "/contact", label: "Contact" },
   { to: "/help", label: "Help & Troubleshooting" },
