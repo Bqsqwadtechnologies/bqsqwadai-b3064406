@@ -39,9 +39,13 @@ const THEME_SURFACES: Record<string, string> = {
 function inferAccent(theme: Record<string, unknown> | undefined): string {
   const primary = String(theme?.primary || "").toLowerCase();
   const pairs: Array<[string, string]> = [
-    ["#2196f3", "blue"], ["#3b82f6", "blue"], ["#1565c0", "blue"], ["#64b5f6", "blue"], ["#5c6bc0", "indigo"], ["#7e57c2", "violet"], ["#ce93d8", "violet"],
-    ["#a855f7", "violet"], ["#26a69a", "teal"], ["#43a047", "emerald"], ["#22c55e", "emerald"], ["#a5d6a7", "emerald"],
-    ["#ffa000", "amber"], ["#78909c", "graphite"], ["#5ba9ff", "signature"],
+    ["#2196f3", "blue"], ["#3b82f6", "blue"], ["#1565c0", "blue"], ["#64b5f6", "blue"],
+    ["#5c6bc0", "indigo"], ["#3949ab", "indigo"], ["#9fa8da", "indigo"],
+    ["#7e57c2", "violet"], ["#ce93d8", "violet"], ["#a855f7", "violet"], ["#6a1b9a", "violet"],
+    ["#26a69a", "teal"], ["#00695c", "teal"], ["#80cbc4", "teal"],
+    ["#43a047", "emerald"], ["#22c55e", "emerald"], ["#a5d6a7", "emerald"], ["#2e7d32", "emerald"],
+    ["#ffa000", "amber"], ["#ffd180", "amber"], ["#8a4b00", "amber"],
+    ["#78909c", "graphite"], ["#b0bec5", "graphite"], ["#455a64", "graphite"], ["#5ba9ff", "signature"],
   ];
   return pairs.find(([hex]) => primary === hex)?.[1] ?? "signature";
 }
