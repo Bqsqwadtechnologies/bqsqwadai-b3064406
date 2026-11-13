@@ -653,3 +653,39 @@ export const createSchoolAssignment = createServerFn({ method: "POST" })
     const learning = await import("./learning.server");
     return learning.createSchoolAssignment({ ...data, ownerUid: user.uid, isAdmin: user.isAdmin });
   });
+
+
+/** School & Tutor aggregate coverage report; no learner-identifying details. */
+export const getSchoolCoverageReport = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const user = await guard.requireUser(data.idToken);
+    const learning = await import("./learning.server");
+    return learning.getSchoolCoverageReport(user.uid, user.isAdmin);
+  });
+
+/** Record a safeguarding follow-up against a learner owned by this account. */
+export const createSchoolSafeguardingEntry = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => z.object({
+    idToken: z.string().min(20),
+    learnerId: z.string().trim().min(1).max(128),
+    category: z.enum(["wellbeing", "safety_concern", "consent", "follow_up"]),
+    summary: z.string().trim().min(3).max(1000),
+    actionTaken: z.string().trim().max(1000).default(""),
+  }).parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const user = await guard.requireUser(data.idToken);
+    const learning = await import("./learning.server");
+    return learning.createSchoolSafeguardingEntry({ ...data, ownerUid: user.uid, isAdmin: user.isAdmin });
+  });
+
+export const getSchoolSafeguardingEntries = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const user = await guard.requireUser(data.idToken);
+    const learning = await import("./learning.server");
+    return learning.listSchoolSafeguarding(user.uid, user.isAdmin);
+  });
