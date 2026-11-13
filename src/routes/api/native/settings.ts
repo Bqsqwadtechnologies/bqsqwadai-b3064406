@@ -171,7 +171,9 @@ export const Route = createFileRoute("/api/native/settings")({
           ? profile.theme as Record<string, unknown> : {};
         const themeMode = typeof patch.theme_mode === "string" ? patch.theme_mode : normalizeThemeMode(existingTheme) || "light";
         const accentPalette = typeof patch.accent_palette === "string" ? patch.accent_palette : inferAccent(existingTheme);
-        const themeChanged = typeof patch.theme_mode === "string" || typeof patch.accent_palette === "string";
+        const themeChanged =
+          (typeof patch.theme_mode === "string" && patch.theme_mode !== normalizeThemeMode(existingTheme)) ||
+          (typeof patch.accent_palette === "string" && patch.accent_palette !== inferAccent(existingTheme));
         const syncedTheme = themeChanged ? {
           ...existingTheme,
           id: themeMode,
