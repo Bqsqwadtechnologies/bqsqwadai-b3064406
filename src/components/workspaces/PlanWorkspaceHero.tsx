@@ -281,6 +281,37 @@ const THEMES: Record<Workspace, WorkspaceTheme> = {
   },
 };
 
+type PlanVisual = { tier: string; border: string; glow: string; chip: string; dot: string };
+
+function resolvePlanVisual(planName?: string): PlanVisual {
+  const name = (planName || "").toLowerCase();
+  if (name.includes("business starter") || name.includes("companion free") || name.includes("truthguard free") || name.includes("frontier explorer") || name.includes("explorer") || name.includes("life mathis free")) {
+    return { tier: "Starter", border: "border-sky-300/35", glow: "bg-sky-400/20", chip: "border-sky-200/25 bg-sky-300/10 text-sky-100", dot: "bg-sky-300" };
+  }
+  if (name.includes("business basic") || name.includes("companion basic")) {
+    return { tier: "Basic", border: "border-blue-300/35", glow: "bg-blue-400/20", chip: "border-blue-200/25 bg-blue-300/10 text-blue-100", dot: "bg-blue-300" };
+  }
+  if (name.includes("business standard") || name.includes("scholar") || name.includes("life mathis standard") || name.includes("truthguard plus")) {
+    return { tier: "Standard / Plus", border: "border-indigo-300/35", glow: "bg-indigo-400/20", chip: "border-indigo-200/25 bg-indigo-300/10 text-indigo-100", dot: "bg-indigo-300" };
+  }
+  if (name.includes("professional") || name.includes("truthguard pro") || name.includes("frontier pro")) {
+    return { tier: "Professional", border: "border-violet-300/35", glow: "bg-violet-400/20", chip: "border-violet-200/25 bg-violet-300/10 text-violet-100", dot: "bg-violet-300" };
+  }
+  if (name.includes("companion plus") || name.includes("premium") || name.includes("business plan")) {
+    return { tier: "Premium", border: "border-cyan-300/35", glow: "bg-cyan-400/20", chip: "border-cyan-200/25 bg-cyan-300/10 text-cyan-100", dot: "bg-cyan-300" };
+  }
+  if (name.includes("family academy") || name.includes("school & tutor") || name.includes("truthguard team")) {
+    return { tier: "Team", border: "border-emerald-300/35", glow: "bg-emerald-400/20", chip: "border-emerald-200/25 bg-emerald-300/10 text-emerald-100", dot: "bg-emerald-300" };
+  }
+  if (name.includes("enterprise") || name.includes("ultimate")) {
+    return { tier: "Enterprise / Ultimate", border: "border-amber-300/35", glow: "bg-amber-400/20", chip: "border-amber-200/25 bg-amber-300/10 text-amber-100", dot: "bg-amber-300" };
+  }
+  if (name.includes("business")) {
+    return { tier: "Business", border: "border-blue-300/35", glow: "bg-blue-400/20", chip: "border-blue-200/25 bg-blue-300/10 text-blue-100", dot: "bg-blue-300" };
+  }
+  return { tier: "Workspace", border: "border-white/15", glow: "bg-sky-400/10", chip: "border-white/15 bg-white/[0.06] text-slate-100", dot: "bg-sky-300" };
+}
+
 export function PlanWorkspaceHero({
   workspace,
   planName,
@@ -294,6 +325,7 @@ export function PlanWorkspaceHero({
 }) {
   const theme = THEMES[workspace];
   const Icon = theme.icon;
+  const planVisual = resolvePlanVisual(planName);
   const hasVerifiedFeatures = Array.isArray(planFeatures);
   const active =
     planStatus?.toLowerCase() === "active" ||
@@ -307,16 +339,18 @@ export function PlanWorkspaceHero({
         "shadow-[0_24px_80px_-44px_rgba(37,99,235,0.7)] sm:p-7 " +
         theme.surface +
         " " +
-        theme.border
+        theme.border +
+        (planName ? " " + planVisual.border : "")
       }
     >
       <div
         aria-hidden="true"
         className={
           "pointer-events-none absolute -right-12 -top-16 size-64 rounded-full blur-3xl " +
-          theme.glow
+          (planName ? planVisual.glow : theme.glow)
         }
       />
+      <div aria-hidden="true" className={"pointer-events-none absolute inset-x-0 top-0 h-1 " + (planName ? planVisual.dot : "bg-sky-300")} />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -bottom-20 left-1/3 size-56 rounded-full bg-cyan-400/[0.06] blur-3xl"
@@ -374,13 +408,16 @@ export function PlanWorkspaceHero({
                 Your workspace flow
               </p>
               {planName ? (
-                <p className="text-xs font-semibold text-white">{planName}</p>
+                <span className={"inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-bold " + planVisual.chip}>
+                  <span className={"size-1.5 rounded-full " + planVisual.dot} />
+                  {planName}
+                </span>
               ) : null}
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {theme.workflow.map((step, index) => (
                 <div key={step} className="flex items-center gap-2">
-                  <span className="rounded-lg border border-sky-200/15 bg-sky-200/[0.08] px-3 py-2 text-xs font-medium text-slate-100">
+                  <span className={"rounded-lg border px-3 py-2 text-xs font-medium text-slate-100 " + (planName ? planVisual.chip : "border-sky-200/15 bg-sky-200/[0.08]")}>
                     {step}
                   </span>
                   {index < theme.workflow.length - 1 ? (
