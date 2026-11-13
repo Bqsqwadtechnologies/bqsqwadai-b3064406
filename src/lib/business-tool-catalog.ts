@@ -50,7 +50,6 @@ export const BUSINESS_TOOL_CATALOG: CatalogTool[] = [
   { id: "hubspot", name: "HubSpot", category: "crm", composioApp: "hubspot", summary: "Contacts, deals, and tickets.", optional: true },
   { id: "salesforce", name: "Salesforce", category: "crm", composioApp: "salesforce", summary: "CRM records and cases.", optional: true },
   { id: "servicenow", name: "ServiceNow", category: "support", composioApp: "servicenow", summary: "IT service records and workflows.", optional: true },
-  { id: "servicenow", name: "ServiceNow", category: "support", composioApp: "servicenow", summary: "IT service records and workflows.", optional: true },
   { id: "zoho", name: "Zoho CRM", category: "crm", composioApp: "zoho", summary: "Leads and accounts.", optional: true },
   { id: "stripe", name: "Stripe", category: "payments", composioApp: "stripe", summary: "Payments, invoices, refunds.", optional: true },
   { id: "paystack", name: "Paystack", category: "payments", composioApp: "paystack", summary: "Local payments and customers.", optional: true },
