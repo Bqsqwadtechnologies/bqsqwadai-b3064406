@@ -132,7 +132,7 @@ const PRESET_THEMES = [
     theme: {
       ...DEFAULT_THEME,
       id: 'green',
-      background: '#052e16',
+      background: '#031216',
       primary: '#A5D6A7',
       secondary: '#071C21',
       bubble: '#071C21',
@@ -140,6 +140,36 @@ const PRESET_THEMES = [
       aiBubble: '#071C21',
       button: '#A5D6A7',
     }
+  },
+  {
+    id: 'system',
+    name: 'System',
+    icon: Monitor,
+    theme: { ...DEFAULT_THEME, id: 'system', background: '#F7F9FC', primary: '#1565C0', secondary: '#FFFFFF', bubble: '#FFFFFF', userBubble: '#1565C0', aiBubble: '#FFFFFF', button: '#1565C0' }
+  },
+  {
+    id: 'midnight',
+    name: 'Midnight',
+    icon: Moon,
+    theme: { ...DEFAULT_THEME, id: 'midnight', background: '#040711', primary: '#9FA8DA', secondary: '#080D1B', bubble: '#080D1B', userBubble: '#9FA8DA', aiBubble: '#080D1B', button: '#9FA8DA' }
+  },
+  {
+    id: 'ocean',
+    name: 'Ocean',
+    icon: Palette,
+    theme: { ...DEFAULT_THEME, id: 'ocean', background: '#031216', primary: '#64B5F6', secondary: '#071C21', bubble: '#071C21', userBubble: '#64B5F6', aiBubble: '#071C21', button: '#64B5F6' }
+  },
+  {
+    id: 'aurora',
+    name: 'Aurora',
+    icon: Palette,
+    theme: { ...DEFAULT_THEME, id: 'aurora', background: '#090713', primary: '#CE93D8', secondary: '#120D1E', bubble: '#120D1E', userBubble: '#CE93D8', aiBubble: '#120D1E', button: '#CE93D8' }
+  },
+  {
+    id: 'sunset',
+    name: 'Sunset',
+    icon: Palette,
+    theme: { ...DEFAULT_THEME, id: 'sunset', background: '#0E1016', primary: '#FFD180', secondary: '#151A24', bubble: '#151A24', userBubble: '#FFD180', aiBubble: '#151A24', button: '#FFD180' }
   }
 ];
 
@@ -172,15 +202,18 @@ export function AppearancePanel() {
       // preference contract. The native settings endpoint also projects these
       // values into users/{uid}.theme for the website.
       const modeByTheme: Record<string, string> = {
-        light: "light", dark: "dark", amoled: "amoled",
+        light: "light", system: "system", dark: "dark", amoled: "amoled",
         blue: "ocean", purple: "aurora", green: "ocean",
         midnight: "midnight", ocean: "ocean", aurora: "aurora", sunset: "sunset",
       };
       const accentByColor: Array<[string, string]> = [
-        ["#2196f3", "blue"], ["#3b82f6", "blue"], ["#1565c0", "blue"], ["#64b5f6", "blue"], ["#5c6bc0", "indigo"],
-        ["#7e57c2", "violet"], ["#a855f7", "violet"], ["#ce93d8", "violet"], ["#26a69a", "teal"],
-        ["#43a047", "emerald"], ["#22c55e", "emerald"], ["#a5d6a7", "emerald"], ["#ffa000", "amber"],
-        ["#78909c", "graphite"], ["#5ba9ff", "signature"],
+        ["#2196f3", "blue"], ["#3b82f6", "blue"], ["#1565c0", "blue"], ["#64b5f6", "blue"],
+        ["#5c6bc0", "indigo"], ["#3949ab", "indigo"], ["#9fa8da", "indigo"],
+        ["#7e57c2", "violet"], ["#a855f7", "violet"], ["#ce93d8", "violet"], ["#6a1b9a", "violet"],
+        ["#26a69a", "teal"], ["#00695c", "teal"], ["#80cbc4", "teal"],
+        ["#43a047", "emerald"], ["#22c55e", "emerald"], ["#a5d6a7", "emerald"], ["#2e7d32", "emerald"],
+        ["#ffa000", "amber"], ["#ffd180", "amber"], ["#8a4b00", "amber"],
+        ["#78909c", "graphite"], ["#b0bec5", "graphite"], ["#455a64", "graphite"], ["#5ba9ff", "signature"],
       ];
       const primary = String(nextTheme.primary || "").toLowerCase();
       const accent = accentByColor.find(([hex]) => primary === hex)?.[1] ?? "signature";
