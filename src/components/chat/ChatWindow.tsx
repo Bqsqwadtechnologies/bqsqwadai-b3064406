@@ -52,21 +52,6 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const attachments = useComposerAttachments();
   const { selectedModelKey, setSelectedModel } = useSelectedModelKey("bq-7-star");
-  const [turnCharges, setTurnCharges] = useState<Record<string, {
-    creditsCharged: number;
-    balanceAfter: number;
-    adminBypass: boolean;
-    planIncluded: boolean;
-    status: "settled" | "released";
-  }>>({});
-  const messagesRef = useRef<any[]>([]);
-  const pendingCreditSettlement = useRef<{
-    creditsCharged: number;
-    balanceAfter: number;
-    adminBypass: boolean;
-    planIncluded: boolean;
-    status: "settled" | "released";
-  } | null>(null);
 
   const transport = useMemo(
     () => new DefaultChatTransport({
@@ -105,24 +90,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       } else if (part?.type === "data-phase" && typeof part.data?.label === "string") {
         setTaskPhase(part.data.label);
       } else if (part?.type === "data-creditSettled") {
-        const data = part.data ?? {};
-        if (Number.isFinite(Number(data.creditsCharged)) && Number.isFinite(Number(data.balanceAfter)) &&
-            (data.status === "settled" || data.status === "released")) {
-          const settlement = {
-            creditsCharged: Math.max(0, Number(data.creditsCharged)),
-            balanceAfter: Math.max(0, Number(data.balanceAfter)),
-            adminBypass: data.adminBypass === true,
-            planIncluded: data.planIncluded === true,
-            status: data.status as "settled" | "released",
-          };
-          pendingCreditSettlement.current = settlement;
-          const assistantId = [...messagesRef.current].reverse().find((message) => message.role === "assistant")?.id;
-          if (assistantId) {
-            setTurnCharges((current) => ({ ...current, [assistantId]: settlement }));
-            pendingCreditSettlement.current = null;
-          }
-          void refresh();
-        }
+        // Settlement is handled by the backend; refresh the shared balance only.
+        // Per-reply billing receipts are intentionally not shown in Main Chat.
+        void refresh();
       } else if (part?.type === "data-taskEnded") {
         setTaskPhase("Preparing response");
         void refresh();
@@ -130,18 +100,6 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     },
   });
   const isBusy = status === "submitted" || status === "streaming";
-  messagesRef.current = messages;
-  useEffect(() => {
-    const pending = pendingCreditSettlement.current;
-    if (!pending) return;
-    const assistantId = [...messages].reverse().find((message) => message.role === "assistant")?.id;
-    if (!assistantId) return;
-    setTurnCharges((current) => ({ ...current, [assistantId]: pending }));
-    pendingCreditSettlement.current = null;
-  }, [messages]);
-  useEffect(() => {
-    setTurnCharges({});
-  }, [chatId]);
 
   const [savedChats, setSavedChats] = useState<Array<{ id: string; title: string; updatedAt?: string }>>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -222,7 +180,6 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       });
       if (!response.ok) throw new Error("Could not delete this conversation.");
       setMessages([]);
-      setTurnCharges({});
       if (startNew) {
         await navigate({ to: "/chat", search: { c: crypto.randomUUID() } });
       }
@@ -284,7 +241,6 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     // Main Chat owns image generation. The normal chat pipeline invokes its
     // authenticated generate_image tool and persists the result in this chat.
     setInput("");
-    setTurnCharge(null);
     const files = attachments.readyParts().map((file) => ({
       type: "file" as const,
       url: file.url,
@@ -398,20 +354,6 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     <GeneratedFileCard key={String(part.url || part.filename || index)} part={part} />
                   ))}
                 </MessageContent>
-                {turnCharges[m.id] ? (
-                  <p className="mt-1 px-1 text-[11px] text-muted-foreground" aria-live="polite">
-                    {turnCharges[m.id].status === "released"
-                      ? "No credits charged · billing reservation released"
-                      : turnCharges[m.id].adminBypass
-                        ? "Admin testing · no credits charged"
-                        : turnCharges[m.id].planIncluded
-                          ? "Included with your plan · no credits charged"
-                          : `Credits charged: ${turnCharges[m.id].creditsCharged.toFixed(7).replace(/\.?0+$/, "")}`}
-                    {turnCharges[m.id].status === "settled"
-                      ? ` · Balance after reply: ${turnCharges[m.id].balanceAfter.toFixed(7).replace(/\.?0+$/, "")} credits`
-                      : ""}
-                  </p>
-                ) : null}
                 {m.role === "assistant" && text.trim() && !isLiveAssistant ? (
                   <MessageToolbar chatId={chatId} messageId={m.id} content={text} disabled={isBusy} onRegenerate={() => {
                     setTurnCharges((current) => {
