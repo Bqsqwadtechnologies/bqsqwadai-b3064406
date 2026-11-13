@@ -59,6 +59,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     planIncluded: boolean;
     status: "settled" | "released";
   }>>({});
+  const messagesRef = useRef<any[]>([]);
 
   const transport = useMemo(
     () => new DefaultChatTransport({
@@ -121,8 +122,11 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     },
   });
   const isBusy = status === "submitted" || status === "streaming";
-  const messagesRef = useRef(messages);
   messagesRef.current = messages;
+  useEffect(() => {
+    setTurnCharges({});
+  }, [chatId]);
+
   const [savedChats, setSavedChats] = useState<Array<{ id: string; title: string; updatedAt?: string }>>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
 
