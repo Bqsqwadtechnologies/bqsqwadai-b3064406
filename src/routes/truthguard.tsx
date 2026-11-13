@@ -147,9 +147,17 @@ function PlanCard({
   return (
     <div
       className={`flex flex-col rounded-2xl border p-5 transition ${
-        plan.highlight
-          ? "border-primary/50 bg-primary/5 shadow-[0_0_40px_-20px_hsl(var(--primary))]"
-          : "border-border/60 bg-card/60"
+        plan.id === "truthguardfree"
+          ? "border-sky-400/35 bg-sky-500/[0.045]"
+          : plan.id === "tgplus"
+            ? "border-cyan-400/40 bg-cyan-500/[0.055] shadow-[0_0_34px_-24px_rgba(34,211,238,0.7)]"
+            : plan.id === "tgpro"
+              ? "border-violet-400/40 bg-violet-500/[0.055]"
+              : plan.id === "tgteam"
+                ? "border-emerald-400/40 bg-emerald-500/[0.055]"
+                : plan.highlight
+                  ? "border-primary/50 bg-primary/5"
+                  : "border-border/60 bg-card/60"
       }`}
     >
       <div className="flex items-center justify-between gap-2">
