@@ -18,6 +18,41 @@ const FEATURE_KEY_MAP: Record<string, string> = {
   text_scale: "text_scale",
 };
 
+const THEME_MODES = new Set(["light", "system", "dark", "amoled", "midnight", "ocean", "aurora", "sunset"]);
+const ACCENT_PALETTES = new Set(["signature", "blue", "indigo", "violet", "teal", "emerald", "rose", "amber", "graphite"]);
+const THEME_ACCENTS: Record<string, string> = {
+  signature: "#5BA9FF", blue: "#2196F3", indigo: "#5C6BC0", violet: "#7E57C2",
+  teal: "#26A69A", emerald: "#43A047", rose: "#5BA9FF", amber: "#FFA000", graphite: "#78909C",
+};
+const THEME_BACKGROUNDS: Record<string, string> = {
+  light: "#F7F9FC", system: "#F7F9FC", dark: "#070A10", amoled: "#000000",
+  midnight: "#040711", ocean: "#031216", aurora: "#090713", sunset: "#0E1016",
+};
+const THEME_SURFACES: Record<string, string> = {
+  light: "#FFFFFF", system: "#FFFFFF", dark: "#0D1119", amoled: "#000000",
+  midnight: "#080D1B", ocean: "#071C21", aurora: "#120D1E", sunset: "#151A24",
+};
+function inferAccent(theme: Record<string, unknown> | undefined): string {
+  const primary = String(theme?.primary || "").toLowerCase();
+  const pairs: Array<[string, string]> = [
+    ["#2196f3", "blue"], ["#3b82f6", "blue"], ["#5c6bc0", "indigo"], ["#7e57c2", "violet"],
+    ["#a855f7", "violet"], ["#26a69a", "teal"], ["#43a047", "emerald"], ["#22c55e", "emerald"],
+    ["#ffa000", "amber"], ["#78909c", "graphite"], ["#5ba9ff", "signature"],
+  ];
+  return pairs.find(([hex]) => primary === hex)?.[1] ?? "signature";
+}
+function normalizeThemeMode(theme: Record<string, unknown> | undefined): string | undefined {
+  const id = String(theme?.id || "").toLowerCase();
+  if (THEME_MODES.has(id)) return id;
+  if (id === "blue" || id === "green") return "ocean";
+  if (id === "purple") return "aurora";
+  if (id === "custom") {
+    const bg = String(theme?.background || "").toLowerCase();
+    return bg === "#000000" ? "amoled" : "dark";
+  }
+  return undefined;
+}
+
 const ALLOWED_KEYS = new Set([
   "theme", "language", "voice", "voiceId", "voiceLanguage", "voiceStyle", "voiceSpeed", "voiceCaptions", "voiceFastMode", "voiceFloating", "voiceBackground", "notificationsEnabled",
   "dailyReminderEnabled", "soundEnabled", "fontScale",
@@ -57,6 +92,10 @@ function sanitizeSettings(value: unknown): Record<string, unknown> {
       if (key === "voiceLanguage" && !/^(auto|[a-z]{2,3}(-[A-Z]{2})?)$/.test(candidate)) continue;
       if (key === "voiceId" && !/^[a-z0-9_-]{1,64}$/.test(candidate)) continue;
       out[key] = candidate;
+    } else if (key === "theme_mode") {
+      if (typeof raw === "string" && THEME_MODES.has(raw.trim().toLowerCase())) out[key] = raw.trim().toLowerCase();
+    } else if (key === "accent_palette") {
+      if (typeof raw === "string" && ACCENT_PALETTES.has(raw.trim().toLowerCase())) out[key] = raw.trim().toLowerCase();
     } else if (typeof raw === "boolean") out[key] = raw;
     else if (typeof raw === "number" && Number.isFinite(raw)) {
       if (key === "fontScale") out[key] = Math.min(1.5, Math.max(0.8, raw));
@@ -78,6 +117,11 @@ export const Route = createFileRoute("/api/native/settings")({
         const profile = await adminGetDoc(`users/${user.uid}`);
         const settings = profile?.settings && typeof profile.settings === "object"
           ? { ...(profile.settings as Record<string, unknown>) } : {};
+        const canonicalTheme = profile?.theme && typeof profile.theme === "object"
+          ? profile.theme as Record<string, unknown> : undefined;
+        const canonicalThemeMode = normalizeThemeMode(canonicalTheme);
+        if (canonicalThemeMode) settings.theme_mode = canonicalThemeMode;
+        if (canonicalTheme) settings.accent_palette = inferAccent(canonicalTheme);
         // Voice preferences are stored on the canonical user profile by the website.
         // Project them into the native settings payload so Android sees the same values.
         for (const key of ["voiceId", "voiceLanguage", "voiceStyle", "voiceSpeed", "voiceCaptions", "voiceFastMode", "voiceFloating", "voiceBackground"]) {
@@ -123,6 +167,22 @@ export const Route = createFileRoute("/api/native/settings")({
           }
         }
         const mergedFeatureSettings = { ...oldFeatureSettings, ...featurePatch };
+        const existingTheme = profile?.theme && typeof profile.theme === "object"
+          ? profile.theme as Record<string, unknown> : {};
+        const themeMode = typeof patch.theme_mode === "string" ? patch.theme_mode : normalizeThemeMode(existingTheme) || "light";
+        const accentPalette = typeof patch.accent_palette === "string" ? patch.accent_palette : inferAccent(existingTheme);
+        const themeChanged = typeof patch.theme_mode === "string" || typeof patch.accent_palette === "string";
+        const syncedTheme = themeChanged ? {
+          ...existingTheme,
+          id: themeMode,
+          background: THEME_BACKGROUNDS[themeMode],
+          secondary: THEME_SURFACES[themeMode],
+          bubble: THEME_SURFACES[themeMode],
+          aiBubble: THEME_SURFACES[themeMode],
+          primary: THEME_ACCENTS[accentPalette],
+          button: THEME_ACCENTS[accentPalette],
+          userBubble: THEME_ACCENTS[accentPalette],
+        } : undefined;
         const voiceProfilePatch: Record<string, unknown> = {};
         for (const key of ["voiceId", "voiceLanguage", "voiceStyle", "voiceSpeed", "voiceCaptions", "voiceFastMode", "voiceFloating", "voiceBackground"]) {
           if (Object.prototype.hasOwnProperty.call(patch, key)) voiceProfilePatch[key] = patch[key];
@@ -131,6 +191,7 @@ export const Route = createFileRoute("/api/native/settings")({
           settings: merged as never,
           ...voiceProfilePatch,
           featureSettings: mergedFeatureSettings as never,
+          ...(syncedTheme ? { theme: syncedTheme as never } : {}),
           ...(personalInformation !== undefined ? { personalInformation } : {}),
           updatedAt: new Date().toISOString(),
         }, true);
