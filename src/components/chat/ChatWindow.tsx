@@ -60,6 +60,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     status: "settled" | "released";
   }>>({});
   const messagesRef = useRef<any[]>([]);
+  const pendingCreditSettlement = useRef<{
+    creditsCharged: number;
+    balanceAfter: number;
+    adminBypass: boolean;
+    planIncluded: boolean;
+    status: "settled" | "released";
+  } | null>(null);
 
   const transport = useMemo(
     () => new DefaultChatTransport({
@@ -101,18 +108,18 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         const data = part.data ?? {};
         if (Number.isFinite(Number(data.creditsCharged)) && Number.isFinite(Number(data.balanceAfter)) &&
             (data.status === "settled" || data.status === "released")) {
+          const settlement = {
+            creditsCharged: Math.max(0, Number(data.creditsCharged)),
+            balanceAfter: Math.max(0, Number(data.balanceAfter)),
+            adminBypass: data.adminBypass === true,
+            planIncluded: data.planIncluded === true,
+            status: data.status as "settled" | "released",
+          };
+          pendingCreditSettlement.current = settlement;
           const assistantId = [...messagesRef.current].reverse().find((message) => message.role === "assistant")?.id;
           if (assistantId) {
-            setTurnCharges((current) => ({
-              ...current,
-              [assistantId]: {
-                creditsCharged: Math.max(0, Number(data.creditsCharged)),
-                balanceAfter: Math.max(0, Number(data.balanceAfter)),
-                adminBypass: data.adminBypass === true,
-                planIncluded: data.planIncluded === true,
-                status: data.status,
-              },
-            }));
+            setTurnCharges((current) => ({ ...current, [assistantId]: settlement }));
+            pendingCreditSettlement.current = null;
           }
           void refresh();
         }
@@ -124,6 +131,14 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   });
   const isBusy = status === "submitted" || status === "streaming";
   messagesRef.current = messages;
+  useEffect(() => {
+    const pending = pendingCreditSettlement.current;
+    if (!pending) return;
+    const assistantId = [...messages].reverse().find((message) => message.role === "assistant")?.id;
+    if (!assistantId) return;
+    setTurnCharges((current) => ({ ...current, [assistantId]: pending }));
+    pendingCreditSettlement.current = null;
+  }, [messages]);
   useEffect(() => {
     setTurnCharges({});
   }, [chatId]);
@@ -378,11 +393,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             return (
               <Message key={m.id} from={m.role}>
                 <MessageContent>
-                  {isLiveAssistant ? (
-                    <BqLoader size={18} label={taskPhase || "BQ Sqwad AI is preparing your reply…"} />
-                  ) : text ? (
-                    <MessageResponse>{text}</MessageResponse>
-                  ) : null}
+                  {text ? <MessageResponse>{text}</MessageResponse> : null}
                   {(m.parts as any[] | undefined)?.filter((part) => part.type === "file").map((part, index) => (
                     <GeneratedFileCard key={String(part.url || part.filename || index)} part={part} />
                   ))}
@@ -414,13 +425,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               </Message>
             );
           })}
-          {status === "submitted" && (
-            <Message from="assistant">
-              <MessageContent>
-                <BqLoader size={18} label="BQ Sqwad AI is thinking…" />
-              </MessageContent>
-            </Message>
-          )}
+
         </ConversationContent>
       </Conversation>
 
