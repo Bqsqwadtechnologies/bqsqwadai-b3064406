@@ -72,8 +72,14 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
       setDailyChat(null);
       return;
     }
-    if (inFlight.current) return inFlight.current;
-    
+    if (inFlight.current) {
+      // A balance read may have started before a just-finished chat settled.
+      // Wait for it, then issue a fresh read so the completed charge is visible.
+      await inFlight.current;
+      if (getFirebaseAuth().currentUser?.uid !== current.uid) return;
+      if (inFlight.current) return inFlight.current;
+    }
+
     // Set loading false immediately if it was the initial load
     // so the UI doesn't hang.
     setLoading(false);
