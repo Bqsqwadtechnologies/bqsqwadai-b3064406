@@ -415,6 +415,7 @@ function SchoolOperations({ learners }: { learners: NonNullable<Home>["learners"
   const [name, setName] = useState("");
   const [subject, setSubject] = useState("");
   const [level, setLevel] = useState("");
+  const [selectedLearners, setSelectedLearners] = useState<string[]>([]);
   const [classId, setClassId] = useState("");
   const [assignmentTitle, setAssignmentTitle] = useState("");
   const [instructions, setInstructions] = useState("");
@@ -445,8 +446,8 @@ function SchoolOperations({ learners }: { learners: NonNullable<Home>["learners"
     setBusy(true);
     try {
       const idToken = await current.getIdToken();
-      await createSchoolClass({ data: { idToken, name, subject, level, curriculumId: "general", learnerIds: [] } });
-      setName(""); setSubject(""); setLevel("");
+      await createSchoolClass({ data: { idToken, name, subject, level, curriculumId: "general", learnerIds: selectedLearners } });
+      setName(""); setSubject(""); setLevel(""); setSelectedLearners([]);
       await reload();
       toast.success("Classroom created");
     } catch (error) {
@@ -486,7 +487,15 @@ function SchoolOperations({ learners }: { learners: NonNullable<Home>["learners"
           <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Class name" required maxLength={100} />
           <Input value={subject} onChange={(event) => setSubject(event.target.value)} placeholder="Subject" required maxLength={80} />
           <Input value={level} onChange={(event) => setLevel(event.target.value)} placeholder="Level / grade" maxLength={60} />
-          <p className="text-xs text-muted-foreground">{learners.length} learner profiles are available to this school account. Add learners to the class after creating it.</p>
+          <div className="max-h-36 space-y-2 overflow-y-auto rounded-lg border border-border/60 p-3">
+            <p className="text-xs font-semibold">Assign existing learners</p>
+            {learners.length ? learners.map((learner) => (
+              <label key={learner.id} className="flex items-center gap-2 text-xs">
+                <input type="checkbox" checked={selectedLearners.includes(learner.id)} onChange={(event) => setSelectedLearners((current) => event.target.checked ? [...current, learner.id].slice(0, 60) : current.filter((id) => id !== learner.id))} />
+                {learner.displayName}
+              </label>
+            )) : <p className="text-xs text-muted-foreground">Create learner profiles first to assign them to a classroom.</p>}
+          </div>
           <Button type="submit" disabled={busy}>Create classroom</Button>
         </form>
         <form onSubmit={createAssignment} className="space-y-3 rounded-xl border border-border/60 p-4">
