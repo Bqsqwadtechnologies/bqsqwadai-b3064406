@@ -160,7 +160,7 @@ export function AdminCreditControl({
       setTestMode(next.enabled);
       toast.success(
         next.enabled
-          ? "Admin Test Mode on — features run without deducting credits (API costs are still tracked)."
+          ? "Admin Test Mode on — normal credit billing and balance deductions are enabled for your admin account."
           : "Admin Test Mode off.",
       );
     } catch (error) {
@@ -391,9 +391,9 @@ export function AdminCreditControl({
         <div className="panel flex flex-wrap items-center gap-4 p-4">
           <FlaskConical className="size-5 text-neon" />
           <div className="min-w-0 flex-1 text-sm">
-            <p className="font-medium">Test paid features without spending credits</p>
+            <p className="font-medium">Test normal credit billing on the administrator account</p>
             <p className="text-xs text-muted-foreground">
-              Administrator accounts are never charged. With test mode on, the equivalent BQ credit usage is recorded for audit, while no credits are deducted.
+              Admin accounts normally have unlimited access and are not deducted. Turn this mode ON to disable that bypass and test real token-based credit deductions against your admin balance. Turn it OFF to restore unlimited admin access.
             </p>
           </div>
           <Switch
