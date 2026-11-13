@@ -31,6 +31,7 @@ import {
   getSchoolAssignments,
   getSchoolClasses,
   getSchoolCoverageReport,
+  getSchoolDataProtectionReport,
   getSchoolSafeguardingEntries,
   createSchoolSafeguardingEntry,
   deleteLearnerProfile,
@@ -484,6 +485,28 @@ function SchoolOperations({ learners }: { learners: NonNullable<Home>["learners"
     } finally { setBusy(false); }
   };
 
+  const exportDataProtectionReport = async () => {
+    const current = getFirebaseAuth().currentUser;
+    if (!current || busy) return;
+    setBusy(true);
+    try {
+      const idToken = await current.getIdToken();
+      const report = await getSchoolDataProtectionReport({ data: { idToken } });
+      const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `bq-school-data-protection-summary-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast.success("Privacy-safe report exported");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not export report");
+    } finally { setBusy(false); }
+  };
+
   const createAssignment = async (event: React.FormEvent) => {
     event.preventDefault();
     const current = getFirebaseAuth().currentUser;
@@ -587,7 +610,11 @@ function SchoolOperations({ learners }: { learners: NonNullable<Home>["learners"
           <div className="mt-4 space-y-2">{safeguarding.slice(0,5).map((entry) => <div key={entry.id} className="rounded-lg border border-border/50 p-2 text-xs"><p className="font-medium">{entry.category.replace("_"," ")} · {entry.status}</p><p className="mt-1 text-muted-foreground">{entry.summary}</p></div>)}</div>
         </section>
       </div>
-      <p className="text-xs text-muted-foreground">Bulk learner import and dedicated data-protection export are still pending. Safeguarding entries are private to this account and must not replace emergency or professional safeguarding procedures.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 p-4">
+        <div><h4 className="text-sm font-semibold">Data-protection summary</h4><p className="mt-1 text-xs text-muted-foreground">Exports account-level counts and privacy scope only. No learner identifiers, guardian contact details or safeguarding narratives are included.</p></div>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void exportDataProtectionReport()}>Export privacy-safe report</Button>
+      </div>
+      <p className="text-xs text-muted-foreground">Bulk learner onboarding remains unavailable until consent, duplicate handling and import validation are completed. This operational summary is not a legal compliance certification. Safeguarding entries must not replace emergency or professional safeguarding procedures.</p>
     </div>
   );
 }
