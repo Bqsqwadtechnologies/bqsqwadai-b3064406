@@ -63,7 +63,7 @@ const PRESET_THEMES = [
     id: 'dark', 
     name: 'Dark (Default)', 
     icon: Moon,
-    theme: { ...DEFAULT_THEME, id: 'dark', background: '#070A10', secondary: '#0D1119', bubble: '#0D1119', aiBubble: '#0D1119' } 
+    theme: { ...DEFAULT_THEME, id: 'dark', background: '#070A10', primary: '#5BA9FF', secondary: '#0D1119', bubble: '#0D1119', userBubble: '#5BA9FF', aiBubble: '#0D1119', button: '#5BA9FF' } 
   },
   { 
     id: 'light', 
@@ -73,10 +73,10 @@ const PRESET_THEMES = [
       ...DEFAULT_THEME,
       id: 'light',
       background: 'oklch(0.99 0.005 255)',
-      primary: '#3B82F6',
+      primary: '#1565C0',
       secondary: 'oklch(0.95 0.006 255)',
       bubble: 'oklch(0.95 0.006 255)',
-      userBubble: '#3B82F6',
+      userBubble: '#1565C0',
       aiBubble: 'oklch(0.95 0.006 255)',
       overlay: 0.1,
     }
@@ -100,10 +100,13 @@ const PRESET_THEMES = [
     theme: {
       ...DEFAULT_THEME,
       id: 'blue',
-      background: '#0f172a',
-      primary: '#3b82f6',
-      secondary: '#1e3a8a',
-      bubble: '#1e3a8a',
+      background: '#031216',
+      primary: '#64B5F6',
+      secondary: '#071C21',
+      bubble: '#071C21',
+      userBubble: '#64B5F6',
+      aiBubble: '#071C21',
+      button: '#64B5F6',
     }
   },
   {
@@ -113,10 +116,13 @@ const PRESET_THEMES = [
     theme: {
       ...DEFAULT_THEME,
       id: 'purple',
-      background: '#020617',
-      primary: '#a855f7',
-      secondary: '#3b0764',
-      bubble: '#3b0764',
+      background: '#090713',
+      primary: '#CE93D8',
+      secondary: '#120D1E',
+      bubble: '#120D1E',
+      userBubble: '#CE93D8',
+      aiBubble: '#120D1E',
+      button: '#CE93D8',
     }
   },
   {
@@ -127,9 +133,12 @@ const PRESET_THEMES = [
       ...DEFAULT_THEME,
       id: 'green',
       background: '#052e16',
-      primary: '#22c55e',
-      secondary: '#064e3b',
-      bubble: '#064e3b',
+      primary: '#A5D6A7',
+      secondary: '#071C21',
+      bubble: '#071C21',
+      userBubble: '#A5D6A7',
+      aiBubble: '#071C21',
+      button: '#A5D6A7',
     }
   }
 ];
@@ -168,9 +177,9 @@ export function AppearancePanel() {
         midnight: "midnight", ocean: "ocean", aurora: "aurora", sunset: "sunset",
       };
       const accentByColor: Array<[string, string]> = [
-        ["#2196f3", "blue"], ["#3b82f6", "blue"], ["#5c6bc0", "indigo"],
-        ["#7e57c2", "violet"], ["#a855f7", "violet"], ["#26a69a", "teal"],
-        ["#43a047", "emerald"], ["#22c55e", "emerald"], ["#ffa000", "amber"],
+        ["#2196f3", "blue"], ["#3b82f6", "blue"], ["#1565c0", "blue"], ["#64b5f6", "blue"], ["#5c6bc0", "indigo"],
+        ["#7e57c2", "violet"], ["#a855f7", "violet"], ["#ce93d8", "violet"], ["#26a69a", "teal"],
+        ["#43a047", "emerald"], ["#22c55e", "emerald"], ["#a5d6a7", "emerald"], ["#ffa000", "amber"],
         ["#78909c", "graphite"], ["#5ba9ff", "signature"],
       ];
       const primary = String(nextTheme.primary || "").toLowerCase();
