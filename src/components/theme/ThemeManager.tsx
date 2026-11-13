@@ -1,10 +1,19 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useThemeStore } from '@/lib/theme-store';
 import { useAuth } from '@/lib/auth-context';
 
 export function ThemeManager() {
   const { theme, setTheme } = useThemeStore();
   const { profile } = useAuth();
+  const [systemDark, setSystemDark] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const sync = () => setSystemDark(media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
 
   // Sync profile theme to store on login
   useEffect(() => {
@@ -19,8 +28,7 @@ export function ThemeManager() {
     const root = document.documentElement;
 
     // "System" follows the same light/dark surface and accent pair as Android.
-    const prefersDark =
-      typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const prefersDark = systemDark;
     const activeTheme = theme.id === 'system' && prefersDark
       ? {
           ...theme,
@@ -74,7 +82,7 @@ export function ThemeManager() {
     } else {
       body.style.backgroundImage = 'none';
     }
-  }, [theme]);
+  }, [theme, systemDark]);
 
   return null;
 }
