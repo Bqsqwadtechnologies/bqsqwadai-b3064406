@@ -28,6 +28,8 @@ const CONNECTORS: Connector[] = [
   { name: "Google Meet", category: "Meetings", slug: "googlemeet", color: "00897B", description: "Prepare meeting notes from supported source material." },
   { name: "Figma", category: "Design", slug: "figma", color: "F24E1E", description: "Work with design references and handoff notes." },
   { name: "Jira", category: "Project management", slug: "jira", color: "0052CC", description: "Review issues and project status." },
+  { name: "Salesforce", category: "CRM", slug: "salesforce", color: "00A1E0", description: "Search and manage authorized CRM records." },
+  { name: "ServiceNow", category: "Enterprise workflows", slug: "servicenow", color: "81B5A1", description: "Access authorized IT service records and workflows." },
   { name: "Airtable", category: "Data", slug: "airtable", color: "18BFFF", description: "Work with approved records and tables." },
 ];
 
