@@ -185,8 +185,11 @@ export function AppearancePanel() {
       const primary = String(nextTheme.primary || "").toLowerCase();
       const accent = accentByColor.find(([hex]) => primary === hex)?.[1] ?? "signature";
       const background = String(nextTheme.background || "").toLowerCase();
+      const backgroundMatch = /^#([0-9a-f]{6})$/i.exec(background);
+      const backgroundRgb = backgroundMatch ? Number.parseInt(backgroundMatch[1], 16) : 0xffffff;
+      const backgroundLuminance = (0.2126 * ((backgroundRgb >> 16) & 255) + 0.7152 * ((backgroundRgb >> 8) & 255) + 0.0722 * (backgroundRgb & 255)) / 255;
       const mode = modeByTheme[nextTheme.id] ??
-        (nextTheme.id === "custom" ? (background === "#000000" ? "amoled" : "dark") : "light");
+        (nextTheme.id === "custom" ? (background === "#000000" ? "amoled" : backgroundLuminance < 0.5 ? "dark" : "light") : "light");
       const response = await fetch("/api/native/settings", {
         method: "PATCH",
         headers: {
