@@ -41,6 +41,13 @@ function inferAccent(theme: Record<string, unknown> | undefined): string {
   ];
   return pairs.find(([hex]) => primary === hex)?.[1] ?? "signature";
 }
+function isDarkThemeColor(value: string): boolean {
+  const match = /^#([0-9a-f]{6})$/i.exec(value.trim());
+  if (!match) return false;
+  const n = Number.parseInt(match[1], 16);
+  const luminance = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+  return luminance < 0.5;
+}
 function normalizeThemeMode(theme: Record<string, unknown> | undefined): string | undefined {
   const id = String(theme?.id || "").toLowerCase();
   if (THEME_MODES.has(id)) return id;
@@ -48,7 +55,7 @@ function normalizeThemeMode(theme: Record<string, unknown> | undefined): string 
   if (id === "purple") return "aurora";
   if (id === "custom") {
     const bg = String(theme?.background || "").toLowerCase();
-    return bg === "#000000" ? "amoled" : "dark";
+    return bg === "#000000" ? "amoled" : isDarkThemeColor(bg) ? "dark" : "light";
   }
   return undefined;
 }
