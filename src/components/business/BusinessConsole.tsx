@@ -170,6 +170,21 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
   }
 
   const limits = ws.tier?.limits;
+  const visibleWorkspaceTabs = [
+    { value: "overview", label: "Overview", enabled: true },
+    { value: "center", label: "Business Center", enabled: ["vault", "faq", "business_plan", "intelligence", "agents"].some((feature) => can(feature as BusinessFeature)) },
+    { value: "assistants", label: "Assistants", enabled: can("assistants") },
+    { value: "ai-studio", label: "Assistant Designer", enabled: can("ai_studio") || can("assistant_studio") },
+    { value: "channels", label: "Channels", enabled: ["channel_telegram", "channel_whatsapp", "channel_messenger", "channel_instagram"].some((feature) => can(feature as BusinessFeature)) },
+    { value: "inbox", label: "Inbox", enabled: can("inbox") },
+    { value: "services", label: "Services & requests", enabled: can("calls") || can("voice") },
+    { value: "growth", label: "Leads & bookings", enabled: can("leads") || can("booking") || can("crm") },
+    { value: "automation", label: "Automation", enabled: can("workflows") || can("orchestration") },
+    { value: "documents", label: "Documents", enabled: can("documents") },
+    { value: "team", label: "Team", enabled: can("departments") || can("team_permissions") },
+    { value: "advanced", label: "Advanced", enabled: can("voice") || can("calls") || can("multimodal") || can("compliance") || can("audit_explain") || can("white_label") || can("custom_ai_training") },
+    { value: "addons", label: "Add-ons", enabled: true },
+  ].filter((tab) => tab.enabled);
 
   return (
     <Section className="pt-0">
@@ -196,19 +211,9 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
 
       <Tabs defaultValue="overview">
         <TabsList className="mb-6 flex w-full flex-wrap justify-start gap-1">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="center">Business Center</TabsTrigger>
-          <TabsTrigger value="assistants">Assistants</TabsTrigger>
-          <TabsTrigger value="ai-studio">Assistant Designer</TabsTrigger>
-          <TabsTrigger value="channels">Channels</TabsTrigger>
-          <TabsTrigger value="inbox">Inbox</TabsTrigger>
-          <TabsTrigger value="services">Services &amp; requests</TabsTrigger>
-          <TabsTrigger value="growth">Leads &amp; bookings</TabsTrigger>
-          <TabsTrigger value="automation">Automation</TabsTrigger>
-          <TabsTrigger value="documents">Documents</TabsTrigger>
-          <TabsTrigger value="team">Team</TabsTrigger>
-          <TabsTrigger value="advanced">Advanced</TabsTrigger>
-          <TabsTrigger value="addons">Add-ons</TabsTrigger>
+          {visibleWorkspaceTabs.map((tab) => (
+            <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>
+          ))}
         </TabsList>
 
         {/* ------------------------------------------------------------- */}
