@@ -34,10 +34,10 @@ export function ThemeManager() {
     const prefersDark =
       typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
     const isDark =
-      theme.id === 'dark' ? true
-      : theme.id === 'system' ? prefersDark
-      : theme.id === 'custom' ? isDarkHex(theme.background)
-      : false; // 'light' and anything unknown = White
+      theme.id === 'system' ? prefersDark
+      : theme.id === 'light' ? false
+      : theme.id === 'dark' || theme.id === 'amoled' ? true
+      : isDarkHex(theme.background); // Named palettes and custom colors follow their actual surface tone
     root.classList.toggle('dark', isDark);
     root.dataset.theme = isDark ? 'dark' : 'light';
     root.style.colorScheme = isDark ? 'dark' : 'light';
