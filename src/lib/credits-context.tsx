@@ -64,6 +64,8 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
   // Share one in-flight balance request between every caller so a page with
   // several credit-aware widgets never fires the same request twice.
   const inFlight = useRef<Promise<void> | null>(null);
+  const refreshQueued = useRef(false);
+  const refreshRef = useRef<() => Promise<void>>(() => Promise.resolve());
 
   const refresh = useCallback(async () => {
     const current = getFirebaseAuth().currentUser;
@@ -77,7 +79,12 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
       // Wait for it, then issue a fresh read so the completed charge is visible.
       await inFlight.current;
       if (getFirebaseAuth().currentUser?.uid !== current.uid) return;
-      if (inFlight.current) return inFlight.current;
+      if (inFlight.current) {
+      // A settlement can arrive while the initial balance request is still
+      // running. Queue one fresh read instead of reusing that stale response.
+      refreshQueued.current = true;
+      return inFlight.current;
+    }
     }
 
     // Set loading false immediately if it was the initial load
@@ -97,11 +104,16 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
         /* non-fatal — the store page still shows the real balance */
       } finally {
         inFlight.current = null;
+        if (refreshQueued.current) {
+          refreshQueued.current = false;
+          void Promise.resolve().then(() => refreshRef.current());
+        }
       }
     })();
     inFlight.current = run;
     return run;
   }, []);
+  refreshRef.current = refresh;
 
   useEffect(() => {
     if (!user) {
