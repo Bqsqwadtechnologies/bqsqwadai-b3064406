@@ -679,7 +679,7 @@ export const Route = createFileRoute("/api/chat")({
                 }));
                 for (const connector of discovered.flat()) {
                   const slug = String(connector.item.slug || connector.item.name || "").trim().toUpperCase();
-                  if (!/^[A-Z0-9_]{1,100}$/.test(slug) || connectorToolCount >= 12) continue;
+                  if (!/^[A-Z0-9_]{1,100}$/.test(slug) || connectorToolCount >= 16) continue;
                   const toolkitPrefix = connector.toolkit.toUpperCase() + "_";
                   const readOnlyAction = /_(GET|LIST|SEARCH|FIND|READ|VIEW|CHECK|WHOAMI|QUERY|FETCH|RETRIEVE|LOOKUP|INFO|DETAILS|STATUS|PROFILE|DESCRIBE|ENUMERATE|DOWNLOAD_METADATA)(_|$)/;
                   const mutationAction = /CREATE|UPDATE|DELETE|REMOVE|ADD_|EDIT|PUSH|MERGE|CLOSE|OPEN_ISSUE|COMMENT|PUBLISH|UPLOAD|WRITE|DISPATCH|STAR|FORK|TRANSFER|INVITE|REVOKE|SEND_|MOVE_|ARCHIVE|TRASH|SHARE|UNSHARE|COMPLETE|CANCEL|SUBMIT|POST_/;
@@ -706,12 +706,12 @@ export const Route = createFileRoute("/api/chat")({
                           signal: AbortSignal.timeout(35000),
                         });
                         const result = await response.json().catch(() => ({})) as {
-                          ok?: boolean; data?: unknown; error?: string;
+                          ok?: boolean; data?: unknown; error?: string; message?: string; billingStatus?: string; connectorCreditsCharged?: number;
                         };
                         if (!response.ok || result.ok !== true) {
-                          return { ok: false, error: result.error || "This connector action could not be completed." };
+                          return { ok: false, error: result.message || result.error || "This connector action could not be completed." };
                         }
-                        logTrace(ctx, "Connector read-only tool executed", { toolkit: connector.toolkit, toolSlug: slug });
+                        logTrace(ctx, "Connector tool executed and Worker billing settled", { toolkit: connector.toolkit, toolSlug: slug });
                         const data = result.data ?? null;
                         const serializedData = JSON.stringify(data);
                         if (typeof serializedData === "string" && serializedData.length > 12_000) {
