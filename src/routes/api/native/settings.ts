@@ -20,9 +20,13 @@ const FEATURE_KEY_MAP: Record<string, string> = {
 
 const THEME_MODES = new Set(["light", "system", "dark", "amoled", "midnight", "ocean", "aurora", "sunset"]);
 const ACCENT_PALETTES = new Set(["signature", "blue", "indigo", "violet", "teal", "emerald", "rose", "amber", "graphite"]);
-const THEME_ACCENTS: Record<string, string> = {
-  signature: "#5BA9FF", blue: "#2196F3", indigo: "#5C6BC0", violet: "#7E57C2",
-  teal: "#26A69A", emerald: "#43A047", rose: "#5BA9FF", amber: "#FFA000", graphite: "#78909C",
+const THEME_ACCENTS_LIGHT: Record<string, string> = {
+  signature: "#1565C0", blue: "#1565C0", indigo: "#3949AB", violet: "#6A1B9A",
+  teal: "#00695C", emerald: "#2E7D32", rose: "#1565C0", amber: "#8A4B00", graphite: "#455A64",
+};
+const THEME_ACCENTS_DARK: Record<string, string> = {
+  signature: "#5BA9FF", blue: "#64B5F6", indigo: "#9FA8DA", violet: "#CE93D8",
+  teal: "#80CBC4", emerald: "#A5D6A7", rose: "#5BA9FF", amber: "#FFD180", graphite: "#B0BEC5",
 };
 const THEME_BACKGROUNDS: Record<string, string> = {
   light: "#F7F9FC", system: "#F7F9FC", dark: "#070A10", amoled: "#000000",
@@ -188,9 +192,9 @@ export const Route = createFileRoute("/api/native/settings")({
           secondary: THEME_SURFACES[themeMode],
           bubble: THEME_SURFACES[themeMode],
           aiBubble: THEME_SURFACES[themeMode],
-          primary: THEME_ACCENTS[accentPalette],
-          button: THEME_ACCENTS[accentPalette],
-          userBubble: THEME_ACCENTS[accentPalette],
+          primary: (themeMode === "light" || themeMode === "system" ? THEME_ACCENTS_LIGHT : THEME_ACCENTS_DARK)[accentPalette],
+          button: (themeMode === "light" || themeMode === "system" ? THEME_ACCENTS_LIGHT : THEME_ACCENTS_DARK)[accentPalette],
+          userBubble: (themeMode === "light" || themeMode === "system" ? THEME_ACCENTS_LIGHT : THEME_ACCENTS_DARK)[accentPalette],
         } : undefined;
         const voiceProfilePatch: Record<string, unknown> = {};
         for (const key of ["voiceId", "voiceLanguage", "voiceStyle", "voiceSpeed", "voiceCaptions", "voiceFastMode", "voiceFloating", "voiceBackground"]) {
