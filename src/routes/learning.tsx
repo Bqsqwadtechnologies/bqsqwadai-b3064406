@@ -26,6 +26,10 @@ import { getFirebaseAuth } from "@/lib/firebase";
 import { startPremiumCheckout } from "@/lib/billing.functions";
 import {
   createLesson,
+  createSchoolAssignment,
+  createSchoolClass,
+  getSchoolAssignments,
+  getSchoolClasses,
   deleteLearnerProfile,
   finishLesson,
   getLearnerLessons,
@@ -347,6 +351,9 @@ function LearnerWorkspace({
       </div>
 
       {entitlement?.planName === "School & Tutor" && (
+        <SchoolOperations learners={learners} />
+      )}
+      {entitlement?.planName === "School & Tutor" && false && (
         <div className="panel mb-6 overflow-hidden border border-emerald-400/25 p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -450,6 +457,127 @@ function LearnerWorkspace({
         </div>
       </div>
     </Section>
+  );
+}
+
+
+type SchoolClass = Awaited<ReturnType<typeof getSchoolClasses>>[number];
+type SchoolAssignment = Awaited<ReturnType<typeof getSchoolAssignments>>[number];
+
+function SchoolOperations({ learners }: { learners: NonNullable<Home>["learners"] }) {
+  const [classes, setClasses] = useState<SchoolClass[]>([]);
+  const [assignments, setAssignments] = useState<SchoolAssignment[]>([]);
+  const [name, setName] = useState("");
+  const [subject, setSubject] = useState("");
+  const [level, setLevel] = useState("");
+  const [classId, setClassId] = useState("");
+  const [assignmentTitle, setAssignmentTitle] = useState("");
+  const [instructions, setInstructions] = useState("");
+  const [dueAt, setDueAt] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const reload = async () => {
+    const current = getFirebaseAuth().currentUser;
+    if (!current) return;
+    const idToken = await current.getIdToken();
+    const [nextClasses, nextAssignments] = await Promise.all([
+      getSchoolClasses({ data: { idToken } }),
+      getSchoolAssignments({ data: { idToken } }),
+    ]);
+    setClasses(nextClasses);
+    setAssignments(nextAssignments);
+    setClassId((selected) => nextClasses.some((item) => item.id === selected) ? selected : nextClasses[0]?.id ?? "");
+  };
+
+  useEffect(() => {
+    void reload().catch((error) => toast.error(error instanceof Error ? error.message : "Could not load school tools"));
+  }, []);
+
+  const createClass = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const current = getFirebaseAuth().currentUser;
+    if (!current || busy) return;
+    setBusy(true);
+    try {
+      const idToken = await current.getIdToken();
+      await createSchoolClass({ data: { idToken, name, subject, level, curriculumId: "general", learnerIds: [] } });
+      setName(""); setSubject(""); setLevel("");
+      await reload();
+      toast.success("Classroom created");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create classroom");
+    } finally { setBusy(false); }
+  };
+
+  const createAssignment = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const current = getFirebaseAuth().currentUser;
+    if (!current || busy || !classId) return;
+    setBusy(true);
+    try {
+      const idToken = await current.getIdToken();
+      await createSchoolAssignment({ data: { idToken, classId, title: assignmentTitle, instructions, dueAt, publish: true } });
+      setAssignmentTitle(""); setInstructions(""); setDueAt("");
+      await reload();
+      toast.success("Assignment published");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not publish assignment");
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="panel mb-6 space-y-6 border border-emerald-400/25 p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-500">School & Tutor · connected tools</p>
+          <h3 className="mt-1 text-lg font-semibold">Classroom & assignment operations</h3>
+          <p className="mt-1 text-sm text-muted-foreground">Create classrooms and publish assignments to classes owned by this account.</p>
+        </div>
+        <Badge variant="secondary">{classes.length} classrooms · {assignments.length} assignments</Badge>
+      </div>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <form onSubmit={createClass} className="space-y-3 rounded-xl border border-border/60 p-4">
+          <h4 className="text-sm font-semibold">Create classroom</h4>
+          <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Class name" required maxLength={100} />
+          <Input value={subject} onChange={(event) => setSubject(event.target.value)} placeholder="Subject" required maxLength={80} />
+          <Input value={level} onChange={(event) => setLevel(event.target.value)} placeholder="Level / grade" maxLength={60} />
+          <p className="text-xs text-muted-foreground">{learners.length} learner profiles are available to this school account. Add learners to the class after creating it.</p>
+          <Button type="submit" disabled={busy}>Create classroom</Button>
+        </form>
+        <form onSubmit={createAssignment} className="space-y-3 rounded-xl border border-border/60 p-4">
+          <h4 className="text-sm font-semibold">Publish assignment</h4>
+          <select value={classId} onChange={(event) => setClassId(event.target.value)} required className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+            <option value="">Choose classroom</option>
+            {classes.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.subject}</option>)}
+          </select>
+          <Input value={assignmentTitle} onChange={(event) => setAssignmentTitle(event.target.value)} placeholder="Assignment title" required maxLength={120} />
+          <Textarea value={instructions} onChange={(event) => setInstructions(event.target.value)} placeholder="Instructions for learners" maxLength={3000} />
+          <Input value={dueAt} onChange={(event) => setDueAt(event.target.value)} type="datetime-local" />
+          <Button type="submit" disabled={busy || !classId}>Publish assignment</Button>
+        </form>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <div>
+          <h4 className="mb-2 text-sm font-semibold">Your classrooms</h4>
+          {classes.length ? classes.map((item) => (
+            <div key={item.id} className="mb-2 rounded-lg border border-border/60 p-3">
+              <p className="text-sm font-medium">{item.name}</p>
+              <p className="text-xs text-muted-foreground">{item.subject} · {item.level || "Level not set"} · {item.learnerIds.length} learners</p>
+            </div>
+          )) : <p className="text-xs text-muted-foreground">No classrooms created yet.</p>}
+        </div>
+        <div>
+          <h4 className="mb-2 text-sm font-semibold">Published assignments</h4>
+          {assignments.length ? assignments.map((item) => (
+            <div key={item.id} className="mb-2 rounded-lg border border-border/60 p-3">
+              <p className="text-sm font-medium">{item.title}</p>
+              <p className="text-xs text-muted-foreground">{classes.find((entry) => entry.id === item.classId)?.name ?? "Classroom"} · {item.status}</p>
+            </div>
+          )) : <p className="text-xs text-muted-foreground">No assignments published yet.</p>}
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">Class creation and assignment publishing are connected. Bulk import, curriculum coverage analytics, safeguarding review and data-protection exports remain separate implementation tasks.</p>
+    </div>
   );
 }
 
