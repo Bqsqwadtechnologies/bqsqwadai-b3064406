@@ -425,7 +425,7 @@ export const Route = createFileRoute("/api/chat")({
             }
           }
 
-          const { estimateChatCost, reserveChatCredits, settleChatReservation } = await import("@/lib/credits.server");
+          const { estimateChatCost, reserveChatCredits, settleChatReservation, releaseChatReservation, getChatReservation } = await import("@/lib/credits.server");
           
           const trimmedMessages = trimHistory(uiMessages);
           const estimatedPromptChars =
@@ -840,9 +840,10 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
                     try {
                       if (reservationId) {
                         const { reportedTurnUsage } = await import("@/lib/provider-usage");
+                        let balanceAfter = null as Awaited<ReturnType<typeof settleChatReservation>> | null;
                         try {
                           const usedModel = getUsageTarget();
-                          await settleChatReservation(reservationId, 0, {
+                          balanceAfter = await settleChatReservation(reservationId, 0, {
                             ...reportedTurnUsage(res),
                             model: usedModel.modelId,
                             provider: usedModel.provider,
@@ -850,14 +851,32 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
                             status: "completed"
                           });
                         } catch (settlementError) {
-                          // Do not leave an estimated reservation stuck when actual
-                          // provider usage cannot be priced after a fallback. Log it
-                          // for admin review and release the reservation safely.
+                          // If actual usage cannot be priced, release the estimate
+                          // rather than silently charging an invented amount.
                           logError(ctx, "Usage settlement failed; releasing reservation", settlementError);
-                          const { releaseChatReservation } = await import("@/lib/credits.server");
-                          await releaseChatReservation(reservationId).catch((releaseError) =>
-                            logError(ctx, "Reservation release after settlement failure failed", releaseError)
-                          );
+                          balanceAfter = await releaseChatReservation(reservationId).catch((releaseError) => {
+                            logError(ctx, "Reservation release after settlement failure failed", releaseError);
+                            return null;
+                          });
+                        }
+
+                        const settledReservation = await getChatReservation(reservationId).catch((readError) => {
+                          logError(ctx, "Settled reservation read failed", readError);
+                          return null;
+                        });
+                        if (balanceAfter && settledReservation &&
+                            (settledReservation.status === "settled" || settledReservation.status === "released")) {
+                          taskWriter?.write({
+                            type: "data-creditSettled",
+                            data: {
+                              requestId: ctx.requestId,
+                              creditsCharged: settledReservation.finalCost ?? 0,
+                              balanceAfter: balanceAfter.total,
+                              adminBypass: settledReservation.admin,
+                              planIncluded: settledReservation.planIncluded,
+                              status: settledReservation.status,
+                            },
+                          });
                         }
                       }
                       
@@ -904,7 +923,7 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
                       logError(ctx, "Post-stream tasks failed", e);
                     }
                   };
-                  void finishTasks();
+                  await finishTasks();
                 } catch (e) {
                   logError(ctx, "onFinish handler failed", e);
                 }
