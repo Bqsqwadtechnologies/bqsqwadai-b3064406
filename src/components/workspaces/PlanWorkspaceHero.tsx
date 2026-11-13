@@ -23,7 +23,8 @@ type Workspace =
   | "organizationStudio"
   | "frontier"
   | "companion"
-  | "lifematters";
+  | "lifematters"
+  | "camera";
 
 type WorkspaceTheme = {
   eyebrow: string;
@@ -254,6 +255,33 @@ const THEMES: Record<Workspace, WorkspaceTheme> = {
       { label: "Memory settings", href: "/settings" },
     ],
   },
+  camera: {
+    eyebrow: "AI LIVE CAMERA",
+    title: "Live Vision Control Room",
+    description:
+      "A focused live camera workspace for real-time visual questions, scene understanding, voice interaction and user-controlled camera sessions.",
+    icon: ShieldCheck,
+    surface: "from-[#061f3d] via-[#08182f] to-[#050b18]",
+    border: "border-sky-400/30",
+    iconSurface: "bg-sky-400/15 text-sky-100",
+    glow: "bg-sky-400/20",
+    capabilities: [
+      "Live camera preview",
+      "Front and rear camera",
+      "Real-time visual questions",
+      "Voice interaction",
+      "Flashlight and camera settings",
+      "Session and usage controls",
+      "Screen sharing with consent",
+      "Activity and connection status",
+    ],
+    workflow: ["Grant permission", "Preview", "Connect AI", "Ask", "Review"],
+    actions: [
+      { label: "Open camera", href: "/camera" },
+      { label: "Live Voice", href: "/voice" },
+      { label: "Privacy settings", href: "/settings" },
+    ],
+  },
   lifematters: {
     eyebrow: "LIFE MATTERS PLAN",
     title: "Life Planning Workspace",
@@ -299,6 +327,9 @@ function resolvePlanVisual(planName?: string): PlanVisual {
   const business = profiles.find(([names]) => names.some((part) => name.includes(part)));
   if (business) return business[1];
 
+  if (name.includes("school & tutor")) return { tier: "School", border: "border-emerald-300/40", glow: "bg-emerald-400/20", chip: "border-emerald-200/25 bg-emerald-300/10 text-emerald-100", dot: "bg-emerald-300" };
+  if (name.includes("truthguard free")) return { tier: "Free · 5 checks", border: "border-sky-300/40", glow: "bg-sky-400/20", chip: "border-sky-200/25 bg-sky-300/10 text-sky-100", dot: "bg-sky-300" };
+  if (name.includes("truthguard plus")) return { tier: "Plus · 150 checks", border: "border-cyan-300/40", glow: "bg-cyan-400/20", chip: "border-cyan-200/25 bg-cyan-300/10 text-cyan-100", dot: "bg-cyan-300" };
   if (name.includes("organization core")) return { tier: "Core", border: "border-sky-300/35", glow: "bg-sky-400/20", chip: "border-sky-200/25 bg-sky-300/10 text-sky-100", dot: "bg-sky-300" };
   if (name.includes("organization production")) return { tier: "Production", border: "border-violet-300/35", glow: "bg-violet-400/20", chip: "border-violet-200/25 bg-violet-300/10 text-violet-100", dot: "bg-violet-300" };
   if (name.includes("organization broadcast")) return { tier: "Broadcast", border: "border-cyan-300/35", glow: "bg-cyan-400/20", chip: "border-cyan-200/25 bg-cyan-300/10 text-cyan-100", dot: "bg-cyan-300" };
