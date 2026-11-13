@@ -30,6 +30,9 @@ import {
   createSchoolClass,
   getSchoolAssignments,
   getSchoolClasses,
+  getSchoolCoverageReport,
+  getSchoolSafeguardingEntries,
+  createSchoolSafeguardingEntry,
   deleteLearnerProfile,
   finishLesson,
   getLearnerLessons,
@@ -421,17 +424,27 @@ function SchoolOperations({ learners }: { learners: NonNullable<Home>["learners"
   const [instructions, setInstructions] = useState("");
   const [dueAt, setDueAt] = useState("");
   const [busy, setBusy] = useState(false);
+  const [coverage, setCoverage] = useState<Awaited<ReturnType<typeof getSchoolCoverageReport>> | null>(null);
+  const [safeguarding, setSafeguarding] = useState<Awaited<ReturnType<typeof getSchoolSafeguardingEntries>>>([]);
+  const [safeguardLearnerId, setSafeguardLearnerId] = useState("");
+  const [safeguardCategory, setSafeguardCategory] = useState<"wellbeing" | "safety_concern" | "consent" | "follow_up">("follow_up");
+  const [safeguardSummary, setSafeguardSummary] = useState("");
+  const [safeguardAction, setSafeguardAction] = useState("");
 
   const reload = async () => {
     const current = getFirebaseAuth().currentUser;
     if (!current) return;
     const idToken = await current.getIdToken();
-    const [nextClasses, nextAssignments] = await Promise.all([
+    const [nextClasses, nextAssignments, nextCoverage, nextSafeguarding] = await Promise.all([
       getSchoolClasses({ data: { idToken } }),
       getSchoolAssignments({ data: { idToken } }),
+      getSchoolCoverageReport({ data: { idToken } }),
+      getSchoolSafeguardingEntries({ data: { idToken } }),
     ]);
     setClasses(nextClasses);
     setAssignments(nextAssignments);
+    setCoverage(nextCoverage);
+    setSafeguarding(nextSafeguarding);
     setClassId((selected) => nextClasses.some((item) => item.id === selected) ? selected : nextClasses[0]?.id ?? "");
   };
 
@@ -452,6 +465,22 @@ function SchoolOperations({ learners }: { learners: NonNullable<Home>["learners"
       toast.success("Classroom created");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create classroom");
+    } finally { setBusy(false); }
+  };
+
+  const recordSafeguarding = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const current = getFirebaseAuth().currentUser;
+    if (!current || busy || !safeguardLearnerId) return;
+    setBusy(true);
+    try {
+      const idToken = await current.getIdToken();
+      await createSchoolSafeguardingEntry({ data: { idToken, learnerId: safeguardLearnerId, category: safeguardCategory, summary: safeguardSummary, actionTaken: safeguardAction } });
+      setSafeguardSummary(""); setSafeguardAction("");
+      await reload();
+      toast.success("Safeguarding record saved");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save safeguarding record");
     } finally { setBusy(false); }
   };
 
@@ -530,7 +559,35 @@ function SchoolOperations({ learners }: { learners: NonNullable<Home>["learners"
           )) : <p className="text-xs text-muted-foreground">No assignments published yet.</p>}
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">Class creation and assignment publishing are connected. Bulk import, curriculum coverage analytics, safeguarding review and data-protection exports remain separate implementation tasks.</p>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section className="rounded-xl border border-border/60 p-4">
+          <h4 className="text-sm font-semibold">Curriculum coverage snapshot</h4>
+          <p className="mt-1 text-xs text-muted-foreground">Aggregate counts only; no learner names are included in this report.</p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="rounded-lg bg-background/50 p-3"><p className="text-xs text-muted-foreground">Learners</p><p className="text-xl font-semibold">{coverage?.totals.learners ?? 0}</p></div>
+            <div className="rounded-lg bg-background/50 p-3"><p className="text-xs text-muted-foreground">Classes</p><p className="text-xl font-semibold">{coverage?.totals.classes ?? 0}</p></div>
+            <div className="rounded-lg bg-background/50 p-3"><p className="text-xs text-muted-foreground">Published assignments</p><p className="text-xl font-semibold">{coverage?.totals.publishedAssignments ?? 0}</p></div>
+            <div className="rounded-lg bg-background/50 p-3"><p className="text-xs text-muted-foreground">Open safeguarding items</p><p className="text-xl font-semibold">{coverage?.totals.openSafeguardingItems ?? 0}</p></div>
+          </div>
+          <div className="mt-3 space-y-2">{(coverage?.curriculum ?? []).map((item) => <div key={item.curriculumId} className="flex justify-between rounded-lg border border-border/50 p-2 text-xs"><span>{item.curriculumId}</span><span>{item.learners} learners · {item.classes} classes</span></div>)}</div>
+        </section>
+        <section className="rounded-xl border border-border/60 p-4">
+          <h4 className="text-sm font-semibold">Safeguarding follow-up log</h4>
+          <form onSubmit={recordSafeguarding} className="mt-3 space-y-2">
+            <select value={safeguardLearnerId} onChange={(event) => setSafeguardLearnerId(event.target.value)} required className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+              <option value="">Select learner</option>{learners.map((learner) => <option key={learner.id} value={learner.id}>{learner.displayName}</option>)}
+            </select>
+            <select value={safeguardCategory} onChange={(event) => setSafeguardCategory(event.target.value as typeof safeguardCategory)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+              <option value="follow_up">Follow-up</option><option value="wellbeing">Wellbeing</option><option value="safety_concern">Safety concern</option><option value="consent">Consent</option>
+            </select>
+            <Textarea value={safeguardSummary} onChange={(event) => setSafeguardSummary(event.target.value)} placeholder="Brief factual summary; avoid unnecessary sensitive details" required maxLength={1000} />
+            <Textarea value={safeguardAction} onChange={(event) => setSafeguardAction(event.target.value)} placeholder="Action taken / next step" maxLength={1000} />
+            <Button type="submit" disabled={busy || !learners.length}>Save safeguarding record</Button>
+          </form>
+          <div className="mt-4 space-y-2">{safeguarding.slice(0,5).map((entry) => <div key={entry.id} className="rounded-lg border border-border/50 p-2 text-xs"><p className="font-medium">{entry.category.replace("_"," ")} · {entry.status}</p><p className="mt-1 text-muted-foreground">{entry.summary}</p></div>)}</div>
+        </section>
+      </div>
+      <p className="text-xs text-muted-foreground">Bulk learner import and dedicated data-protection export are still pending. Safeguarding entries are private to this account and must not replace emergency or professional safeguarding procedures.</p>
     </div>
   );
 }
