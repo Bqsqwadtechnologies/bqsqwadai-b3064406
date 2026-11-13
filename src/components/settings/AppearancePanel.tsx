@@ -63,7 +63,7 @@ const PRESET_THEMES = [
     id: 'dark', 
     name: 'Dark (Default)', 
     icon: Moon,
-    theme: DEFAULT_THEME 
+    theme: { ...DEFAULT_THEME, id: 'dark', background: '#070A10', secondary: '#0D1119', bubble: '#0D1119', aiBubble: '#0D1119' } 
   },
   { 
     id: 'light', 
@@ -152,11 +152,41 @@ export function AppearancePanel() {
   const saveToCloud = async (patch: Partial<AppTheme>): Promise<boolean> => {
     const current = getFirebaseAuth().currentUser;
     if (!current) return false;
-    
+
     setSaving(true);
     try {
       const idToken = await current.getIdToken();
-      await updateMyProfile({ data: { idToken, theme: { ...theme, ...patch } as any } });
+      const nextTheme = { ...theme, ...patch } as AppTheme;
+      await updateMyProfile({ data: { idToken, theme: nextTheme as any } });
+
+      // Keep the native app's appearance controls on the same account-level
+      // preference contract. The native settings endpoint also projects these
+      // values into users/{uid}.theme for the website.
+      const modeByTheme: Record<string, string> = {
+        light: "light", dark: "dark", amoled: "amoled",
+        blue: "ocean", purple: "aurora", green: "ocean",
+        midnight: "midnight", ocean: "ocean", aurora: "aurora", sunset: "sunset",
+      };
+      const accentByColor: Array<[string, string]> = [
+        ["#2196f3", "blue"], ["#3b82f6", "blue"], ["#5c6bc0", "indigo"],
+        ["#7e57c2", "violet"], ["#a855f7", "violet"], ["#26a69a", "teal"],
+        ["#43a047", "emerald"], ["#22c55e", "emerald"], ["#ffa000", "amber"],
+        ["#78909c", "graphite"], ["#5ba9ff", "signature"],
+      ];
+      const primary = String(nextTheme.primary || "").toLowerCase();
+      const accent = accentByColor.find(([hex]) => primary === hex)?.[1] ?? "signature";
+      const background = String(nextTheme.background || "").toLowerCase();
+      const mode = modeByTheme[nextTheme.id] ??
+        (nextTheme.id === "custom" ? (background === "#000000" ? "amoled" : "dark") : "light");
+      const response = await fetch("/api/native/settings", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ settings: { theme_mode: mode, accent_palette: accent } }),
+      });
+      if (!response.ok) throw new Error("Appearance saved, but cross-platform sync failed.");
       await refreshProfile();
       return true;
     } catch (error) {
