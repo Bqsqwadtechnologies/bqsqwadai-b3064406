@@ -363,7 +363,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           ) : messages.map((m) => {
             const text = (m.parts as any[] | undefined)?.filter((part) => part.type === "text").map((part) => part.text).join("") || (m as any).content || "";
             const isLatestAssistant = m.role === "assistant" && m.id === [...messages].reverse().find((item) => item.role === "assistant")?.id;
-            const isLiveAssistant = isBusy && isLatestAssistant;
+            const isLiveAssistant = status === "streaming" && isLatestAssistant;
             return (
               <Message key={m.id} from={m.role}>
                 <MessageContent>
