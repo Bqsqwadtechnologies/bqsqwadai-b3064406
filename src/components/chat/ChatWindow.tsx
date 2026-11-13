@@ -52,13 +52,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const attachments = useComposerAttachments();
   const { selectedModelKey, setSelectedModel } = useSelectedModelKey("bq-7-star");
-  const [turnCharge, setTurnCharge] = useState<{
+  const [turnCharges, setTurnCharges] = useState<Record<string, {
     creditsCharged: number;
     balanceAfter: number;
     adminBypass: boolean;
     planIncluded: boolean;
     status: "settled" | "released";
-  } | null>(null);
+  }>>({});
 
   const transport = useMemo(
     () => new DefaultChatTransport({
@@ -100,13 +100,19 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         const data = part.data ?? {};
         if (Number.isFinite(Number(data.creditsCharged)) && Number.isFinite(Number(data.balanceAfter)) &&
             (data.status === "settled" || data.status === "released")) {
-          setTurnCharge({
-            creditsCharged: Math.max(0, Number(data.creditsCharged)),
-            balanceAfter: Math.max(0, Number(data.balanceAfter)),
-            adminBypass: data.adminBypass === true,
-            planIncluded: data.planIncluded === true,
-            status: data.status,
-          });
+          const assistantId = [...messagesRef.current].reverse().find((message) => message.role === "assistant")?.id;
+          if (assistantId) {
+            setTurnCharges((current) => ({
+              ...current,
+              [assistantId]: {
+                creditsCharged: Math.max(0, Number(data.creditsCharged)),
+                balanceAfter: Math.max(0, Number(data.balanceAfter)),
+                adminBypass: data.adminBypass === true,
+                planIncluded: data.planIncluded === true,
+                status: data.status,
+              },
+            }));
+          }
           void refresh();
         }
       } else if (part?.type === "data-taskEnded") {
@@ -196,6 +202,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       });
       if (!response.ok) throw new Error("Could not delete this conversation.");
       setMessages([]);
+      setTurnCharges({});
       if (startNew) {
         await navigate({ to: "/chat", search: { c: crypto.randomUUID() } });
       }
@@ -230,7 +237,6 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     const combined = [input.trim(), text.trim()].filter(Boolean).join(" ");
     if (!combined || isBusy || attachments.uploading || attachments.failed) return;
     setInput("");
-    setTurnCharge(null);
     const files = attachments.readyParts().map((file) => ({ type: "file" as const, url: file.url, mediaType: file.contentType, filename: file.name }));
     await sendMessage({ text: combined, files } as any);
     attachments.clear();
@@ -376,22 +382,29 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     <GeneratedFileCard key={String(part.url || part.filename || index)} part={part} />
                   ))}
                 </MessageContent>
-                {isLatestAssistant && turnCharge ? (
+                {turnCharges[m.id] ? (
                   <p className="mt-1 px-1 text-[11px] text-muted-foreground" aria-live="polite">
-                    {turnCharge.status === "released"
+                    {turnCharges[m.id].status === "released"
                       ? "No credits charged · billing reservation released"
-                      : turnCharge.adminBypass
+                      : turnCharges[m.id].adminBypass
                         ? "Admin testing · no credits charged"
-                        : turnCharge.planIncluded
+                        : turnCharges[m.id].planIncluded
                           ? "Included with your plan · no credits charged"
-                          : `Credits charged: ${turnCharge.creditsCharged.toFixed(7).replace(/\.?0+$/, "")} `}
-                    {turnCharge.status === "settled"
-                      ? `· Balance: ${turnCharge.balanceAfter.toFixed(7).replace(/\.?0+$/, "")} credits`
+                          : `Credits charged: ${turnCharges[m.id].creditsCharged.toFixed(7).replace(/\.?0+$/, "")}`}
+                    {turnCharges[m.id].status === "settled"
+                      ? ` · Balance after reply: ${turnCharges[m.id].balanceAfter.toFixed(7).replace(/\.?0+$/, "")} credits`
                       : ""}
                   </p>
                 ) : null}
                 {m.role === "assistant" && text.trim() && !isLiveAssistant ? (
-                  <MessageToolbar chatId={chatId} messageId={m.id} content={text} disabled={isBusy} onRegenerate={() => { setTurnCharge(null); void regenerate(); }} />
+                  <MessageToolbar chatId={chatId} messageId={m.id} content={text} disabled={isBusy} onRegenerate={() => {
+                    setTurnCharges((current) => {
+                      const next = { ...current };
+                      delete next[m.id];
+                      return next;
+                    });
+                    void regenerate();
+                  }} />
                 ) : null}
               </Message>
             );
