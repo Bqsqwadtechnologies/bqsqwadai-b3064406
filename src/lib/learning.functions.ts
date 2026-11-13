@@ -598,3 +598,58 @@ export const getMyAdminAccess = createServerFn({ method: "POST" })
       reviewDueInDays: identity.reviewDueInDays,
     };
   });
+
+
+/** School & Tutor: list classrooms owned by the authenticated school account. */
+export const getSchoolClasses = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const user = await guard.requireUser(data.idToken);
+    const learning = await import("./learning.server");
+    return learning.listSchoolClasses(user.uid, user.isAdmin);
+  });
+
+/** School & Tutor: create a classroom after validating learner ownership and seats. */
+export const createSchoolClass = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => z.object({
+    idToken: z.string().min(20),
+    name: z.string().trim().min(2).max(100),
+    subject: z.string().trim().min(1).max(80),
+    level: z.string().trim().max(60).default(""),
+    curriculumId: z.string().trim().min(1).max(40),
+    learnerIds: z.array(z.string().trim().min(1).max(128)).max(60).default([]),
+  }).parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const user = await guard.requireUser(data.idToken);
+    const learning = await import("./learning.server");
+    return learning.createSchoolClass({ ...data, ownerUid: user.uid, isAdmin: user.isAdmin });
+  });
+
+/** School & Tutor: list assignments for the authenticated school account. */
+export const getSchoolAssignments = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const user = await guard.requireUser(data.idToken);
+    const learning = await import("./learning.server");
+    return learning.listSchoolAssignments(user.uid, user.isAdmin);
+  });
+
+/** School & Tutor: save a draft or publish an assignment to an owned classroom. */
+export const createSchoolAssignment = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => z.object({
+    idToken: z.string().min(20),
+    classId: z.string().trim().min(1).max(128),
+    title: z.string().trim().min(2).max(120),
+    instructions: z.string().trim().max(3000).default(""),
+    dueAt: z.string().max(40).default(""),
+    publish: z.boolean().default(false),
+  }).parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const user = await guard.requireUser(data.idToken);
+    const learning = await import("./learning.server");
+    return learning.createSchoolAssignment({ ...data, ownerUid: user.uid, isAdmin: user.isAdmin });
+  });
