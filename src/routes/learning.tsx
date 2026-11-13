@@ -346,6 +346,63 @@ function LearnerWorkspace({
         </div>
       </div>
 
+      {entitlement?.planName === "School & Tutor" && (
+        <div className="panel mb-6 overflow-hidden border border-emerald-400/25 p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-500">School & Tutor</p>
+              <h3 className="mt-1 text-lg font-semibold">School command centre</h3>
+              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+                Teacher view of the learner accounts and learning activity currently connected to this school account.
+              </p>
+            </div>
+            <Badge variant="secondary">Up to 60 seats</Badge>
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-border/60 bg-background/40 p-4">
+              <p className="text-xs text-muted-foreground">Learner seats in use</p>
+              <p className="mt-1 text-2xl font-bold">{learners.length}<span className="text-sm font-normal text-muted-foreground"> / {entitlement.seats}</span></p>
+            </div>
+            <div className="rounded-xl border border-border/60 bg-background/40 p-4">
+              <p className="text-xs text-muted-foreground">Lessons completed today</p>
+              <p className="mt-1 text-2xl font-bold">{home?.lessonsToday ?? 0}</p>
+            </div>
+            <div className="rounded-xl border border-border/60 bg-background/40 p-4">
+              <p className="text-xs text-muted-foreground">Live teacher minutes left</p>
+              <p className="mt-1 text-2xl font-bold">{entitlement.minutesRemaining}</p>
+            </div>
+          </div>
+          <div className="mt-5">
+            <h4 className="text-sm font-semibold">School tools and service readiness</h4>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Learner profiles, lesson delivery, progress and certificates have existing Learning services. The items marked pending below need their dedicated server workflows before they can be used or represented as active.
+            </p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {[
+                ["Teacher dashboard", "Connected to learner and progress data", true],
+                ["Classes", "Classroom service not connected yet", false],
+                ["Assignments", "Assignment publishing service not connected yet", false],
+                ["Bulk learner onboarding", "Bulk import service not connected yet", false],
+                ["Curriculum mapping", "Curriculum coverage service not connected yet", false],
+                ["Coverage reports", "Reporting service not connected yet", false],
+                ["Verifiable certificates", "Certificate workflow available in Learning", true],
+                ["Safeguarding log", "Dedicated school review screen not connected yet", false],
+                ["Data-protection reports", "Report export service not connected yet", false],
+                ["Dedicated onboarding", "Onboarding workflow not connected yet", false],
+              ].map(([label, status, ready]) => (
+                <div key={String(label)} className="flex items-start gap-2 rounded-xl border border-border/60 bg-background/40 p-3">
+                  <span className={ready ? "mt-1 size-2 shrink-0 rounded-full bg-emerald-500" : "mt-1 size-2 shrink-0 rounded-full bg-amber-500"} />
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold">{label}</p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">{status}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4">
           <div className="panel p-6">
