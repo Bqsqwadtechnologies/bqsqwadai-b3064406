@@ -292,9 +292,9 @@ function resolvePlanVisual(planName?: string): PlanVisual {
     [["business basic"], { tier: "Basic", border: "border-blue-400/35", glow: "bg-blue-400/15", chip: "border-blue-300/25 bg-blue-400/10 text-blue-700 dark:text-blue-200", dot: "bg-blue-400" }],
     [["business standard"], { tier: "Standard", border: "border-indigo-400/35", glow: "bg-indigo-400/15", chip: "border-indigo-300/25 bg-indigo-400/10 text-indigo-700 dark:text-indigo-200", dot: "bg-indigo-400" }],
     [["business professional"], { tier: "Professional", border: "border-violet-400/35", glow: "bg-violet-400/15", chip: "border-violet-300/25 bg-violet-400/10 text-violet-700 dark:text-violet-200", dot: "bg-violet-400" }],
+    [["business ultimate", "ultimate"], { tier: "Ultimate", border: "border-fuchsia-400/35", glow: "bg-fuchsia-400/15", chip: "border-fuchsia-300/25 bg-fuchsia-400/10 text-fuchsia-700 dark:text-fuchsia-200", dot: "bg-fuchsia-400" }],
     [["business premium", "business"], { tier: "Business", border: "border-cyan-400/35", glow: "bg-cyan-400/15", chip: "border-cyan-300/25 bg-cyan-400/10 text-cyan-700 dark:text-cyan-200", dot: "bg-cyan-400" }],
     [["business super premium", "business enterprise"], { tier: "Enterprise", border: "border-amber-400/35", glow: "bg-amber-400/15", chip: "border-amber-300/25 bg-amber-400/10 text-amber-700 dark:text-amber-200", dot: "bg-amber-400" }],
-    [["business ultimate", "ultimate"], { tier: "Ultimate", border: "border-fuchsia-400/35", glow: "bg-fuchsia-400/15", chip: "border-fuchsia-300/25 bg-fuchsia-400/10 text-fuchsia-700 dark:text-fuchsia-200", dot: "bg-fuchsia-400" }],
   ];
   const business = profiles.find(([names]) => names.some((part) => name.includes(part)));
   if (business) return business[1];
