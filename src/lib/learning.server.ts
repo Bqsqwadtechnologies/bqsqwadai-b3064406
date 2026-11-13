@@ -1715,3 +1715,71 @@ export async function createSchoolAssignment(input: {
   await adminSetDoc(`learningAssignments/${id}`, record as never);
   return record;
 }
+
+
+/* School safeguarding and privacy reporting. Records are scoped to the owning
+ * school account; reports intentionally return aggregate counts, not child data. */
+export type SchoolSafeguardingEntry = {
+  id: string; ownerUid: string; learnerId: string; category: "wellbeing" | "safety_concern" | "consent" | "follow_up";
+  summary: string; actionTaken: string; status: "open" | "reviewing" | "closed"; createdAt: string; updatedAt: string;
+};
+
+export async function listSchoolSafeguarding(ownerUid: string, isAdmin = false): Promise<SchoolSafeguardingEntry[]> {
+  await requireSchoolPlan(ownerUid, isAdmin);
+  const rows = await adminQuery({
+    from: [{ collectionId: "schoolSafeguarding" }],
+    where: { fieldFilter: { field: { fieldPath: "ownerUid" }, op: "EQUAL", value: { stringValue: ownerUid } } },
+    limit: 200,
+  });
+  return rows.map((row) => ({
+    id: String(row.id ?? ""), ownerUid, learnerId: String(row.learnerId ?? ""),
+    category: (String(row.category ?? "follow_up") as SchoolSafeguardingEntry["category"]),
+    summary: String(row.summary ?? ""), actionTaken: String(row.actionTaken ?? ""),
+    status: (String(row.status ?? "open") as SchoolSafeguardingEntry["status"]),
+    createdAt: String(row.createdAt ?? ""), updatedAt: String(row.updatedAt ?? ""),
+  })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export async function createSchoolSafeguardingEntry(input: {
+  ownerUid: string; isAdmin?: boolean; learnerId: string; category: SchoolSafeguardingEntry["category"];
+  summary: string; actionTaken: string;
+}): Promise<SchoolSafeguardingEntry> {
+  await requireSchoolPlan(input.ownerUid, input.isAdmin);
+  await requireOwnedLearner(input.learnerId, input.ownerUid);
+  const now = new Date().toISOString();
+  const entry: SchoolSafeguardingEntry = {
+    id: newId(), ownerUid: input.ownerUid, learnerId: input.learnerId, category: input.category,
+    summary: input.summary.trim().slice(0, 1000), actionTaken: input.actionTaken.trim().slice(0, 1000),
+    status: "open", createdAt: now, updatedAt: now,
+  };
+  await adminSetDoc(`schoolSafeguarding/${entry.id}`, entry as never);
+  return entry;
+}
+
+export async function getSchoolCoverageReport(ownerUid: string, isAdmin = false) {
+  await requireSchoolPlan(ownerUid, isAdmin);
+  const [learners, classes, assignments, safeguarding] = await Promise.all([
+    listLearners(ownerUid), listSchoolClasses(ownerUid, isAdmin),
+    listSchoolAssignments(ownerUid, isAdmin), listSchoolSafeguarding(ownerUid, isAdmin),
+  ]);
+  const curriculum = new Map<string, { learners: number; classes: number }>();
+  for (const learner of learners) {
+    const key = learner.curriculumId || "general";
+    const current = curriculum.get(key) ?? { learners: 0, classes: 0 };
+    current.learners += 1; curriculum.set(key, current);
+  }
+  for (const classroom of classes) {
+    const key = classroom.curriculumId || "general";
+    const current = curriculum.get(key) ?? { learners: 0, classes: 0 };
+    current.classes += 1; curriculum.set(key, current);
+  }
+  return {
+    generatedAt: new Date().toISOString(),
+    totals: {
+      learners: learners.length, classes: classes.length,
+      publishedAssignments: assignments.filter((item) => item.status === "published").length,
+      openSafeguardingItems: safeguarding.filter((item) => item.status !== "closed").length,
+    },
+    curriculum: [...curriculum.entries()].map(([curriculumId, counts]) => ({ curriculumId, ...counts })),
+  };
+}
