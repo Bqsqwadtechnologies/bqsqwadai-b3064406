@@ -1783,3 +1783,42 @@ export async function getSchoolCoverageReport(ownerUid: string, isAdmin = false)
     curriculum: [...curriculum.entries()].map(([curriculumId, counts]) => ({ curriculumId, ...counts })),
   };
 }
+
+
+/** Privacy-safe school data-protection report. Contains aggregate metadata only;
+ * it deliberately excludes learner names, IDs, safeguarding narratives and contact data.
+ * Consent evidence is reported as not tracked here rather than inferred. */
+export async function getSchoolDataProtectionReport(ownerUid: string, isAdmin = false) {
+  await requireSchoolPlan(ownerUid, isAdmin);
+  const [learners, classes, assignments, safeguarding] = await Promise.all([
+    listLearners(ownerUid), listSchoolClasses(ownerUid, isAdmin),
+    listSchoolAssignments(ownerUid, isAdmin), listSchoolSafeguarding(ownerUid, isAdmin),
+  ]);
+  return {
+    reportType: "school-data-protection-summary",
+    schemaVersion: 1,
+    generatedAt: new Date().toISOString(),
+    scope: "Records owned by the authenticated School & Tutor account only",
+    privacy: {
+      learnerNamesIncluded: false,
+      learnerIdentifiersIncluded: false,
+      safeguardingNarrativesIncluded: false,
+      guardianContactDetailsIncluded: false,
+    },
+    records: {
+      activeLearnerProfiles: learners.length,
+      classrooms: classes.length,
+      assignments: assignments.length,
+      safeguardingRecords: safeguarding.length,
+    },
+    consentEvidence: {
+      status: "not_included",
+      note: "This summary does not verify or export consent evidence. Review each learner profile and retain the appropriate guardian records separately.",
+    },
+    limitations: [
+      "This is an operational summary, not a legal compliance certification.",
+      "Teacher-level permissions, retention schedules and external processor records are not assessed by this report.",
+      "No learner-level or safeguarding narrative data is exported.",
+    ],
+  };
+}
