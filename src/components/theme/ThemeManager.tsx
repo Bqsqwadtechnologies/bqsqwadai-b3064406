@@ -17,22 +17,34 @@ export function ThemeManager() {
   useEffect(() => {
 
     const root = document.documentElement;
-    
-    // Set custom properties
-    root.style.setProperty('--background', theme.background.startsWith('#') ? hexToOklch(theme.background) : theme.background);
-    root.style.setProperty('--primary', theme.primary.startsWith('#') ? hexToOklch(theme.primary) : theme.primary);
-    root.style.setProperty('--secondary', theme.secondary.startsWith('#') ? hexToOklch(theme.secondary) : theme.secondary);
-    root.style.setProperty('--card', theme.bubble.startsWith('#') ? hexToOklch(theme.bubble) : theme.bubble);
-    root.style.setProperty('--popover', theme.bubble.startsWith('#') ? hexToOklch(theme.bubble) : theme.bubble);
-    
-    // Add custom vars for chat bubbles
-    root.style.setProperty('--user-bubble', theme.userBubble.startsWith('#') ? hexToOklch(theme.userBubble) : theme.userBubble);
-    root.style.setProperty('--ai-bubble', theme.aiBubble.startsWith('#') ? hexToOklch(theme.aiBubble) : theme.aiBubble);
-    root.style.setProperty('--radius', theme.id === 'custom' ? '1rem' : '0.75rem');
-    
-    // Resolve the actual appearance before first paint and on every theme change.
+
+    // "System" follows the same light/dark surface and accent pair as Android.
     const prefersDark =
       typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const activeTheme = theme.id === 'system' && prefersDark
+      ? {
+          ...theme,
+          background: '#070A10',
+          primary: darkSystemAccent(theme.primary),
+          secondary: '#0D1119',
+          bubble: '#0D1119',
+          aiBubble: '#0D1119',
+        }
+      : theme;
+
+    // Set custom properties
+    root.style.setProperty('--background', activeTheme.background.startsWith('#') ? hexToOklch(activeTheme.background) : activeTheme.background);
+    root.style.setProperty('--primary', activeTheme.primary.startsWith('#') ? hexToOklch(activeTheme.primary) : activeTheme.primary);
+    root.style.setProperty('--secondary', activeTheme.secondary.startsWith('#') ? hexToOklch(activeTheme.secondary) : activeTheme.secondary);
+    root.style.setProperty('--card', activeTheme.bubble.startsWith('#') ? hexToOklch(activeTheme.bubble) : activeTheme.bubble);
+    root.style.setProperty('--popover', activeTheme.bubble.startsWith('#') ? hexToOklch(activeTheme.bubble) : activeTheme.bubble);
+
+    // Add custom vars for chat bubbles
+    root.style.setProperty('--user-bubble', activeTheme.userBubble.startsWith('#') ? hexToOklch(activeTheme.userBubble) : activeTheme.userBubble);
+    root.style.setProperty('--ai-bubble', activeTheme.aiBubble.startsWith('#') ? hexToOklch(activeTheme.aiBubble) : activeTheme.aiBubble);
+    root.style.setProperty('--radius', theme.id === 'custom' ? '1rem' : '0.75rem');
+
+    // Resolve the actual appearance before first paint and on every theme change.
     const isDark =
       theme.id === 'system' ? prefersDark
       : theme.id === 'light' ? false
@@ -47,8 +59,8 @@ export function ThemeManager() {
 
     // Wallpaper logic
     const body = document.body;
-    if (theme.wallpaper) {
-      body.style.backgroundImage = `url(${theme.wallpaper})`;
+    if (activeTheme.wallpaper) {
+      body.style.backgroundImage = `url(${activeTheme.wallpaper})`;
       body.style.backgroundSize = 'cover';
       body.style.backgroundPosition = 'center';
       body.style.backgroundAttachment = 'fixed';
@@ -63,6 +75,19 @@ export function ThemeManager() {
   }, [theme]);
 
   return null;
+}
+
+function darkSystemAccent(lightHex: string): string {
+  const palette: Record<string, string> = {
+    '#1565c0': '#64b5f6',
+    '#3949ab': '#9fa8da',
+    '#6a1b9a': '#ce93d8',
+    '#00695c': '#80cbc4',
+    '#2e7d32': '#a5d6a7',
+    '#8a4b00': '#ffd180',
+    '#455a64': '#b0bec5',
+  };
+  return palette[lightHex.toLowerCase()] ?? lightHex;
 }
 
 // Simple hex to oklch converter for CSS vars
