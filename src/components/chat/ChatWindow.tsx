@@ -17,14 +17,13 @@ import { PromptInput, PromptInputTextarea, PromptInputSubmit } from "@/component
 import { Conversation, ConversationContent, ConversationEmptyState } from "@/components/ai-elements/conversation";
 import { Message, MessageContent, MessageResponse, MessageToolbar } from "@/components/ai-elements/message";
 import { LogoMark } from "@/components/Logo";
-import { BqLoader, BqStreamText } from "@/components/BqLoader";
+import { BqLoader } from "@/components/BqLoader";
 import { GeneratedFileCard } from "@/components/chat/GeneratedFileCard";
 import { AddToProjectDialog } from "@/components/chat/AddToProjectDialog";
 import { Button } from "@/components/ui/button";
 import { DictationBar } from "@/components/chat/DictationBar";
 import { SecretChatSaveDialog } from "@/components/chat/SecretChatSaveDialog";
 import { useDictation } from "@/hooks/use-dictation";
-import { useElapsed } from "@/hooks/useElapsed";
 import { useComposerAttachments } from "@/hooks/use-composer-attachments";
 import { useCredits } from "@/lib/credits-context";
 
@@ -53,6 +52,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const attachments = useComposerAttachments();
   const { selectedModelKey, setSelectedModel } = useSelectedModelKey("bq-7-star");
+  const [turnCharge, setTurnCharge] = useState<{
+    creditsCharged: number;
+    balanceAfter: number;
+    adminBypass: boolean;
+    planIncluded: boolean;
+    status: "settled" | "released";
+  } | null>(null);
 
   const transport = useMemo(
     () => new DefaultChatTransport({
@@ -77,8 +83,8 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         normalized.includes("credit balance is too low") ||
         normalized.includes("credits_exhausted") ||
         (normalized.includes("402") && normalized.includes("credit"));
+      void refresh();
       if (outOfCredits) {
-        void refresh();
         openUpgrade("You’re out of credits. Please buy credits to continue using BQ Sqwad AI.");
         toast.error("You’re out of credits. Open the credit store to continue.");
         return;
@@ -86,13 +92,24 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       toast.error(message.slice(0, 240));
     },
     onData: (part: any) => {
-      if (part?.type === "data-taskStarted" && typeof part.data?.startedAt === "number") {
-        setTaskStartedAt(part.data.startedAt);
+      if (part?.type === "data-taskStarted") {
         setTaskPhase("Preparing response");
       } else if (part?.type === "data-phase" && typeof part.data?.label === "string") {
         setTaskPhase(part.data.label);
+      } else if (part?.type === "data-creditSettled") {
+        const data = part.data ?? {};
+        if (Number.isFinite(Number(data.creditsCharged)) && Number.isFinite(Number(data.balanceAfter)) &&
+            (data.status === "settled" || data.status === "released")) {
+          setTurnCharge({
+            creditsCharged: Math.max(0, Number(data.creditsCharged)),
+            balanceAfter: Math.max(0, Number(data.balanceAfter)),
+            adminBypass: data.adminBypass === true,
+            planIncluded: data.planIncluded === true,
+            status: data.status,
+          });
+          void refresh();
+        }
       } else if (part?.type === "data-taskEnded") {
-        setTaskStartedAt(null);
         setTaskPhase("Preparing response");
       }
     },
@@ -146,13 +163,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     });
     return () => { cancelled = true; };
   }, [chatId, user?.uid, setMessages]);
-  const [taskStartedAt, setTaskStartedAt] = useState<number | null>(null);
   const [taskPhase, setTaskPhase] = useState("Preparing response");
-  const elapsed = useElapsed(taskStartedAt ?? Date.now(), isBusy ? undefined : (taskStartedAt ?? Date.now()));
-  useEffect(() => {
-    if (isBusy) setTaskStartedAt((current) => current ?? Date.now());
-    else setTaskStartedAt(null);
-  }, [isBusy]);
   const conversationTitle = useMemo(() => {
     const firstUserMessage = messages.find((message) => message.role === "user");
     const text = firstUserMessage?.parts
@@ -219,6 +230,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     const combined = [input.trim(), text.trim()].filter(Boolean).join(" ");
     if (!combined || isBusy || attachments.uploading || attachments.failed) return;
     setInput("");
+    setTurnCharge(null);
     const files = attachments.readyParts().map((file) => ({ type: "file" as const, url: file.url, mediaType: file.contentType, filename: file.name }));
     await sendMessage({ text: combined, files } as any);
     attachments.clear();
@@ -246,6 +258,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     // Main Chat owns image generation. The normal chat pipeline invokes its
     // authenticated generate_image tool and persists the result in this chat.
     setInput("");
+    setTurnCharge(null);
     const files = attachments.readyParts().map((file) => ({
       type: "file" as const,
       url: file.url,
@@ -349,28 +362,40 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             <ConversationEmptyState title="Start a conversation" description="Choose a model under the box, then ask anything." />
           ) : messages.map((m) => {
             const text = (m.parts as any[] | undefined)?.filter((part) => part.type === "text").map((part) => part.text).join("") || (m as any).content || "";
-            const isLiveAssistant = status === "streaming" && m.role === "assistant" && m.id === [...messages].reverse().find((item) => item.role === "assistant")?.id;
+            const isLatestAssistant = m.role === "assistant" && m.id === [...messages].reverse().find((item) => item.role === "assistant")?.id;
+            const isLiveAssistant = isBusy && isLatestAssistant;
             return (
               <Message key={m.id} from={m.role}>
                 <MessageContent>
-                  {text && (m.role === "assistant" ? (
-                    <BqStreamText text={text} streaming={isLiveAssistant} phase={`${taskPhase}${isBusy ? ` · ${elapsed}` : ""}`}>
-                      <MessageResponse>{text}</MessageResponse>
-                    </BqStreamText>
-                  ) : (
+                  {isLiveAssistant ? (
+                    <BqLoader size={18} label={taskPhase || "BQ Sqwad AI is preparing your reply…"} />
+                  ) : text ? (
                     <MessageResponse>{text}</MessageResponse>
-                  ))}
+                  ) : null}
                   {(m.parts as any[] | undefined)?.filter((part) => part.type === "file").map((part, index) => (
                     <GeneratedFileCard key={String(part.url || part.filename || index)} part={part} />
                   ))}
                 </MessageContent>
-                {m.role === "assistant" && text.trim() ? (
-                  <MessageToolbar chatId={chatId} messageId={m.id} content={text} disabled={isBusy} onRegenerate={() => { void regenerate(); }} />
+                {isLatestAssistant && turnCharge ? (
+                  <p className="mt-1 px-1 text-[11px] text-muted-foreground" aria-live="polite">
+                    {turnCharge.status === "released"
+                      ? "No credits charged · billing reservation released"
+                      : turnCharge.adminBypass
+                        ? "Admin testing · no credits charged"
+                        : turnCharge.planIncluded
+                          ? "Included with your plan · no credits charged"
+                          : `Credits charged: ${turnCharge.creditsCharged.toFixed(7).replace(/\.?0+$/, "")} `}
+                    {turnCharge.status === "settled"
+                      ? `· Balance: ${turnCharge.balanceAfter.toFixed(7).replace(/\.?0+$/, "")} credits`
+                      : ""}
+                  </p>
+                ) : null}
+                {m.role === "assistant" && text.trim() && !isLiveAssistant ? (
+                  <MessageToolbar chatId={chatId} messageId={m.id} content={text} disabled={isBusy} onRegenerate={() => { setTurnCharge(null); void regenerate(); }} />
                 ) : null}
               </Message>
             );
           })}
-          {isBusy && <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground"><span>Working · {elapsed}</span></div>}
           {status === "submitted" && (
             <Message from="assistant">
               <MessageContent>
