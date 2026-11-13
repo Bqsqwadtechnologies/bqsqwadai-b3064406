@@ -85,19 +85,19 @@ export function LiveCameraView({
       )}
 
       {/* Top bar */}
-      <div className="absolute inset-x-0 top-0 z-30 flex items-center gap-4 bg-gradient-to-b from-black via-black/60 to-transparent p-6 pt-[calc(env(safe-area-inset-top,1.5rem)+0.5rem)]">
+      <div className="absolute inset-x-0 top-0 z-30 flex items-center gap-3 border-b border-sky-300/10 bg-gradient-to-b from-slate-950/95 via-slate-950/70 to-transparent px-4 pb-7 pt-[calc(env(safe-area-inset-top,1.5rem)+0.65rem)] sm:px-6">
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-center gap-2.5">
-            <h2 className="truncate text-2xl font-black tracking-tight text-white uppercase">BQ Sqwad AI Live Camera</h2>
+            <h2 className="truncate text-lg font-extrabold tracking-tight text-white sm:text-xl">BQ SQWAD AI</h2>
             <span className={cn("size-3 shrink-0 rounded-full", active ? "bg-emerald-400 animate-pulse shadow-[0_0_12px_rgba(52,211,153,0.5)]" : "bg-white/25")} />
           </div>
-          {active && <span className="text-xs font-black text-white/60 uppercase tracking-[0.2em] mt-1">Session Active</span>}
+          <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-sky-100/75">Live Camera Workspace · {active ? "AI session active" : starting ? "Connecting" : "Ready to start"}</span>
         </div>
         <Button
           variant="ghost"
           size="icon"
           aria-label="Live Camera settings"
-          className="size-12 shrink-0 rounded-full bg-white/10 text-white backdrop-blur-md hover:bg-white/20 active:scale-90 transition-all"
+          className="size-11 shrink-0 rounded-xl border border-sky-200/20 bg-slate-900/65 text-sky-50 backdrop-blur-md hover:bg-sky-500/20 active:scale-95 transition-all"
           onClick={onOpenSettings}
         >
           <Settings className="size-6" />
@@ -107,7 +107,7 @@ export function LiveCameraView({
           size="icon"
           aria-label="End session"
           onClick={onEnd}
-          className="size-12 shrink-0 rounded-full bg-red-500/20 text-red-500 backdrop-blur-md hover:bg-red-500/30 hover:text-red-400 active:scale-90 transition-all"
+          className="size-11 shrink-0 rounded-xl border border-white/15 bg-slate-900/65 text-white/85 backdrop-blur-md hover:border-sky-200/40 hover:bg-sky-500/20 hover:text-white active:scale-95 transition-all"
         >
           <X className="size-6" />
         </Button>
@@ -141,7 +141,7 @@ export function LiveCameraView({
             size="icon"
             aria-label="Flip camera"
             onClick={onFlip}
-            className="size-11 rounded-full border border-white/10 bg-black/40 text-white backdrop-blur-md hover:bg-black/60 active:scale-90 transition-all"
+            className="size-11 rounded-xl border border-sky-200/15 bg-slate-950/65 text-sky-50 backdrop-blur-md hover:border-sky-200/40 hover:bg-sky-500/20 active:scale-95 transition-all"
           >
             <RefreshCw className="size-5" />
           </Button>
@@ -153,8 +153,8 @@ export function LiveCameraView({
               aria-label={torchOn ? "Turn off torch" : "Turn on torch"}
               onClick={onToggleTorch}
               className={cn(
-                "size-11 rounded-full border border-white/10 backdrop-blur-md active:scale-90 transition-all",
-                torchOn ? "bg-amber-400 text-black border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.5)]" : "bg-black/40 text-white hover:bg-black/60"
+                "size-11 rounded-xl border border-sky-200/15 backdrop-blur-md active:scale-95 transition-all",
+                torchOn ? "bg-amber-400 text-black border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.5)]" : "bg-slate-950/65 text-sky-50 hover:bg-sky-500/20"
               )}
             >
               {torchOn ? <Zap className="size-5" /> : <ZapOff className="size-5" />}
@@ -176,7 +176,7 @@ export function LiveCameraView({
 
       {/* Bottom: character selector + text input */}
       <div className="absolute inset-x-0 bottom-0 z-30 space-y-3 bg-gradient-to-t from-black/90 via-black/60 to-transparent p-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] sm:p-4 sm:pb-[calc(env(safe-area-inset-bottom,0px)+1rem)]">
-        <div className="mx-auto flex max-w-2xl items-center gap-1 rounded-2xl border border-white/10 bg-black/40 p-1 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-2xl items-center gap-1 overflow-x-auto rounded-2xl border border-sky-200/15 bg-slate-950/75 p-1.5 shadow-2xl shadow-black/30 backdrop-blur-xl">
           {[
             { id: "camera", label: "Camera", icon: Camera },
             { id: "ep", label: "EP", icon: User },
@@ -191,8 +191,8 @@ export function LiveCameraView({
               key={mode.id}
               onClick={() => onPresenterChange(mode.id as PresenterMode)}
               className={cn(
-                "flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-all",
-                presenterMode === mode.id ? "bg-white text-black" : "text-white/60 hover:bg-white/5 hover:text-white",
+                "flex min-w-[68px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all",
+                presenterMode === mode.id ? "bg-sky-300 text-slate-950 shadow-lg shadow-sky-500/20" : "text-white/65 hover:bg-sky-400/10 hover:text-white",
               )}
             >
               <mode.icon className="size-4 shrink-0" />
@@ -202,7 +202,7 @@ export function LiveCameraView({
         </div>
 
         <form
-          className="mx-auto flex max-w-2xl items-center gap-2 rounded-full border border-white/10 bg-black/50 px-3 py-1.5 backdrop-blur-xl"
+          className="mx-auto flex max-w-2xl items-center gap-2 rounded-2xl border border-sky-200/20 bg-slate-950/80 px-3 py-2 shadow-2xl shadow-black/30 backdrop-blur-xl"
           onSubmit={(event) => {
             event.preventDefault();
             submit();
@@ -213,7 +213,7 @@ export function LiveCameraView({
             onChange={(event) => setDraft(event.target.value)}
             placeholder="Ask about what the camera sees..."
             aria-label="Ask about what the camera sees"
-            className="min-w-0 flex-1 bg-transparent py-2 text-sm text-white placeholder:text-white/40 focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent py-2.5 text-sm text-white placeholder:text-sky-100/45 focus:outline-none"
           />
           <Button
             type="button"
@@ -230,7 +230,7 @@ export function LiveCameraView({
             size="icon"
             disabled={!draft.trim()}
             aria-label="Send question"
-            className="size-9 shrink-0 rounded-full bg-white text-black hover:bg-white/90 disabled:opacity-40"
+            className="size-9 shrink-0 rounded-xl bg-sky-300 text-slate-950 hover:bg-sky-200 disabled:opacity-40"
           >
             <SendHorizontal className="size-4" />
           </Button>
