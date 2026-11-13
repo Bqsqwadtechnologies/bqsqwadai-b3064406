@@ -26,6 +26,8 @@ export function ThemeManager() {
           ...theme,
           background: '#070A10',
           primary: darkSystemAccent(theme.primary),
+          button: darkSystemAccent(theme.button),
+          userBubble: darkSystemAccent(theme.userBubble),
           secondary: '#0D1119',
           bubble: '#0D1119',
           aiBubble: '#0D1119',
