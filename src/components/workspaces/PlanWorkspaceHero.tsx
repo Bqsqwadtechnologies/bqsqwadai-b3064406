@@ -413,39 +413,6 @@ export function PlanWorkspaceHero({
           ) : null}
         </div>
 
-        {planName ? (
-          <div className={"mt-5 overflow-hidden rounded-2xl border p-4 sm:p-5 " + planVisual.chip}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-75">
-                  {planVisual.tier} workspace edition
-                </p>
-                <p className="mt-1 text-base font-bold text-white">
-                  {planVisual.tier === "Starter" || planVisual.tier === "Explorer"
-                    ? "A focused starting point"
-                    : planVisual.tier === "Basic"
-                      ? "A more capable daily workspace"
-                      : planVisual.tier === "Standard / Plus"
-                        ? "A connected workspace for growing workloads"
-                        : planVisual.tier === "Professional"
-                          ? "An advanced control desk"
-                          : planVisual.tier === "Team"
-                            ? "A collaborative workspace"
-                            : planVisual.tier.includes("Enterprise") || planVisual.tier === "Broadcast"
-                              ? "An expanded command environment"
-                              : "Your dedicated workspace"}
-                </p>
-              </div>
-              <span className="rounded-full border border-white/20 bg-black/10 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-white">
-                {planStatus || "Plan edition"}
-              </span>
-            </div>
-            <p className="mt-2 max-w-3xl text-xs leading-relaxed text-white/75">
-              The workspace presentation adapts to this plan. Tools and limits remain governed by verified account entitlements and connected services.
-            </p>
-          </div>
-        ) : null}
-
         <div className="mt-6 grid gap-3 lg:grid-cols-[minmax(0,1fr)_240px]">
           <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
