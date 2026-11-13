@@ -1607,3 +1607,111 @@ export function isTopicInScope(learner: Learner, subjectId: string): boolean {
 
 export const OFF_TOPIC_MESSAGE =
   "This question is outside your current learning programme. Please return to your selected course or continue this conversation in the main BQ Sqwad AI Chat.";
+
+
+/* -------------------------------------------------------------------------- */
+/* School & Tutor classrooms and assignments                                  */
+/* -------------------------------------------------------------------------- */
+
+export type LearningClass = {
+  id: string;
+  ownerUid: string;
+  name: string;
+  subject: string;
+  level: string;
+  curriculumId: string;
+  learnerIds: string[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type LearningAssignment = {
+  id: string;
+  ownerUid: string;
+  classId: string;
+  title: string;
+  instructions: string;
+  dueAt: string;
+  status: "draft" | "published" | "closed";
+  createdAt: string;
+  updatedAt: string;
+};
+
+async function requireSchoolPlan(uid: string, isAdmin = false): Promise<void> {
+  const entitlement = await getEntitlement(uid, isAdmin);
+  if (!isAdmin && (!entitlement.active || entitlement.planId !== "school")) {
+    throw new LearningError("School & Tutor access is required for classroom tools.", "plan_required");
+  }
+}
+
+export async function listSchoolClasses(ownerUid: string, isAdmin = false): Promise<LearningClass[]> {
+  await requireSchoolPlan(ownerUid, isAdmin);
+  const rows = await adminQuery({
+    from: [{ collectionId: "learningClasses" }],
+    where: { fieldFilter: { field: { fieldPath: "ownerUid" }, op: "EQUAL", value: { stringValue: ownerUid } } },
+    limit: 100,
+  });
+  return rows.map((row) => ({
+    id: String(row.id ?? ""),
+    ownerUid: String(row.ownerUid ?? ""),
+    name: String(row.name ?? ""),
+    subject: String(row.subject ?? ""),
+    level: String(row.level ?? ""),
+    curriculumId: String(row.curriculumId ?? "general"),
+    learnerIds: Array.isArray(row.learnerIds) ? row.learnerIds.map(String) : [],
+    createdAt: String(row.createdAt ?? ""),
+    updatedAt: String(row.updatedAt ?? ""),
+  })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export async function createSchoolClass(input: {
+  ownerUid: string; isAdmin?: boolean; name: string; subject: string; level: string; curriculumId: string; learnerIds: string[];
+}): Promise<LearningClass> {
+  await requireSchoolPlan(input.ownerUid, input.isAdmin);
+  const learners = await listLearners(input.ownerUid);
+  const allowed = new Set(learners.map((learner) => learner.id));
+  const learnerIds = [...new Set(input.learnerIds)].filter((id) => allowed.has(id)).slice(0, 60);
+  const entitlement = await getEntitlement(input.ownerUid, input.isAdmin);
+  if (learnerIds.length > entitlement.seats) throw new LearningError("This class exceeds the learner seats on your plan.", "seat_limit");
+  const id = newId();
+  const now = new Date().toISOString();
+  const record: LearningClass = {
+    id, ownerUid: input.ownerUid, name: input.name.trim().slice(0, 100),
+    subject: input.subject.trim().slice(0, 80), level: input.level.trim().slice(0, 60),
+    curriculumId: input.curriculumId.trim().slice(0, 40), learnerIds, createdAt: now, updatedAt: now,
+  };
+  await adminSetDoc(`learningClasses/${id}`, record as never);
+  return record;
+}
+
+export async function listSchoolAssignments(ownerUid: string, isAdmin = false): Promise<LearningAssignment[]> {
+  await requireSchoolPlan(ownerUid, isAdmin);
+  const rows = await adminQuery({
+    from: [{ collectionId: "learningAssignments" }],
+    where: { fieldFilter: { field: { fieldPath: "ownerUid" }, op: "EQUAL", value: { stringValue: ownerUid } } },
+    limit: 200,
+  });
+  return rows.map((row) => ({
+    id: String(row.id ?? ""), ownerUid: String(row.ownerUid ?? ""), classId: String(row.classId ?? ""),
+    title: String(row.title ?? ""), instructions: String(row.instructions ?? ""), dueAt: String(row.dueAt ?? ""),
+    status: (String(row.status ?? "draft") as LearningAssignment["status"]), createdAt: String(row.createdAt ?? ""),
+    updatedAt: String(row.updatedAt ?? ""),
+  })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export async function createSchoolAssignment(input: {
+  ownerUid: string; isAdmin?: boolean; classId: string; title: string; instructions: string; dueAt: string; publish: boolean;
+}): Promise<LearningAssignment> {
+  await requireSchoolPlan(input.ownerUid, input.isAdmin);
+  const classes = await listSchoolClasses(input.ownerUid, input.isAdmin);
+  if (!classes.some((item) => item.id === input.classId)) throw new LearningError("Select a classroom belonging to your account.", "class_not_found");
+  const id = newId();
+  const now = new Date().toISOString();
+  const record: LearningAssignment = {
+    id, ownerUid: input.ownerUid, classId: input.classId, title: input.title.trim().slice(0, 120),
+    instructions: input.instructions.trim().slice(0, 3000), dueAt: input.dueAt,
+    status: input.publish ? "published" : "draft", createdAt: now, updatedAt: now,
+  };
+  await adminSetDoc(`learningAssignments/${id}`, record as never);
+  return record;
+}
