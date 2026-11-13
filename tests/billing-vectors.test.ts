@@ -74,7 +74,7 @@ it("preserves partial website chat output after a stream interruption", async ()
   expect(source).toContain('The text generated so far has been preserved');
 });
 
-it("waits for chat credit settlement and sends the final charge and balance to Main Chat", async () => {
+it("waits for chat credit settlement, refreshes the balance, and hides per-reply receipts", async () => {
   const server = await readFile(resolve(process.cwd(), "src/routes/api/chat.ts"), "utf8");
   const client = await readFile(resolve(process.cwd(), "src/components/chat/ChatWindow.tsx"), "utf8");
   expect(server).toContain("await finishTasks();");
@@ -83,9 +83,9 @@ it("waits for chat credit settlement and sends the final charge and balance to M
   expect(server).toContain("balanceAfter: balanceAfter.total");
   expect(client).toContain('part?.type === "data-creditSettled"');
   expect(client).toContain("void refresh()");
-  expect(client).toContain("Credits charged:");
-  expect(client).toContain("Included with your plan");
-  expect(client).toContain("Admin testing");
+  expect(client).not.toContain("Credits charged:");
+  expect(client).not.toContain("Included with your plan");
+  expect(client).not.toContain("Admin testing");
 });
 
 it("routes website image, music and live-camera charges through Admin Live Credit Pricing", async () => {
