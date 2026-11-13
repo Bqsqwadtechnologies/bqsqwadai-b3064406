@@ -285,42 +285,31 @@ type PlanVisual = { tier: string; border: string; glow: string; chip: string; do
 
 function resolvePlanVisual(planName?: string): PlanVisual {
   const name = (planName || "").toLowerCase();
-  if (name.includes("organization core")) {
-    return { tier: "Core", border: "border-sky-300/35", glow: "bg-sky-400/20", chip: "border-sky-200/25 bg-sky-300/10 text-sky-100", dot: "bg-sky-300" };
-  }
-  if (name.includes("organization production")) {
-    return { tier: "Production", border: "border-violet-300/35", glow: "bg-violet-400/20", chip: "border-violet-200/25 bg-violet-300/10 text-violet-100", dot: "bg-violet-300" };
-  }
-  if (name.includes("organization broadcast")) {
-    return { tier: "Broadcast", border: "border-cyan-300/35", glow: "bg-cyan-400/20", chip: "border-cyan-200/25 bg-cyan-300/10 text-cyan-100", dot: "bg-cyan-300" };
-  }
-  if (name.includes("organization enterprise")) {
-    return { tier: "Enterprise", border: "border-amber-300/35", glow: "bg-amber-400/20", chip: "border-amber-200/25 bg-amber-300/10 text-amber-100", dot: "bg-amber-300" };
-  }
-  if (name.includes("business starter") || name.includes("companion free") || name.includes("truthguard free") || name.includes("frontier explorer") || name.includes("explorer") || name.includes("life mathis free")) {
-    return { tier: "Starter", border: "border-sky-300/35", glow: "bg-sky-400/20", chip: "border-sky-200/25 bg-sky-300/10 text-sky-100", dot: "bg-sky-300" };
-  }
-  if (name.includes("business basic") || name.includes("companion basic")) {
-    return { tier: "Basic", border: "border-blue-300/35", glow: "bg-blue-400/20", chip: "border-blue-200/25 bg-blue-300/10 text-blue-100", dot: "bg-blue-300" };
-  }
-  if (name.includes("business standard") || name.includes("scholar") || name.includes("life mathis standard") || name.includes("truthguard plus")) {
-    return { tier: "Standard / Plus", border: "border-indigo-300/35", glow: "bg-indigo-400/20", chip: "border-indigo-200/25 bg-indigo-300/10 text-indigo-100", dot: "bg-indigo-300" };
-  }
-  if (name.includes("professional") || name.includes("truthguard pro") || name.includes("frontier pro")) {
-    return { tier: "Professional", border: "border-violet-300/35", glow: "bg-violet-400/20", chip: "border-violet-200/25 bg-violet-300/10 text-violet-100", dot: "bg-violet-300" };
-  }
-  if (name.includes("companion plus") || name.includes("premium") || name.includes("business plan")) {
-    return { tier: "Premium", border: "border-cyan-300/35", glow: "bg-cyan-400/20", chip: "border-cyan-200/25 bg-cyan-300/10 text-cyan-100", dot: "bg-cyan-300" };
-  }
-  if (name.includes("family academy") || name.includes("school & tutor") || name.includes("truthguard team")) {
-    return { tier: "Team", border: "border-emerald-300/35", glow: "bg-emerald-400/20", chip: "border-emerald-200/25 bg-emerald-300/10 text-emerald-100", dot: "bg-emerald-300" };
-  }
-  if (name.includes("enterprise") || name.includes("ultimate")) {
-    return { tier: "Enterprise / Ultimate", border: "border-amber-300/35", glow: "bg-amber-400/20", chip: "border-amber-200/25 bg-amber-300/10 text-amber-100", dot: "bg-amber-300" };
-  }
-  if (name.includes("business")) {
-    return { tier: "Business", border: "border-blue-300/35", glow: "bg-blue-400/20", chip: "border-blue-200/25 bg-blue-300/10 text-blue-100", dot: "bg-blue-300" };
-  }
+  // Each Business tier has its own visual identity while all surfaces use
+  // theme-aware Tailwind tokens so light/dark and accent changes still apply.
+  const profiles: Array<[string[], PlanVisual]> = [
+    [["business starter"], { tier: "Starter", border: "border-sky-400/35", glow: "bg-sky-400/15", chip: "border-sky-300/25 bg-sky-400/10 text-sky-700 dark:text-sky-200", dot: "bg-sky-400" }],
+    [["business basic"], { tier: "Basic", border: "border-blue-400/35", glow: "bg-blue-400/15", chip: "border-blue-300/25 bg-blue-400/10 text-blue-700 dark:text-blue-200", dot: "bg-blue-400" }],
+    [["business standard"], { tier: "Standard", border: "border-indigo-400/35", glow: "bg-indigo-400/15", chip: "border-indigo-300/25 bg-indigo-400/10 text-indigo-700 dark:text-indigo-200", dot: "bg-indigo-400" }],
+    [["business professional"], { tier: "Professional", border: "border-violet-400/35", glow: "bg-violet-400/15", chip: "border-violet-300/25 bg-violet-400/10 text-violet-700 dark:text-violet-200", dot: "bg-violet-400" }],
+    [["business premium", "business"], { tier: "Business", border: "border-cyan-400/35", glow: "bg-cyan-400/15", chip: "border-cyan-300/25 bg-cyan-400/10 text-cyan-700 dark:text-cyan-200", dot: "bg-cyan-400" }],
+    [["business super premium", "business enterprise"], { tier: "Enterprise", border: "border-amber-400/35", glow: "bg-amber-400/15", chip: "border-amber-300/25 bg-amber-400/10 text-amber-700 dark:text-amber-200", dot: "bg-amber-400" }],
+    [["business ultimate", "ultimate"], { tier: "Ultimate", border: "border-fuchsia-400/35", glow: "bg-fuchsia-400/15", chip: "border-fuchsia-300/25 bg-fuchsia-400/10 text-fuchsia-700 dark:text-fuchsia-200", dot: "bg-fuchsia-400" }],
+  ];
+  const business = profiles.find(([names]) => names.some((part) => name.includes(part)));
+  if (business) return business[1];
+
+  if (name.includes("organization core")) return { tier: "Core", border: "border-sky-300/35", glow: "bg-sky-400/20", chip: "border-sky-200/25 bg-sky-300/10 text-sky-100", dot: "bg-sky-300" };
+  if (name.includes("organization production")) return { tier: "Production", border: "border-violet-300/35", glow: "bg-violet-400/20", chip: "border-violet-200/25 bg-violet-300/10 text-violet-100", dot: "bg-violet-300" };
+  if (name.includes("organization broadcast")) return { tier: "Broadcast", border: "border-cyan-300/35", glow: "bg-cyan-400/20", chip: "border-cyan-200/25 bg-cyan-300/10 text-cyan-100", dot: "bg-cyan-300" };
+  if (name.includes("organization enterprise")) return { tier: "Enterprise", border: "border-amber-300/35", glow: "bg-amber-400/20", chip: "border-amber-200/25 bg-amber-300/10 text-amber-100", dot: "bg-amber-300" };
+  if (name.includes("companion free") || name.includes("truthguard free") || name.includes("frontier explorer") || name === "explorer" || name.includes("life mathis free")) return { tier: "Starter", border: "border-sky-300/35", glow: "bg-sky-400/20", chip: "border-sky-200/25 bg-sky-300/10 text-sky-100", dot: "bg-sky-300" };
+  if (name.includes("companion basic")) return { tier: "Basic", border: "border-blue-300/35", glow: "bg-blue-400/20", chip: "border-blue-200/25 bg-blue-300/10 text-blue-100", dot: "bg-blue-300" };
+  if (name.includes("business standard") || name.includes("scholar") || name.includes("life mathis standard") || name.includes("truthguard plus")) return { tier: "Standard / Plus", border: "border-indigo-300/35", glow: "bg-indigo-400/20", chip: "border-indigo-200/25 bg-indigo-300/10 text-indigo-100", dot: "bg-indigo-300" };
+  if (name.includes("professional") || name.includes("truthguard pro") || name.includes("frontier pro")) return { tier: "Professional", border: "border-violet-300/35", glow: "bg-violet-400/20", chip: "border-violet-200/25 bg-violet-300/10 text-violet-100", dot: "bg-violet-300" };
+  if (name.includes("companion plus") || name.includes("premium")) return { tier: "Premium", border: "border-cyan-300/35", glow: "bg-cyan-400/20", chip: "border-cyan-200/25 bg-cyan-300/10 text-cyan-100", dot: "bg-cyan-300" };
+  if (name.includes("family academy") || name.includes("school & tutor") || name.includes("truthguard team")) return { tier: "Team", border: "border-emerald-300/35", glow: "bg-emerald-400/20", chip: "border-emerald-200/25 bg-emerald-300/10 text-emerald-100", dot: "bg-emerald-300" };
+  if (name.includes("enterprise")) return { tier: "Enterprise", border: "border-amber-300/35", glow: "bg-amber-400/20", chip: "border-amber-200/25 bg-amber-300/10 text-amber-100", dot: "bg-amber-300" };
   return { tier: "Workspace", border: "border-white/15", glow: "bg-sky-400/10", chip: "border-white/15 bg-white/[0.06] text-slate-100", dot: "bg-sky-300" };
 }
 
