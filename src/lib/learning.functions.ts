@@ -689,3 +689,14 @@ export const getSchoolSafeguardingEntries = createServerFn({ method: "POST" })
     const learning = await import("./learning.server");
     return learning.listSchoolSafeguarding(user.uid, user.isAdmin);
   });
+
+
+/** School & Tutor data-protection summary; aggregate metadata only. */
+export const getSchoolDataProtectionReport = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => tokenOnly.parse(data))
+  .handler(async ({ data }) => {
+    const guard = await import("./learning-guard.server");
+    const user = await guard.requireUser(data.idToken);
+    const learning = await import("./learning.server");
+    return learning.getSchoolDataProtectionReport(user.uid, user.isAdmin);
+  });
