@@ -118,6 +118,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         }
       } else if (part?.type === "data-taskEnded") {
         setTaskPhase("Preparing response");
+        void refresh();
       }
     },
   });
