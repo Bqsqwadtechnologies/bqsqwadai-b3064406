@@ -354,19 +354,22 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     <GeneratedFileCard key={String(part.url || part.filename || index)} part={part} />
                   ))}
                 </MessageContent>
+                {isLiveAssistant ? <BqLoader size={16} className="mb-1" label="BQ Sqwad AI is responding" /> : null}
                 {m.role === "assistant" && text.trim() && !isLiveAssistant ? (
                   <MessageToolbar chatId={chatId} messageId={m.id} content={text} disabled={isBusy} onRegenerate={() => {
-                    setTurnCharges((current) => {
-                      const next = { ...current };
-                      delete next[m.id];
-                      return next;
-                    });
                     void regenerate();
                   }} />
                 ) : null}
               </Message>
             );
           })}
+          {isBusy && status === "submitted" ? (
+            <Message from="assistant">
+              <MessageContent>
+                <BqLoader size={18} label="BQ Sqwad AI is thinking" />
+              </MessageContent>
+            </Message>
+          ) : null}
 
         </ConversationContent>
       </Conversation>
