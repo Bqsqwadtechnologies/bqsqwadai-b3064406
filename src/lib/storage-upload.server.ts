@@ -118,16 +118,18 @@ export async function downloadObject(path: string): Promise<ArrayBuffer> {
 
 export async function deleteObjects(paths: string[]): Promise<void> {
   const firebasePaths = paths.filter((path) => path.startsWith("firebase/"));
+  const privatePaths = paths.filter((path) => path.startsWith("supabase/"));
+  const legacyPaths = paths.filter((path) => !path.startsWith("firebase/") && !path.startsWith("supabase/"));
   if (firebasePaths.length) await deleteFirebaseObjects(firebasePaths);
+  if (privatePaths.length === 0 && legacyPaths.length === 0) return;
   const { base, key } = config();
-  await Promise.all(paths.filter((path) => path.startsWith("supabase/")).map(async (path) => {
+  await Promise.all(privatePaths.map(async (path) => {
     const { bucket, objectPath } = parsePrivatePath(path);
     const response = await fetch(`${base}/storage/v1/object/${bucket}/${encodePath(objectPath)}`, {
       method: "DELETE", headers: headers(key),
     });
     if (!response.ok && response.status !== 404) throw new Error(`Private media delete failed (HTTP ${response.status}).`);
   }));
-  const legacyPaths = paths.filter((path) => !path.startsWith("firebase/") && !path.startsWith("supabase/"));
   if (legacyPaths.length) {
     const response = await fetch(`${base}/storage/v1/object/${LEGACY_BUCKET}`, {
       method: "DELETE",
