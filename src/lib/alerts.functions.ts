@@ -150,7 +150,7 @@ export const adminBrandingLogoUpload = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const who = await adminGate(data.idToken);
     const extension = data.contentType === "image/jpeg" ? "jpg" : data.contentType.split("/")[1];
-    const path = `firebase/branding/notification-logo/${who.uid}/${Date.now()}-${crypto.randomUUID()}.${extension}`;
+    const path = `supabase/photo/users/${who.uid}/images/branding-notification/${Date.now()}-${crypto.randomUUID()}.${extension}`;
     const up = await import("./storage-upload.server");
     const studio = await import("./studio.server");
     const relativeUrl = await studio.fileLink(path, `bq-sqwad-ai-logo.${extension}`);
@@ -171,7 +171,9 @@ export const adminAuthMediaUpload = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await adminGate(data.idToken);
     const ext = data.contentType.split("/")[1].replace("quicktime", "mov").replace("jpeg", "jpg");
-    const path = `firebase/branding/auth/${data.kind}-${Date.now()}.${ext}`;
+    const bucket = data.kind === "poster" ? "photo" : "files";
+    const folder = data.kind === "poster" ? "images" : "files";
+    const path = `supabase/${bucket}/users/${(await adminGate(data.idToken)).uid}/${folder}/branding-auth/${data.kind}-${Date.now()}.${ext}`;
     const up = await import("./storage-upload.server");
     const studio = await import("./studio.server");
     return { uploadUrl: await up.createSignedUploadUrl(path), fileUrl: await studio.fileLink(path, `auth-${data.kind}.${ext}`) };
