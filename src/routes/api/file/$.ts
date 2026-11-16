@@ -12,7 +12,7 @@ export const Route = createFileRoute("/api/file/$")({
     handlers: {
       PUT: async ({ params, request }) => {
         const path = (params as { _splat?: string })._splat ?? "";
-        if (!path.startsWith("firebase/") || !path || path.includes("..")) {
+        if ((!path.startsWith("firebase/") && !path.startsWith("supabase/")) || !path || path.includes("..")) {
           return new Response("Not found", { status: 404 });
         }
         const url = new URL(request.url);
@@ -32,9 +32,21 @@ export const Route = createFileRoute("/api/file/$")({
           return new Response("Not authorised", { status: 403 });
         }
         try {
-          await storage.uploadObjectStream(path, request.body, request.headers.get("content-type") || "application/octet-stream");
+          const contentType = request.headers.get("content-type") || "application/octet-stream";
+          if (path.startsWith("supabase/")) {
+            const [, bucket, ...segments] = path.split("/");
+            if (!["photo", "files", "documents", "ai-training"].includes(bucket) ||
+                segments.length < 5 || segments[0] !== "users" ||
+                segments.some((part) => !part || part === "." || part === "..")) {
+              return new Response("Invalid media path.", { status: 400 });
+            }
+            const { uploadPrivateObject } = await import("@/lib/storage-upload.server");
+            await uploadPrivateObject(bucket, segments.join("/"), new Uint8Array(await request.arrayBuffer()), contentType);
+          } else {
+            await storage.uploadObjectStream(path, request.body, contentType);
+          }
           return Response.json({ ok: true });
-        } catch (error) {
+        } catch {
           console.error("signed storage upload failed");
           return Response.json(
             { error: "Upload could not be saved. Please check the connection and try again." },
