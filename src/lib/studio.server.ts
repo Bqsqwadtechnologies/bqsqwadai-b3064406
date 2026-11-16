@@ -22,12 +22,8 @@ import {
   type SectionName,
 } from "@/lib/music-engine.server";
 
-import {
-  storageObjectUrl as firebaseStorageObjectUrl,
-  storageAuthHeaders as firebaseStorageAuthHeaders,
-  uploadObject,
-  storageSigningSecret,
-} from "@/lib/gcs-storage.server";
+import { storageObjectUrl as firebaseStorageObjectUrl, storageAuthHeaders as firebaseStorageAuthHeaders, storageSigningSecret } from "@/lib/gcs-storage.server";
+import { uploadPrivateObject, deleteObjects as deleteStoredObjects } from "@/lib/storage-upload.server";
 
 export type StudioKind = "image" | "video" | "music" | "pdf" | "resume" | "document";
 
@@ -57,57 +53,78 @@ export type GenerationRecord = {
 /* Storage                                                                    */
 /* -------------------------------------------------------------------------- */
 
-/** Signature that lets the `/api/file` route serve one stored object safely. */
+/** HMAC-protected application link; storage objects remain private. */
 export async function signStoragePath(path: string): Promise<string> {
-  const legacyKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const signingSecret = path.startsWith("firebase/")
-    ? storageSigningSecret()
-    : legacyKey;
-  if (!signingSecret) throw new Error("Legacy file storage is not configured.");
+  const signingSecret = path.startsWith("firebase/") ? storageSigningSecret() : process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!signingSecret) throw new Error("Private file storage is not configured.");
   const cryptoKey = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(`bq-studio-file:${signingSecret}`),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
+    "raw", new TextEncoder().encode(`bq-studio-file:${signingSecret}`),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
   );
   const sig = await crypto.subtle.sign("HMAC", cryptoKey, new TextEncoder().encode(path));
-  return Array.from(new Uint8Array(sig))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("")
-    .slice(0, 40);
+  return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 40);
+}
+
+function privateStorageLocation(path: string): { bucket: string; objectPath: string } {
+  const [prefix, bucket, ...segments] = path.split("/");
+  if (prefix !== "supabase" || !["photo", "files", "documents", "ai-training"].includes(bucket) ||
+      segments.length < 5 || segments[0] !== "users" || !segments[1] ||
+      segments.some((part) => !part || part === "." || part === "..")) {
+    throw new Error("Invalid private media path.");
+  }
+  return { bucket, objectPath: segments.join("/") };
 }
 
 export function storageObjectUrl(path: string): string {
   if (path.startsWith("firebase/")) return firebaseStorageObjectUrl(path);
-  const base = process.env.SUPABASE_URL;
-  if (!base) throw new Error("Legacy file storage is not configured.");
-  return `${base.replace(/\/+$/, "")}/storage/v1/object/generations/${path.split("/").map(encodeURIComponent).join("/")}`;
+  const base = process.env.SUPABASE_URL?.replace(/\/+$/, "");
+  if (!base) throw new Error("Private file storage is not configured.");
+  if (path.startsWith("supabase/")) {
+    const { bucket, objectPath } = privateStorageLocation(path);
+    return `${base}/storage/v1/object/${bucket}/${objectPath.split("/").map(encodeURIComponent).join("/")}`;
+  }
+  return `${base}/storage/v1/object/generations/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
 
 export async function storageAuthHeaders(path: string): Promise<Record<string, string>> {
   if (path.startsWith("firebase/")) return firebaseStorageAuthHeaders();
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!key) throw new Error("Legacy file storage is not configured.");
+  if (!key) throw new Error("Private file storage is not configured.");
   return { authorization: `Bearer ${key}`, apikey: key };
 }
 
-/** App-served, signed link for a stored object. */
 export async function fileLink(path: string, fileName: string): Promise<string> {
   const token = await signStoragePath(path);
   return `/api/file/${path.split("/").map(encodeURIComponent).join("/")}?t=${token}&name=${encodeURIComponent(fileName)}`;
 }
 
-/** Upload bytes to Firebase Storage and return the app link that serves them. */
+/** All newly generated files are written to private Lovable Cloud buckets. */
 export async function uploadGeneratedFile(input: {
   uid: string;
   fileName: string;
   contentType: string;
   bytes: Uint8Array;
+  sourcePlatform?: "web" | "android";
 }): Promise<{ url: string; path: string }> {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(input.uid)) throw new Error("Invalid authenticated owner.");
   const safeName = input.fileName.replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 90) || "file";
-  const path = `firebase/${input.uid}/${Date.now()}-${newId().slice(0, 8)}-${safeName}`;
-  await uploadObject(path, input.bytes, input.contentType || "application/octet-stream");
+  const bucket = input.contentType.startsWith("image/") ? "photo" : "files";
+  const generationId = newId();
+  const folder = bucket === "photo" ? "images" : "files";
+  const objectPath = `users/${input.uid}/${folder}/${generationId}/${safeName}`;
+  const path = `supabase/${bucket}/${objectPath}`;
+  await uploadPrivateObject(bucket, objectPath, input.bytes, input.contentType || "application/octet-stream");
+  try {
+    await adminSetDoc(`mediaObjects/${generationId}`, {
+      id: generationId, uid: input.uid, bucket, objectPath, generationId,
+      requestId: generationId, contentType: input.contentType || "application/octet-stream",
+      byteSize: input.bytes.byteLength, createdAt: new Date().toISOString(),
+      sourcePlatform: input.sourcePlatform ?? "web", originalFileName: safeName, status: "ready",
+    });
+  } catch (error) {
+    await deleteStoredObjects([path]).catch(() => {});
+    throw new Error("Generated media metadata could not be saved securely.");
+  }
   return { url: await fileLink(path, safeName), path };
 }
 
@@ -200,15 +217,11 @@ export async function recordGeneration(
     id: newId(),
     createdAt: new Date().toISOString(),
   };
-  try {
-    await adminSetDoc(`aiGenerations/${full.id}`, {
-      ...full,
-      uid,
-      createdAtMs: Date.now(),
-    });
-  } catch (error) {
-    console.error("generation history write failed", error);
-  }
+  await adminSetDoc(`aiGenerations/${full.id}`, {
+    ...full,
+    uid,
+    createdAtMs: Date.now(),
+  });
   return full;
 }
 
