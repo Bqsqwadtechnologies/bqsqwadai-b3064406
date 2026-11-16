@@ -2,7 +2,7 @@
  * AI Studio server engine: generation, file storage and history.
  */
 import { generateText } from "ai";
-import { adminDeleteDoc, adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
+import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import { newId, spendCredits, verifyCredits } from "@/lib/credits.server";
 import { resolveChatModel } from "@/lib/ai-gateway.server";
 
