@@ -642,7 +642,14 @@ export const Route = createFileRoute("/api/chat")({
                 const sessionPayload = await sessionResponse.json().catch(() => ({})) as {
                   connectors?: Array<{ toolkit: string; accessMode?: string }>;
                 };
-                const sessions = Array.isArray(sessionPayload.connectors) ? sessionPayload.connectors.slice(0, 18) : [];
+                const discoveredSessions = Array.isArray(sessionPayload.connectors) ? sessionPayload.connectors.slice(0, 18) : [];
+                // BQ-7-Star is intentionally restricted to email integrations.
+                // BQ-Codron may use any connector returned for this Firebase user,
+                // but only the exact tools and scopes supplied by the Worker.
+                const emailToolkits = new Set(["gmail", "outlook", "microsoft_outlook", "email"]);
+                const sessions = modelKey === "bq-codron"
+                  ? discoveredSessions
+                  : discoveredSessions.filter((session) => emailToolkits.has(String(session?.toolkit || "").trim().toLowerCase()));
                 const connectedEntries = sessions.map((session) => {
                   const toolkit = String(session?.toolkit || "").trim().toLowerCase();
                   if (!toolkit || !/^[a-z0-9_]+$/.test(toolkit)) return "";
@@ -650,8 +657,10 @@ export const Route = createFileRoute("/api/chat")({
                   return toolkit + " (" + mode + ")";
                 }).filter(Boolean);
                 connectedConnectorSummary = connectedEntries.length
-                  ? "Connected services for this signed-in user: " + connectedEntries.join(", ")
-                  : "No connected cloud services were found for this signed-in account.";
+                  ? "Connected services available to this model for this signed-in user: " + connectedEntries.join(", ")
+                  : discoveredSessions.length > 0 && modelKey !== "bq-codron"
+                    ? "Other cloud services are connected to this account, but BQ-7-Star can use email connectors only. Select BQ-Codron for other authorized connectors."
+                    : "No connected cloud services were found for this signed-in account.";
                 const discovered = await Promise.all(sessions.map(async (session) => {
                   const toolkit = String(session?.toolkit || "").trim().toLowerCase();
                   if (!/^[a-z0-9]+$/.test(toolkit)) return [];
