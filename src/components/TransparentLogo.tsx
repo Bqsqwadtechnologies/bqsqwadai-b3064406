@@ -21,7 +21,6 @@ export function TransparentLogo({
   onReady?: (dataUrl: string) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-
   const imageSource = src || logo;
 
   useEffect(() => {
@@ -32,6 +31,8 @@ export function TransparentLogo({
     image.decoding = "async";
     image.onload = () => {
       if (cancelled) return;
+      // Keep the source resolution for clean exports, but never let it control
+      // the rendered layout size. CSS dimensions below remain width × height.
       const w = image.naturalWidth || width;
       const h = image.naturalHeight || height;
       canvas.width = w;
@@ -106,7 +107,26 @@ export function TransparentLogo({
     };
   }, [width, height, imageSource, onReady]);
 
-  return <canvas ref={canvasRef} width={width} height={height} role={alt ? "img" : undefined}
-    aria-label={alt || undefined} aria-hidden={alt ? undefined : true} className={className}
-    style={{ display: "block", background: "transparent", ...style }} />;
+  return (
+    <canvas
+      ref={canvasRef}
+      width={width}
+      height={height}
+      role={alt ? "img" : undefined}
+      aria-label={alt || undefined}
+      aria-hidden={alt ? undefined : true}
+      className={className}
+      style={{
+        ...style,
+        display: "block",
+        background: "transparent",
+        width: `${width}px`,
+        height: `${height}px`,
+        maxWidth: `${width}px`,
+        maxHeight: `${height}px`,
+        objectFit: "contain",
+        flex: "0 0 auto",
+      }}
+    />
+  );
 }
