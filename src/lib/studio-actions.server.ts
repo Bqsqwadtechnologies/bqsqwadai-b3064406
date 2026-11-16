@@ -106,6 +106,7 @@ export async function runImageGeneration(input: {
   const preflightHold = 0.00001;
   let chargedCredits = 0;
   let uploadedPath: string | null = null;
+  let uploadedMediaId: string | null = null;
 
   if (!included && balance.plan !== "admin") {
     await spendCredits({
@@ -158,6 +159,7 @@ export async function runImageGeneration(input: {
       uid, fileName, contentType: "image/png", bytes: generated.bytes, sourcePlatform: "web",
     });
     uploadedPath = stored.path;
+    uploadedMediaId = stored.generationId;
 
     const record = await recordGeneration(uid, {
       kind: "image",
@@ -201,6 +203,10 @@ export async function runImageGeneration(input: {
     if (uploadedPath) {
       const { deleteObjects } = await import("@/lib/storage-upload.server");
       await deleteObjects([uploadedPath]).catch(() => {});
+    }
+    if (uploadedMediaId) {
+      const { adminDeleteDoc } = await import("@/lib/firebase-admin.server");
+      await adminDeleteDoc(`mediaObjects/${uploadedMediaId}`).catch(() => {});
     }
     if (chargedCredits > 0) {
       await refundCredits({
