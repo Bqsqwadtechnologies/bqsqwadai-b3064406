@@ -169,11 +169,11 @@ export const adminAuthMediaUpload = createServerFn({ method: "POST" })
     size: z.number().int().positive().max(200 * 1024 * 1024),
   }).parse(d))
   .handler(async ({ data }) => {
-    await adminGate(data.idToken);
+    const who = await adminGate(data.idToken);
     const ext = data.contentType.split("/")[1].replace("quicktime", "mov").replace("jpeg", "jpg");
     const bucket = data.kind === "poster" ? "photo" : "files";
     const folder = data.kind === "poster" ? "images" : "files";
-    const path = `supabase/${bucket}/users/${(await adminGate(data.idToken)).uid}/${folder}/branding-auth/${data.kind}-${Date.now()}.${ext}`;
+    const path = `supabase/${bucket}/users/${who.uid}/${folder}/branding-auth/${data.kind}-${Date.now()}.${ext}`;
     const up = await import("./storage-upload.server");
     const studio = await import("./studio.server");
     return { uploadUrl: await up.createSignedUploadUrl(path), fileUrl: await studio.fileLink(path, `auth-${data.kind}.${ext}`) };
