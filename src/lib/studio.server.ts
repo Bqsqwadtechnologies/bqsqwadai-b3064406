@@ -2,7 +2,7 @@
  * AI Studio server engine: generation, file storage and history.
  */
 import { generateText } from "ai";
-import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
+import { adminDeleteDoc, adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import { newId, spendCredits, verifyCredits } from "@/lib/credits.server";
 import { resolveChatModel } from "@/lib/ai-gateway.server";
 
@@ -105,7 +105,7 @@ export async function uploadGeneratedFile(input: {
   contentType: string;
   bytes: Uint8Array;
   sourcePlatform?: "web" | "android";
-}): Promise<{ url: string; path: string }> {
+}): Promise<{ url: string; path: string; generationId: string }> {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(input.uid)) throw new Error("Invalid authenticated owner.");
   const safeName = input.fileName.replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 90) || "file";
   const bucket = input.contentType.startsWith("image/") ? "photo" : "files";
@@ -125,7 +125,7 @@ export async function uploadGeneratedFile(input: {
     await deleteStoredObjects([path]).catch(() => {});
     throw new Error("Generated media metadata could not be saved securely.");
   }
-  return { url: await fileLink(path, safeName), path };
+  return { url: await fileLink(path, safeName), path, generationId };
 }
 
 /* -------------------------------------------------------------------------- */
