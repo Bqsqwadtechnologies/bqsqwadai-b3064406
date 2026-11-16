@@ -102,19 +102,21 @@ export async function runImageGeneration(input: {
   await enforceRateLimit(`studio-${tier.featureId}`, uid, 20, 60_000);
   const dailyIncluded = await enforceFreeDailyGeneration(uid, "imageGenerations");
   const included = dailyIncluded || await planIncludesUsage(uid, tier.featureId);
-  // Tiny preflight hold only; final image cost is settled from actual provider tokens.
-  const fixedPrice = 0.00001;
   const requestId = newId();
-  let reserved = 0;
-  let credits = 0;
-  let bytes: Uint8Array;
+  const preflightHold = 0.00001;
+  let chargedCredits = 0;
+  let uploadedPath: string | null = null;
+
   if (!included && balance.plan !== "admin") {
-    await spendCredits({ uid, feature: `${tier.featureId}.reserve`, credits: fixedPrice, requestId, type: "usage", note: "Image generation reservation" });
-    reserved = fixedPrice;
+    await spendCredits({
+      uid, feature: `${tier.featureId}.reserve`, credits: preflightHold,
+      requestId, type: "usage", note: "Image generation reservation",
+    });
+    chargedCredits = preflightHold;
   }
+
   try {
     const generated = await generateImageBytes(input.prompt, input.quality, input.attachments ?? []);
-    bytes = generated.bytes;
     const measured = await priceProviderTokens({
       model: "gpt-image-2.5-sunburst",
       provider: "openai",
@@ -130,44 +132,85 @@ export async function runImageGeneration(input: {
         generated.usage.inputTokens + generated.usage.outputTokens <= 0) {
       throw new Error("Image provider token usage is missing; refusing an unmetered generation.");
     }
+
     if (!included && balance.plan !== "admin") {
-      if (measuredCredits > reserved) {
-        const additional = measuredCredits - reserved;
-        await spendCredits({ uid, feature: `${tier.featureId}.token_usage`, credits: additional, requestId, type: "usage", note: "Image generation measured token usage" });
-      } else if (reserved > measuredCredits) {
-        await refundCredits({ uid, credits: reserved - measuredCredits, feature: tier.featureId, reference: requestId, note: "Image generation reservation adjusted to measured token usage" });
+      if (measuredCredits > chargedCredits) {
+        const additional = measuredCredits - chargedCredits;
+        await spendCredits({
+          uid, feature: `${tier.featureId}.token_usage`, credits: additional,
+          requestId, type: "usage", note: "Image generation measured token usage",
+        });
+        chargedCredits = measuredCredits;
+      } else if (chargedCredits > measuredCredits) {
+        const adjustment = chargedCredits - measuredCredits;
+        await refundCredits({
+          uid, credits: adjustment, feature: tier.featureId, reference: requestId,
+          note: "Image generation reservation adjusted to measured token usage",
+        });
+        chargedCredits = measuredCredits;
       }
+    } else {
+      chargedCredits = 0;
     }
-    credits = included || balance.plan === "admin" ? 0 : measuredCredits;
-    reserved = 0;
-    await recordProviderUsage({ uid, requestId, feature: tier.featureId, inputTokens: generated.usage.inputTokens, outputTokens: generated.usage.outputTokens, cachedInputTokens: 0, model: "gpt-image-2.5-sunburst", provider: "openai", estimatedApiCostUsd: measured.providerCostUsd, creditsCharged: credits, creditsBefore: balance.total, creditsAfter: (await getBalance(uid)).total, freeRequest: included, adminBypass: balance.plan === "admin", status: "completed", platform: "web", source: "web", usageReported: true, costReported: true });
+
+    const fileName = `${slugify(input.prompt)}-${input.quality}.png`;
+    const stored = await uploadGeneratedFile({
+      uid, fileName, contentType: "image/png", bytes: generated.bytes, sourcePlatform: "web",
+    });
+    uploadedPath = stored.path;
+
+    const record = await recordGeneration(uid, {
+      kind: "image",
+      title: input.prompt.slice(0, 90),
+      prompt: input.prompt,
+      url: stored.url,
+      fileName,
+      contentType: "image/png",
+      sizeBytes: generated.bytes.length,
+      credits: chargedCredits,
+      option: tier.label,
+    });
+
+    // Usage analytics must never claim a generation completed before the
+    // private object and the durable chat/history record both exist.
+    await recordProviderUsage({
+      uid, requestId, feature: tier.featureId,
+      inputTokens: generated.usage.inputTokens,
+      outputTokens: generated.usage.outputTokens,
+      cachedInputTokens: 0,
+      model: "gpt-image-2.5-sunburst",
+      provider: "openai",
+      estimatedApiCostUsd: measured.providerCostUsd,
+      creditsCharged: chargedCredits,
+      creditsBefore: balance.total,
+      creditsAfter: (await getBalance(uid)).total,
+      freeRequest: included,
+      adminBypass: balance.plan === "admin",
+      status: "completed",
+      platform: "web",
+      source: "web",
+      usageReported: true,
+      costReported: true,
+    }).catch(() => {
+      console.error("image_generation_usage_record_failed");
+    });
+
+    chargedCredits = 0;
+    return record;
   } catch (error) {
-    if (reserved > 0) await refundCredits({ uid, credits: reserved, feature: tier.featureId, reference: requestId, note: "Image failed; reservation returned" });
-    if (dailyIncluded) await (await import("@/lib/credits.server")).refundDailyFreeCredit({ uid, feature: tier.featureId });
-    throw error;
-  }
-  try {
-  const fileName = `${slugify(input.prompt)}-${input.quality}.png`;
-  const { url } = await uploadGeneratedFile({
-    uid,
-    fileName,
-    contentType: "image/png",
-    bytes,
-  });
-  return recordGeneration(uid, {
-    kind: "image",
-    title: input.prompt.slice(0, 90),
-    prompt: input.prompt,
-    url,
-    fileName,
-    contentType: "image/png",
-    sizeBytes: bytes.length,
-    credits,
-    option: tier.label,
-  });
-  } catch (error) {
-    if (credits > 0) await refundCredits({ uid, credits, feature: tier.featureId, reference: requestId, note: "Image upload failed; generation charge refunded." }).catch(() => {});
-    if (dailyIncluded) await (await import("@/lib/credits.server")).refundDailyFreeCredit({ uid, feature: tier.featureId }).catch(() => {});
+    if (uploadedPath) {
+      const { deleteObjects } = await import("@/lib/storage-upload.server");
+      await deleteObjects([uploadedPath]).catch(() => {});
+    }
+    if (chargedCredits > 0) {
+      await refundCredits({
+        uid, credits: chargedCredits, feature: tier.featureId, reference: requestId,
+        note: "Image generation failed before its result was saved; reservation returned.",
+      }).catch(() => {});
+    }
+    if (dailyIncluded) {
+      await (await import("@/lib/credits.server")).refundDailyFreeCredit({ uid, feature: tier.featureId }).catch(() => {});
+    }
     throw error;
   }
 }
