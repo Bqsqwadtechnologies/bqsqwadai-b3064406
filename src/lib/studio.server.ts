@@ -370,7 +370,7 @@ export async function generateImageBytes(
   }
   const json = (await res.json()) as {
     data?: Array<{ b64_json?: string }>;
-    usage?: { input_tokens?: number; output_tokens?: number; input_tokens_details?: { text_tokens?: number; image_tokens?: number }; output_tokens_details?: { image_tokens?: number } };
+    usage?: Record<string, unknown>;
     error?: { message?: string };
   };
   const b64 = json.data?.[0]?.b64_json;
@@ -382,18 +382,28 @@ export async function generateImageBytes(
   }
   // GPT Image 2.5 usage may be absent on the Images API. Use only actual
   // provider-reported counts; never estimate tokens from prompt or file size.
-  const usage = json.usage;
-  const totalInputTokens = Number(usage?.input_tokens || 0);
-  const imageTokens = Number(usage?.input_tokens_details?.image_tokens || 0);
-  const totalOutputTokens = Number(usage?.output_tokens || 0);
-  const outputImageTokens = Number(usage?.output_tokens_details?.image_tokens ?? totalOutputTokens);
+  const usage = json.usage ?? {};
+  const inputDetails = (usage.input_tokens_details ?? usage.inputTokensDetails ?? usage.prompt_tokens_details ?? {}) as Record<string, unknown>;
+  const outputDetails = (usage.output_tokens_details ?? usage.outputTokensDetails ?? usage.completion_tokens_details ?? {}) as Record<string, unknown>;
+  const nonNegative = (value: unknown): number => {
+    const parsed = Number(value ?? 0);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  };
+  const inputImageTokens = nonNegative(inputDetails.image_tokens ?? inputDetails.imageTokens ?? usage.input_image_tokens ?? usage.inputImageTokens);
+  const inputTextTokens = nonNegative(inputDetails.text_tokens ?? inputDetails.textTokens ?? usage.input_text_tokens ?? usage.inputTextTokens);
+  const rawInputTokens = nonNegative(usage.input_tokens ?? usage.inputTokens ?? usage.prompt_tokens ?? usage.promptTokens);
+  const inputTokens = rawInputTokens || inputImageTokens + inputTextTokens;
+  const outputImageTokens = nonNegative(outputDetails.image_tokens ?? outputDetails.imageTokens ?? usage.output_image_tokens ?? usage.outputImageTokens);
+  const outputTextTokens = nonNegative(outputDetails.text_tokens ?? outputDetails.textTokens ?? usage.output_text_tokens ?? usage.outputTextTokens);
+  const rawOutputTokens = nonNegative(usage.output_tokens ?? usage.outputTokens ?? usage.completion_tokens ?? usage.completionTokens);
+  const outputTokens = rawOutputTokens || outputImageTokens + outputTextTokens;
   return {
     bytes: base64ToBytes(b64),
     usage: {
-      inputTokens: Number.isFinite(totalInputTokens) ? Math.max(0, totalInputTokens) : 0,
-      inputImageTokens: Number.isFinite(imageTokens) ? Math.max(0, imageTokens) : 0,
-      outputTokens: Number.isFinite(totalOutputTokens) ? Math.max(0, totalOutputTokens) : 0,
-      outputImageTokens: Number.isFinite(outputImageTokens) ? Math.max(0, outputImageTokens) : 0,
+      inputTokens,
+      inputImageTokens,
+      outputTokens,
+      outputImageTokens: outputImageTokens || outputTokens,
     },
   };
 }
