@@ -397,8 +397,15 @@ export async function generateImageBytes(
   const outputTextTokens = nonNegative(outputDetails.text_tokens ?? outputDetails.textTokens ?? usage.output_text_tokens ?? usage.outputTextTokens);
   const rawOutputTokens = nonNegative(usage.output_tokens ?? usage.outputTokens ?? usage.completion_tokens ?? usage.completionTokens);
   const outputTokens = rawOutputTokens || outputImageTokens + outputTextTokens;
+  const imageBytes = base64ToBytes(b64);
+  // Refuse SVG/XML or provider text disguised as a PNG download.
+  const isPng = imageBytes.length >= 8 &&
+    imageBytes[0] === 0x89 && imageBytes[1] === 0x50 && imageBytes[2] === 0x4e &&
+    imageBytes[3] === 0x47 && imageBytes[4] === 0x0d && imageBytes[5] === 0x0a &&
+    imageBytes[6] === 0x1a && imageBytes[7] === 0x0a;
+  if (!isPng) throw new Error("The image provider returned an unsupported image format. No broken file was saved or charged.");
   return {
-    bytes: base64ToBytes(b64),
+    bytes: imageBytes,
     usage: {
       inputTokens,
       inputImageTokens,
