@@ -20,7 +20,6 @@ import { Input } from "@/components/ui/input";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { generateStudioImage } from "@/lib/studio.functions";
 import { saveMyMessageFeedback } from "@/lib/feedback.functions";
-import { TransparentLogo } from "@/components/TransparentLogo";
 
 export type GeneratedImageState = {
   /** "pending" while the tool is still running, "ready" once a real URL exists. */
@@ -63,7 +62,6 @@ async function toDataUrl(url: string): Promise<string> {
  */
 export function GeneratedImage({ status, url, prompt, error, messageId, chatId }: Props) {
   const [loaded, setLoaded] = useState(false);
-  const [transparentLogoData, setTransparentLogoData] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [current, setCurrent] = useState<string | undefined>(url);
   const [currentPrompt, setCurrentPrompt] = useState<string | undefined>(prompt);
@@ -285,20 +283,9 @@ export function GeneratedImage({ status, url, prompt, error, messageId, chatId }
         )}
         {(!showImage || !loaded) && (
           <div className="absolute inset-0 bg-black/20" aria-label="Image preview is being prepared">
-            <TransparentLogo
-              width={40}
-              height={40}
-              alt=""
-              style={{ display: "none" }}
-              onReady={setTransparentLogoData}
-            />
-            {transparentLogoData && (
-              <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                <image href={transparentLogoData} x="-10" y="-10" width="20" height="20" preserveAspectRatio="xMidYMid meet">
-                  <animateMotion dur="2.6s" repeatCount="indefinite" rotate="auto" path="M 10 10 H 90 V 90 H 10 Z" />
-                </image>
-              </svg>
-            )}
+            <div className="absolute inset-0 grid place-items-center" aria-hidden="true">
+              <span className="size-7 animate-spin rounded-full border-2 border-white/20 border-t-white/80" />
+            </div>
           </div>
         )}
         {showImage && loaded && (
