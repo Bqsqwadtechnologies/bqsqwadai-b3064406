@@ -9,7 +9,7 @@
  *  - companion        → the EXISTING Loneliness AI companion section
  *  - learning         → the EXISTING Learning section (no learning mode is ever
  *    created inside general chat or the companion)
- *  - studio image/music → the existing creative tools, paid from the main credit wallet
+ *  - studio image → the existing creative tools, paid from the main credit wallet
  *  - normal chat      → nothing to route; the model answers
  *
  * This module only classifies text. Entitlements and credits are checked by the
@@ -23,7 +23,7 @@ export type RouteKind =
   | "general"
   | "learning"
   | "studio_image"
-  | "studio_music";
+;
 
 export type RequestRoute = {
   kind: RouteKind;
@@ -97,12 +97,6 @@ export function routeRequest(
       reason: "That belongs with your AI companion — it has its own space and its own plan.",
     };
   }
-  if (match(MUSIC_PATTERNS, text)) {
-    return {
-      kind: "studio_music",
-      reason: "Music generation runs in the AI Studio and is paid from your main credits.",
-    };
-  }
   if (match(IMAGE_EDIT_PATTERNS, text)) {
     return {
       kind: "studio_image",
@@ -126,6 +120,5 @@ export function routeRequest(
 
 /** Rough minimum credit cost used only to warn before opening the Studio. */
 export const ROUTE_MIN_CREDITS: Partial<Record<RouteKind, number>> = {
-  studio_music: 15,
   studio_image: 10,
 };
