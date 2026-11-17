@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Download, ExternalLink, FileText, Image as ImageIcon, Share2 } from "lucide-react";
+import { Download, ExternalLink, FileText, Image as ImageIcon, Music2, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 type FilePart = {
@@ -28,8 +28,9 @@ export function GeneratedFileCard({ part }: { part: FilePart }) {
   const name = String(part.filename || part.name || "Generated file").slice(0, 180);
   const mime = String(part.mediaType || "").toLowerCase();
   const image = mime.startsWith("image/");
+  const audio = mime.startsWith("audio/") || /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(name);
   const pdf = mime === "application/pdf" || name.toLowerCase().endsWith(".pdf");
-  const icon = image ? <ImageIcon className="size-5" /> : <FileText className="size-5" />;
+  const icon = image ? <ImageIcon className="size-5" /> : audio ? <Music2 className="size-5" /> : <FileText className="size-5" />;
 
   const share = async () => {
     if (!url) return;
@@ -55,14 +56,16 @@ export function GeneratedFileCard({ part }: { part: FilePart }) {
           </a>
         )}
       </div>
+      {image && url && <img src={url} alt={name} loading="lazy" className="mt-3 max-h-[32rem] w-full rounded-lg border border-border/60 object-contain" />}
+      {audio && url && <audio src={url} controls preload="metadata" className="mt-3 w-full" />}
       <div className="mt-2 flex flex-wrap gap-2">
-        {(image || pdf) && url && <Button size="sm" variant="outline" onClick={() => setPreviewOpen((value) => !value)}>{previewOpen ? "Hide preview" : "Preview"}</Button>}
+        {pdf && url && <Button size="sm" variant="outline" onClick={() => setPreviewOpen((value) => !value)}>{previewOpen ? "Hide preview" : "Preview"}</Button>}
         <Button size="sm" variant="ghost" onClick={() => void share()} disabled={!url}><Share2 className="mr-1 size-3" /> Share</Button>
         {url && !url.startsWith("data:") && <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"><ExternalLink className="size-3" /> Open</a>}
       </div>
       {previewOpen && url && (
         <div className="mt-3 overflow-hidden rounded-lg border border-border/60">
-          {image ? <img src={url} alt={name} className="max-h-[28rem] w-full object-contain" /> : <iframe src={url} title={name} className="h-[28rem] w-full bg-white" />}
+          <iframe src={url} title={name} className="h-[28rem] w-full bg-white" />
         </div>
       )}
     </article>
