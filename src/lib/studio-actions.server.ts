@@ -8,7 +8,6 @@ import { enforceRateLimit } from "@/lib/guard.server";
 import {
   buildResume,
   chargeFeature,
-  composeMusic,
   DOC_FORMATS,
   generateImageBytes,
   IMAGE_QUALITY,
@@ -590,7 +589,6 @@ import {
   videoEditInstruction,
   type EditImageOperation,
   type EditVideoOperation,
-  type MusicMode,
 } from "@/lib/studio.server";
 
 export async function runImageEdit(input: {
@@ -992,71 +990,6 @@ export async function runVideoJobCheck(input: { idToken: string; jobId: string }
     hasAudio,
     notice,
   };
-}
-
-/* -------------------------------------------------------------------------- */
-/* AI Music Studio                                                           */
-/* -------------------------------------------------------------------------- */
-
-export async function runMusicStudio(input: {
-  idToken: string;
-  prompt: string;
-  mode: MusicMode;
-  seconds: number;
-  quality: QualityLevel;
-  attachments?: StudioAttachment[];
-}): Promise<GenerationRecord> {
-  const uid = await requireUid(input.idToken);
-  const { listGenerationRules } = await import("@/lib/token-pricing.server");
-  const musicRule = (await listGenerationRules()).find((row) => row.operation === "music.render" && row.status === "active");
-  if (!musicRule || !["second", "minute"].includes(musicRule.unit)) {
-    throw new Error("Configure music.render as a per-second or per-minute rule in Admin Live Credit Pricing.");
-  }
-  const { featurePrice } = await import("@/lib/feature-pricing.server");
-  const credits = await featurePrice("music_render", input.seconds);
-  // Server-side abuse guard: music renders are expensive, so cap bursts per user.
-  await enforceRateLimit("studio-music", uid, 12, 5 * 60_000);
-  await spendCredits({
-    uid,
-    feature: `music-${input.quality}`,
-    credits,
-    note: `Music studio (${input.mode}) — Admin Live Credit Pricing ${musicRule.id}:v${musicRule.version}`,
-    metadata: { pricingSource: "Admin Live Credit Pricing", pricingRuleId: musicRule.id, pricingRuleVersion: musicRule.version, seconds: input.seconds },
-  });
-  try {
-    const source = await readAttachments(
-      input.attachments,
-      "Describe the musical style, mood, tempo and instruments suggested by these files.",
-    );
-    const { spec, bytes, detail } = await generateMusicBytes({
-      prompt: source ? `${input.prompt}\n\nReference material:\n${source}` : input.prompt,
-      seconds: input.seconds,
-      mode: input.mode,
-    });
-    const fileName = `${slugify(spec.title || input.prompt)}.wav`;
-    const { url } = await uploadGeneratedFile({ uid, fileName, contentType: "audio/wav", bytes });
-    return recordGeneration(uid, {
-      kind: "music",
-      title: spec.title || input.prompt.slice(0, 90),
-      prompt: input.prompt,
-      url,
-      fileName,
-      contentType: "audio/wav",
-      sizeBytes: bytes.length,
-      credits,
-      option:
-        `${input.mode} · ${Math.round(spec.tempo || 96)} BPM · ${detail.seconds}s · ` +
-        `${detail.vocals ? "vocal" : "instrumental"} · ${QUALITY_LABEL[input.quality]}`,
-    });
-  } catch (error) {
-    await refundCredits({
-      uid,
-      credits,
-      feature: `music-${input.quality}`,
-      note: "Music generation failed — refunded automatically.",
-    });
-    throw error;
-  }
 }
 
 /* -------------------------------------------------------------------------- */
