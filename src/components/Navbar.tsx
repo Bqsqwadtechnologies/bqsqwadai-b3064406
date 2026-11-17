@@ -11,6 +11,7 @@ import {
 import { AppMenu } from "@/components/AppMenu";
 import { useAuth } from "@/lib/auth-context";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
+import { LogoLink } from "@/components/Logo";
 
 /** Kept short on purpose: these fit one row on desktop without wrapping. */
 const links = [
@@ -49,9 +50,7 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-50 border-b border-border/70 bg-background/85 shadow-[0_8px_30px_-24px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
       <nav className="mx-auto flex h-[4.25rem] max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
-        <Link to="/" className="shrink-0 font-display text-base font-bold tracking-tight sm:text-lg">
-          BQ <span className="text-gradient">Sqwad AI</span>
-        </Link>
+        <LogoLink size="sm" className="shrink-0" />
 
         <div className="hidden items-center gap-0.5 md:flex lg:gap-1">
           {links.map((l) => (
