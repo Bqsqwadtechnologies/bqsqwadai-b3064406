@@ -48,7 +48,7 @@ export function Layout({ children, bare = false }: { children: ReactNode; bare?:
         if (parsed.href.toLowerCase() === configuredLogo.href.toLowerCase()) return true;
       }
       const fileName = decodeURIComponent(parsed.pathname.split("/").pop() || "").toLowerCase();
-      return /(?:^|[-_.])(?:bq[-_]?logo|logo|icon(?:[-_]\\d+)?|favicon|apple-touch-icon)(?:[-_.]|$)/i.test(fileName);
+      return /(?:^|[-_.])(?:bq[-_]?logo|logo|icon(?:[-_]\d+)?|favicon|apple-touch-icon)(?:[-_.]|$)/i.test(fileName);
     } catch {
       return false;
     }
