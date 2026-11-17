@@ -19,6 +19,7 @@ import { Message, MessageContent, MessageResponse, MessageToolbar } from "@/comp
 import { LogoMark } from "@/components/Logo";
 import { BqLoader } from "@/components/BqLoader";
 import { GeneratedFileCard } from "@/components/chat/GeneratedFileCard";
+import { GeneratedImage, toGeneratedImageState } from "@/components/chat/GeneratedImage";
 import { AddToProjectDialog } from "@/components/chat/AddToProjectDialog";
 import { Button } from "@/components/ui/button";
 import { DictationBar } from "@/components/chat/DictationBar";
@@ -352,6 +353,17 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                   {text ? <MessageResponse>{text}</MessageResponse> : null}
                   {(m.parts as any[] | undefined)?.filter((part) => part.type === "file").map((part, index) => (
                     <GeneratedFileCard key={String(part.url || part.filename || index)} part={part} />
+                  ))}
+                  {(m.parts as any[] | undefined)?.filter((part) =>
+                    part?.type === "tool-generate_image" ||
+                    (part?.type === "dynamic-tool" && part?.toolName === "generate_image")
+                  ).map((part, index) => (
+                    <GeneratedImage
+                      key={String(part.toolCallId || part.id || index)}
+                      {...toGeneratedImageState(part)}
+                      messageId={m.id}
+                      chatId={chatId}
+                    />
                   ))}
                 </MessageContent>
                 {isLiveAssistant ? <BqLoader size={16} className="mb-1" label="BQ Sqwad AI is responding" /> : null}
