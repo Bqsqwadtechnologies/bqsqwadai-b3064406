@@ -220,6 +220,9 @@ export const Route = createFileRoute("/api/chat")({
               .trim();
           
           let routingText = clampAssistantInput(rawText);
+          // Explicit image requests must use the real image pipeline, not return SVG/source code.
+          const wantsImageGeneration = /\b(?:generate|create|draw|make|design|render|paint|produce)\b[\s\S]{0,100}\b(?:image|picture|photo|illustration|artwork|poster|logo|wallpaper|graphic)\b/i.test(routingText) ||
+            /\b(?:image|picture|photo|illustration|artwork|poster|logo|wallpaper|graphic)\b[\s\S]{0,100}\b(?:generate|create|draw|make|design|render|paint)\b/i.test(routingText);
           const hasAttachments = (routingProbe?.parts.some((p: any) => p.type === "file") || safeAttachments.length > 0) ?? false;
 
 
@@ -829,6 +832,7 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
               messages: modelMessages,
               maxOutputTokens: aiModelConfig.metering.maxOutputTokens,
               tools: { web_search: webSearch, generate_image: generateImage, generate_pdf: generatePdf, ...(chatContext.memoryEnabled ? { remember_fact: rememberFact } : {}), ...connectorTools },
+              ...(wantsImageGeneration ? { toolChoice: { type: "tool" as const, toolName: "generate_image" as const } } : {}),
 
               onStepStart: (event) => {
                 const label = ((event as { stepNumber?: number }).stepNumber ?? 0) > 0 ? "Using connected tools" : "Generating response";
