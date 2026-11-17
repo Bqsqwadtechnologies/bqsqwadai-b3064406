@@ -22,7 +22,6 @@ const DESTINATIONS: Record<RequestRoute["kind"], Destination> = {
   general: { to: "/chat", label: "Open main chat", title: "BQ Sqwad AI chat" },
   learning: { to: "/learning", label: "Open Learning", title: "Learning" },
   studio_image: { to: "/studio", label: "Open AI Studio", title: "AI Studio — image" },
-  studio_music: { to: "/studio", label: "Open AI Studio", title: "AI Studio — music" },
 };
 
 export function RequestRouteCard({ route }: { route: RequestRoute }) {
