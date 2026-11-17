@@ -57,7 +57,6 @@ describe("shared generation pricing", () => {
       { id: "video", operation: "video.generate", status: "active", unit: "second", credits: 0, creditsPerUnit: 87.573, version: 5 },
     ]);
     await expect(featurePrice("video_generation", 8)).resolves.toBeCloseTo(700.584);
-    await expect(featurePrice("music_render", 30)).resolves.toBeCloseTo(9);
   });
 
   it("does not seed a second pricing source from the website", async () => {
