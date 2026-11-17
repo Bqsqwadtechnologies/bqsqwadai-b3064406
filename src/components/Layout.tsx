@@ -12,6 +12,7 @@ export function Layout({ children, bare = false }: { children: ReactNode; bare?:
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const isChatRoute = pathname === "/chat" || pathname.startsWith("/chat/");
   const [sharedChatBackground, setSharedChatBackground] = useState<string | null>(null);
+  const [brandLogoUrl, setBrandLogoUrl] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -19,8 +20,10 @@ export function Layout({ children, bare = false }: { children: ReactNode; bare?:
       try {
         const response = await fetch("/api/public/app-config", { cache: "no-store" });
         if (!response.ok) return;
-        const config = await response.json() as { chatBackgroundUrl?: string | null };
-        if (active) setSharedChatBackground(typeof config.chatBackgroundUrl === "string" && config.chatBackgroundUrl.startsWith("https://") ? config.chatBackgroundUrl : null);
+        const config = await response.json() as { chatBackgroundUrl?: string | null; logoUrl?: string | null };
+        if (!active) return;
+        setSharedChatBackground(typeof config.chatBackgroundUrl === "string" && config.chatBackgroundUrl.startsWith("https://") ? config.chatBackgroundUrl : null);
+        setBrandLogoUrl(typeof config.logoUrl === "string" && config.logoUrl.startsWith("https://") ? config.logoUrl : null);
       } catch {
         // A network outage should not remove the user's saved appearance.
       }
@@ -34,7 +37,25 @@ export function Layout({ children, bare = false }: { children: ReactNode; bare?:
   // The shared admin background is the fallback for accounts without a personal image.
   // Chat backgrounds belong only to Main Chat. Never pin a chat wallpaper/logo
   // behind the entire public site, account pages, or workspace routes.
-  const effectiveWallpaper = isChatRoute ? (theme.wallpaper || sharedChatBackground) : null;
+  const isBrandLogoBackground = (candidate: string | null | undefined) => {
+    if (!candidate) return false;
+    try {
+      const parsed = new URL(candidate, "https://bqsqwadai.com");
+      parsed.search = "";
+      if (brandLogoUrl) {
+        const configuredLogo = new URL(brandLogoUrl, "https://bqsqwadai.com");
+        configuredLogo.search = "";
+        if (parsed.href.toLowerCase() === configuredLogo.href.toLowerCase()) return true;
+      }
+      const fileName = decodeURIComponent(parsed.pathname.split("/").pop() || "").toLowerCase();
+      return /(?:^|[-_.])(?:bq[-_]?logo|logo|icon(?:[-_]\\d+)?|favicon|apple-touch-icon)(?:[-_.]|$)/i.test(fileName);
+    } catch {
+      return false;
+    }
+  };
+  const personalWallpaper = isBrandLogoBackground(theme.wallpaper) ? null : theme.wallpaper;
+  const sharedWallpaper = isChatRoute && !isBrandLogoBackground(sharedChatBackground) ? sharedChatBackground : null;
+  const effectiveWallpaper = personalWallpaper || sharedWallpaper;
 
   const wallpaperLayer = effectiveWallpaper ? (
     <>
