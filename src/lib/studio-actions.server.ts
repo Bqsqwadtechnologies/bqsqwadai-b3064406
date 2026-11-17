@@ -270,14 +270,11 @@ export async function runVideoCheck(input: {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Music                                                                      */
+/* PDF                                                                        */
 /* -------------------------------------------------------------------------- */
 
-export async function runMusicGeneration(input: {
+export async function runPdfGeneration(input: {
   idToken: string;
-  prompt: string;
-  attachments?: StudioAttachment[];
-}): Promise<GenerationRecord> {
   const uid = await requireUid(input.idToken);
   const balance = await getBalance(uid);
   const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
@@ -536,7 +533,6 @@ export async function runPrices(): Promise<Record<string, number>> {
     ["image-basic", "image_generation"],
     ["image-hd", "image_generation"],
     ["image-4k", "image_generation"],
-    ["music", "music"],
     ["pdf", "pdf"],
     ["resume", "resume"],
     ["social-post", "file_generation"],
@@ -564,11 +560,6 @@ export async function runPrices(): Promise<Record<string, number>> {
     out["video-hd"] = perSecond;
     out["video-4k"] = perSecond;
   }
-  const musicRender = rules.filter((rule) => rule.operation === "music.render" && rule.status === "active")
-    .sort((a, b) => b.version - a.version)[0];
-  if (musicRender && ["second", "minute"].includes(musicRender.unit)) {
-    out["music-render-per-second"] = musicRender.unit === "second" ? musicRender.creditsPerUnit : musicRender.creditsPerUnit / 60;
-  }
   return out;
 }
 /* -------------------------------------------------------------------------- */
@@ -576,7 +567,6 @@ export async function runPrices(): Promise<Record<string, number>> {
 /* -------------------------------------------------------------------------- */
 
 import {
-  musicRate,
   videoEditRate,
   timedCost,
   QUALITY_LABEL,
@@ -584,7 +574,6 @@ import {
 } from "@/lib/quality-pricing";
 import {
   editImageBytes,
-  generateMusicBytes,
   qualityLabel,
   videoEditInstruction,
   type EditImageOperation,
