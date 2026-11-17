@@ -31,9 +31,9 @@ export function LogoMark({
 
 export function LogoLink({ showText = true, size = "sm", className }: { showText?: boolean; size?: keyof typeof sizes; className?: string }) {
   return (
-    <Link to="/" className={cn("flex items-center gap-2.5", className)}>
+    <Link to="/" aria-label="BQ Sqwad AI home" className={cn("flex items-center gap-2.5", className)}>
       <LogoMark size={size} />
-      {showText && <span className="font-display text-base font-bold tracking-tight sm:text-lg">BQ <span className="text-gradient">Sqwad AI</span></span>}
+      {showText && <span className="whitespace-nowrap font-display text-base font-bold tracking-tight text-foreground sm:text-lg">BQ Sqwad AI</span>}
     </Link>
   );
 }

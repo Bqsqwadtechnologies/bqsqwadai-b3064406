@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Layout } from "@/components/Layout";
 import { LogoMark } from "@/components/Logo";
-import { features, plans, faqs } from "@/lib/site-data";
+import { features, faqs } from "@/lib/site-data";
 import { canonical, publicPageMeta, SITE_URL } from "@/lib/seo";
 import heroBg from "@/assets/hero-bg.jpg";
 
@@ -99,19 +99,6 @@ function Home() {
             <article className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm"><p className="text-xs font-bold uppercase tracking-widest text-blue-700">For teams</p><h3 className="mt-3 text-xl font-bold text-slate-950">Business AI that supports customers</h3><p className="mt-3 text-sm leading-7 text-slate-600">Build an assistant around your business information and support customer conversations across connected channels.</p><Link to="/business" className="mt-5 inline-flex font-semibold text-blue-700 hover:underline">Discover Business AI <ArrowRight className="ml-2 size-4" /></Link></article>
             <article className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm"><p className="text-xs font-bold uppercase tracking-widest text-blue-700">For churches</p><h3 className="mt-3 text-xl font-bold text-slate-950">Church Studio</h3><p className="mt-3 text-sm leading-7 text-slate-600">Tools to support service production with captions, Bible verses, lower thirds and service running orders.</p><Link to="/organization" className="mt-5 inline-flex font-semibold text-blue-700 hover:underline">Explore organization tools <ArrowRight className="ml-2 size-4" /></Link></article>
           </div>
-        </section>
-
-        <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-20">
-          <div className="mx-auto max-w-2xl text-center"><p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Plans and pricing</p><h2 className="mt-3 text-3xl font-extrabold text-slate-950 sm:text-4xl">Start free. Choose what fits.</h2><p className="mt-4 text-slate-600">Review the available plans and credit options before you buy.</p></div>
-          <div className="mt-10 grid gap-5 lg:grid-cols-3">
-            {plans.map((plan) => <article key={plan.name} className={`rounded-2xl border p-7 ${plan.featured ? "border-blue-500 bg-blue-50 shadow-lg shadow-blue-100" : "border-slate-200 bg-white shadow-sm"}`}>
-              <h3 className="text-lg font-bold text-slate-950">{plan.name}</h3><p className="mt-2 text-sm text-slate-600">{plan.description}</p>
-              <p className="mt-6 text-4xl font-black text-slate-950">{plan.price}<span className="ml-2 text-sm font-medium text-slate-500">{plan.period}</span></p>
-              <ul className="mt-6 space-y-3">{plan.features.map((item) => <li key={item} className="flex gap-2 text-sm text-slate-700"><Check className="size-4 shrink-0 text-blue-700" />{item}</li>)}</ul>
-              <Button asChild className="mt-8 w-full bg-blue-700 text-white hover:bg-blue-800"><Link to="/pricing">{plan.cta}</Link></Button>
-            </article>)}
-          </div>
-          <p className="mt-5 text-center text-xs text-slate-500">Displayed plan summaries are introductory. Confirm current prices and included usage on the pricing page.</p>
         </section>
 
         <section className="border-y border-slate-200 bg-slate-50">
