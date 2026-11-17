@@ -52,7 +52,7 @@ describe("shared generation pricing", () => {
     await expect(featurePrice("file_generation_csv", 1)).resolves.toBeCloseTo(0.15);
   });
 
-  it("calculates per-second and per-minute charges from the live rule", async () => {
+  it("calculates per-second charges from the live rule", async () => {
     mocks.listRules.mockResolvedValue([
       { id: "video", operation: "video.generate", status: "active", unit: "second", credits: 0, creditsPerUnit: 87.573, version: 5 },
     ]);
