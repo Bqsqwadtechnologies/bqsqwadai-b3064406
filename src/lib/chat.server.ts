@@ -119,8 +119,8 @@ function toSummary(id: string, row: Record<string, unknown>): ChatSummary {
     // Only show titles explicitly renamed by the user; never expose message previews.
     title: row.titleIsUserDefined === true && typeof row.title === "string"
       ? row.title
-      : "Private conversation",
-    preview: "Private conversation",
+      : "New chat",
+    preview: "Conversation",
     createdAt: (row.createdAt as string) || new Date().toISOString(),
     updatedAt: (row.updatedAt as string) || (row.createdAt as string) || new Date().toISOString(),
     pinned: row.pinned === true,
@@ -301,7 +301,7 @@ async function writeChatInner(
   }
   const now = new Date().toISOString();
   // Conversation text belongs in the transcript, not history-list metadata.
-  const preview = "Private conversation";
+  const preview = "Conversation";
   // Retain a compact extractive summary of older turns alongside the full
   // transcript. The chat endpoint can prepend it when a client sends only
   // the latest window of messages.
@@ -331,7 +331,7 @@ async function writeChatInner(
       // The first prompt is not a safe default title for a history listing.
       title: existing?.titleIsUserDefined === true && typeof existing.title === "string"
         ? existing.title
-        : "Private conversation",
+        : "New chat",
       titleIsUserDefined: existing?.titleIsUserDefined === true,
       preview,
       rollingSummary,
