@@ -275,56 +275,6 @@ export async function runVideoCheck(input: {
 
 export async function runPdfGeneration(input: {
   idToken: string;
-  const uid = await requireUid(input.idToken);
-  const balance = await getBalance(uid);
-  const allowedUploads = Math.max(1, Math.floor(balance.total / 20));
-  if ((input.attachments?.length ?? 0) > allowedUploads) {
-    throw new Error(`You can only upload ${allowedUploads} files with your current balance.`);
-  }
-
-  const credits = await chargeFeature({
-    uid,
-    featureId: "music",
-    note: "Music generation",
-  });
-  try {
-  const source = await readAttachments(
-    input.attachments,
-    "Describe the musical style, mood, tempo and instruments suggested by these files.",
-  );
-  const { spec, bytes } = await composeMusic(
-    source ? `${input.prompt}\n\nReference material:\n${source}` : input.prompt,
-  );
-  const fileName = `${slugify(spec.title || input.prompt)}.wav`;
-  const { url } = await uploadGeneratedFile({
-    uid,
-    fileName,
-    contentType: "audio/wav",
-    bytes,
-  });
-  return recordGeneration(uid, {
-    kind: "music",
-    title: spec.title || input.prompt.slice(0, 90),
-    prompt: input.prompt,
-    url,
-    fileName,
-    contentType: "audio/wav",
-    sizeBytes: bytes.length,
-    credits,
-    option: `${Math.round(spec.tempo || 96)} BPM${spec.mood ? ` · ${spec.mood}` : ""}`,
-  });
-  } catch (error) {
-    await refundCredits({ uid, credits, feature: "music", reference: newId(), note: "Music generation failed before a downloadable result was delivered." }).catch(() => {});
-    throw error;
-  }
-}
-
-/* -------------------------------------------------------------------------- */
-/* PDF                                                                        */
-/* -------------------------------------------------------------------------- */
-
-export async function runPdfGeneration(input: {
-  idToken: string;
   title: string;
   content: string;
   template: string;
