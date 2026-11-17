@@ -52,7 +52,7 @@ export async function featurePrice(name: string, units = 0, modelId?: string): P
     if (unit !== "none" && (!Number.isFinite(count) || count <= 0)) {
       throw new Error("pricing_units_required");
     }
-    const normalizedUnits = unit === "minute" && (operation === "video.generate" || operation === "music.render") ? count / 60 : count;
+    const normalizedUnits = unit === "minute" && operation === "video.generate" ? count / 60 : count;
     const generationCredits = Number(generationRule.credits) + Number(generationRule.creditsPerUnit || 0) * (unit === "none" ? 0 : normalizedUnits);
     if (Number.isFinite(generationCredits) && generationCredits >= 0) {
       return generationCredits;
