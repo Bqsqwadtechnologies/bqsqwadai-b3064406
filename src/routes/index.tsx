@@ -50,7 +50,7 @@ function Home() {
         <section className="relative isolate overflow-hidden border-b border-slate-200 bg-gradient-to-br from-white via-blue-50 to-white">
           <div className="pointer-events-none absolute -right-28 -top-28 -z-10 h-96 w-96 rounded-full bg-blue-200/50 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-40 -left-24 -z-10 h-96 w-96 rounded-full bg-sky-100 blur-3xl" />
-          <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-16 sm:px-8 sm:py-24 lg:grid-cols-[1.1fr_0.9fr] lg:py-28">
+          <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-16 sm:px-8 sm:py-24 lg:grid-cols-1 lg:py-28">
             <div className="max-w-2xl">
               <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] text-blue-700 shadow-sm">
                 <Sparkles className="size-4" /> BQ Sqwad Technologies
@@ -71,20 +71,6 @@ function Home() {
               <div className="mt-9 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-slate-600">
                 <span className="inline-flex items-center gap-2"><Check className="size-4 text-blue-700" /> Start with a free account</span>
                 <span className="inline-flex items-center gap-2"><Check className="size-4 text-blue-700" /> Use across your devices</span>
-              </div>
-            </div>
-            <div className="relative mx-auto flex w-full max-w-lg items-center justify-center">
-              <div className="absolute inset-8 rounded-[2.5rem] bg-blue-200/60 blur-3xl" />
-              <div className="relative w-full rounded-[2rem] border border-blue-100 bg-white p-7 shadow-[0_30px_90px_-35px_rgba(30,64,175,0.35)] sm:p-10">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-5">
-                  <div><p className="text-sm font-bold text-slate-900">Your AI workspace</p><p className="mt-1 text-xs text-slate-500">A smarter way to get things done</p></div>
-                  <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">BQ SQWAD AI</span>
-                </div>
-                <LogoMark size="xl" className="mx-auto my-7 h-36 w-36 sm:h-44 sm:w-44" />
-                <div className="grid grid-cols-2 gap-3">
-                  {["AI chat", "Voice", "Create", "Business AI"].map((item) => <div key={item} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-4 text-center text-sm font-semibold text-slate-700">{item}</div>)}
-                </div>
-                <p className="mt-5 text-center text-xs leading-5 text-slate-500">One connected experience for ideas, conversations and everyday work.</p>
               </div>
             </div>
           </div>
