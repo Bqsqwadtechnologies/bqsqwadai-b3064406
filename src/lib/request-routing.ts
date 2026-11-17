@@ -63,10 +63,6 @@ const ADVICE_PATTERNS = [
   /\bwhat should i do about my (life|marriage|career|family)\b/i,
 ];
 
-const MUSIC_PATTERNS = [
-  /\b(make|create|generate|compose|produce|write)\b.{0,30}\b(song|music|track|beat|melody|instrumental|jingle)\b/i,
-  /\bmusic (studio|generator)\b/i,
-];
 
 const IMAGE_EDIT_PATTERNS = [
   /\b(remove|erase|delete)\b.{0,20}\b(background|object|watermark)\b/i,
