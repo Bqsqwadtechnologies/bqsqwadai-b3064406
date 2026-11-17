@@ -3,11 +3,14 @@ import type { ReactNode } from "react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { useThemeStore } from "@/lib/theme-store";
+import { useRouterState } from "@tanstack/react-router";
 
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 
 export function Layout({ children, bare = false }: { children: ReactNode; bare?: boolean }) {
   const { theme } = useThemeStore();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const isChatRoute = pathname === "/chat" || pathname.startsWith("/chat/");
   const [sharedChatBackground, setSharedChatBackground] = useState<string | null>(null);
 
   useEffect(() => {
@@ -29,7 +32,9 @@ export function Layout({ children, bare = false }: { children: ReactNode; bare?:
 
   // A member's explicitly uploaded wallpaper takes precedence for their account.
   // The shared admin background is the fallback for accounts without a personal image.
-  const effectiveWallpaper = theme.wallpaper || sharedChatBackground;
+  // Chat backgrounds belong only to Main Chat. Never pin a chat wallpaper/logo
+  // behind the entire public site, account pages, or workspace routes.
+  const effectiveWallpaper = isChatRoute ? (theme.wallpaper || sharedChatBackground) : null;
 
   const wallpaperLayer = effectiveWallpaper ? (
     <>
