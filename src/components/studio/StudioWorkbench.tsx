@@ -46,7 +46,7 @@ type Generation = {
   createdAt: string;
 };
 
-type ToolId = "image-edit";
+type ToolId = "image-edit" | "music";
 
 type Attachment = { name: string; mimeType: string; dataUrl: string; size: number };
 
@@ -70,6 +70,12 @@ const TOOLS: Array<{ id: ToolId; label: string; icon: LucideIcon; blurb: string 
     label: "Image editing",
     icon: Sparkles,
     blurb: "Refine and edit your image assets",
+  },
+  {
+    id: "music",
+    label: "Music generation",
+    icon: Music,
+    blurb: "Create songs, instrumentals and sound effects",
   },
 ];
 
@@ -223,6 +229,7 @@ export function StudioWorkbench() {
         </div>
 
         {tool === "image-edit" && <ImageEditPanel onGenerated={(record) => void finish(record)} />}
+        {tool === "music" && <MusicStudioPanel onGenerated={(record) => void finish(record)} />}
 
         {result && <ResultPreview item={result} />}
       </div>
