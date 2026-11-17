@@ -5,7 +5,6 @@ import {
   History,
   Image as ImageIcon,
   Loader2,
-  Music,
   Plus,
   Sparkles,
   X,
@@ -29,7 +28,6 @@ import {
   listMyGenerations,
 } from "@/lib/studio.functions";
 import { ImageEditPanel } from "@/components/studio/ImageEditPanel";
-import { MusicStudioPanel } from "@/components/studio/MusicStudioPanel";
 import { PlanWorkspaceHero } from "@/components/workspaces/PlanWorkspaceHero";
 
 type Generation = {
@@ -46,7 +44,7 @@ type Generation = {
   createdAt: string;
 };
 
-type ToolId = "image-edit" | "music";
+type ToolId = "image-edit";
 
 type Attachment = { name: string; mimeType: string; dataUrl: string; size: number };
 
@@ -58,10 +56,6 @@ const ACCEPT: Record<string, { accept: string; hint: string }> = {
     accept: "image/*",
     hint: "Upload a photo to edit professionally.",
   },
-  music: {
-    accept: "audio/*,image/*,text/*,.pdf",
-    hint: "Attach a reference track, lyric sheet or mood image.",
-  },
 };
 
 const TOOLS: Array<{ id: ToolId; label: string; icon: LucideIcon; blurb: string }> = [
@@ -70,12 +64,6 @@ const TOOLS: Array<{ id: ToolId; label: string; icon: LucideIcon; blurb: string 
     label: "Image editing",
     icon: Sparkles,
     blurb: "Refine and edit your image assets",
-  },
-  {
-    id: "music",
-    label: "Music generation",
-    icon: Music,
-    blurb: "Create songs, instrumentals and sound effects",
   },
 ];
 
@@ -229,7 +217,6 @@ export function StudioWorkbench() {
         </div>
 
         {tool === "image-edit" && <ImageEditPanel onGenerated={(record) => void finish(record)} />}
-        {tool === "music" && <MusicStudioPanel onGenerated={(record) => void finish(record)} />}
 
         {result && <ResultPreview item={result} />}
       </div>
