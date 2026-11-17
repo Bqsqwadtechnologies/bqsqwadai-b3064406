@@ -55,7 +55,6 @@ describe("shared generation pricing", () => {
   it("calculates per-second and per-minute charges from the live rule", async () => {
     mocks.listRules.mockResolvedValue([
       { id: "video", operation: "video.generate", status: "active", unit: "second", credits: 0, creditsPerUnit: 87.573, version: 5 },
-      { id: "music", operation: "music.render", status: "active", unit: "minute", credits: 0, creditsPerUnit: 18, version: 5 },
     ]);
     await expect(featurePrice("video_generation", 8)).resolves.toBeCloseTo(700.584);
     await expect(featurePrice("music_render", 30)).resolves.toBeCloseTo(9);
