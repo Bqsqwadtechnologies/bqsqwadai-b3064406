@@ -28,14 +28,6 @@ const imageInput = auth.extend({
   attachments,
 });
 
-const musicInput = auth.extend({
-  prompt: z.string().trim().min(3).max(600),
-  mode: z.enum(["song", "background", "instrumental", "sfx"]).default("song"),
-  seconds: z.number().min(5).max(180).default(30),
-  quality: z.enum(["standard", "hd", "2k", "4k"]).default("standard"),
-  attachments,
-});
-
 const singleImage = z.object({
   name: z.string().trim().min(1).max(180),
   mimeType: z.string().trim().min(3).max(120),
@@ -150,13 +142,6 @@ export const generateStudioImage = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { runImageGeneration } = await import("@/lib/studio-actions.server");
     return runImageGeneration(data);
-  });
-
-export const generateStudioMusic = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => musicInput.parse(data))
-  .handler(async ({ data }) => {
-    const { runMusicStudio } = await import("@/lib/studio-actions.server");
-    return runMusicStudio(data);
   });
 
 export const editStudioImage = createServerFn({ method: "POST" })
