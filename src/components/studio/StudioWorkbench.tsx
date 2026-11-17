@@ -266,6 +266,9 @@ export function StudioWorkbench() {
                     className="aspect-video w-full rounded-lg bg-black object-contain"
                   />
                 )}
+                {item.kind === "music" && (
+                  <audio src={item.url} controls preload="metadata" className="w-full" aria-label={item.title} />
+                )}
                 <p className="mt-2 text-[10px] uppercase tracking-wider text-muted-foreground">
                   {item.kind} · {formatSize(item.sizeBytes)}
                 </p>
