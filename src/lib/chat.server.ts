@@ -115,12 +115,12 @@ export async function ensureChatProfile(idToken: string): Promise<void> {
 function toSummary(id: string, row: Record<string, unknown>): ChatSummary {
   return {
     id,
-    // Auto-generated titles and previews can contain the user's prompt.
-    // Only show titles explicitly renamed by the user; never expose message previews.
-    title: row.titleIsUserDefined === true && typeof row.title === "string"
+    // Keep the neutral placeholder until the client supplies a completed title.
+    // User-renamed and generated titles are both valid conversation headings.
+    title: (row.titleIsUserDefined === true || row.titleGenerated === true) && typeof row.title === "string" && row.title.trim()
       ? row.title
       : "New chat",
-    preview: "Conversation",
+    preview: typeof row.preview === "string" && row.preview.trim() ? row.preview : "Conversation",
     createdAt: (row.createdAt as string) || new Date().toISOString(),
     updatedAt: (row.updatedAt as string) || (row.createdAt as string) || new Date().toISOString(),
     pinned: row.pinned === true,
@@ -138,6 +138,7 @@ export async function listChatsForUser(uid: string): Promise<ChatSummary[]> {
     select: {
       fields: [
         { fieldPath: "title" },
+        { fieldPath: "titleGenerated" },
         { fieldPath: "preview" },
         { fieldPath: "createdAt" },
         { fieldPath: "updatedAt" },
@@ -300,7 +301,11 @@ async function writeChatInner(
     throw new Error("This conversation was deleted and cannot be restored from an older device copy.");
   }
   const now = new Date().toISOString();
-  // Conversation text belongs in the transcript, not history-list metadata.
+  const suppliedTitle = typeof title === "string" ? title.replace(/\\s+/g, " ").trim().slice(0, 120) : "";
+  const isCompletedTitle = Boolean(suppliedTitle) && suppliedTitle.toLowerCase() !== "new chat" &&
+    suppliedTitle.toLowerCase() !== "conversation";
+  // Keep the preview neutral; the title is supplied separately by the app's
+  // conversation-title generation flow once it has produced a meaningful title.
   const preview = "Conversation";
   // Retain a compact extractive summary of older turns alongside the full
   // transcript. The chat endpoint can prepend it when a client sends only
@@ -327,12 +332,19 @@ async function writeChatInner(
     if (existing && existing.uid !== uid) throw new Error("Chat not found");
     const next = {
       uid,
-      // Keep a title only when the user explicitly renamed the conversation.
-      // The first prompt is not a safe default title for a history listing.
+      // An explicit user rename always wins. Otherwise accept a completed title
+      // from the client and keep it stable on subsequent transcript saves.
       title: existing?.titleIsUserDefined === true && typeof existing.title === "string"
         ? existing.title
-        : "New chat",
+        : isCompletedTitle
+          ? suppliedTitle
+          : existing?.titleGenerated === true && typeof existing.title === "string"
+            ? existing.title
+            : "New chat",
       titleIsUserDefined: existing?.titleIsUserDefined === true,
+      titleGenerated: existing?.titleIsUserDefined === true
+        ? false
+        : isCompletedTitle || existing?.titleGenerated === true,
       preview,
       rollingSummary,
       messages: messagesJson,
