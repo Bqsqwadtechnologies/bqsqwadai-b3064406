@@ -67,7 +67,7 @@ export function AdminBranding() {
             <div className="space-y-2">
               <Label className="text-base font-bold text-foreground">App & Push Notification Logo</Label>
               <div className="h-40 w-full bg-background/70 border border-border rounded-xl flex items-center justify-center p-4">
-                {config?.logoUrl ? <TransparentLogo src={config.logoUrl.replace(/^https:\/\/bqsqwadai\.com/, "")} width={512} height={512} alt="BQ Sqwad AI notification logo" className="max-h-full max-w-full object-contain" /> : <div className="text-muted-foreground text-sm flex flex-col items-center gap-2"><Bot className="size-12 opacity-20" /><span>Default Logo Active</span></div>}
+                {config?.logoUrl ? <TransparentLogo src={config.logoUrl.replace(/^https:\/\/bqsqwadai\.com/, "")} width={128} height={128} alt="BQ Sqwad AI notification logo" className="max-h-full max-w-full object-contain" /> : <div className="text-muted-foreground text-sm flex flex-col items-center gap-2"><Bot className="size-12 opacity-20" /><span>Default Logo Active</span></div>}
               </div>
             </div>
             <div className="flex flex-wrap gap-2">

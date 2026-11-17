@@ -147,13 +147,13 @@ function PlanCard({
   return (
     <div
       className={`flex flex-col rounded-2xl border p-5 transition ${
-        plan.id === "truthguardfree"
+        plan.id === "free"
           ? "border-sky-400/35 bg-sky-500/[0.045]"
-          : plan.id === "tgplus"
+          : plan.id === "plus"
             ? "border-cyan-400/40 bg-cyan-500/[0.055] shadow-[0_0_34px_-24px_rgba(34,211,238,0.7)]"
-            : plan.id === "tgpro"
+            : plan.id === "pro"
               ? "border-violet-400/40 bg-violet-500/[0.055]"
-              : plan.id === "tgteam"
+              : plan.id === "team"
                 ? "border-emerald-400/40 bg-emerald-500/[0.055]"
                 : plan.highlight
                   ? "border-primary/50 bg-primary/5"

@@ -1,27 +1,39 @@
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { LayoutDashboard, LogOut, Menu, Shield, X } from "lucide-react";
+import { ChevronDown, LayoutDashboard, LogOut, Menu, Shield, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { LogoLink } from "@/components/Logo";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { AppMenu } from "@/components/AppMenu";
 import { useAuth } from "@/lib/auth-context";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 
+/** Kept short on purpose: these fit one row on desktop without wrapping. */
 const links = [
   { to: "/", label: "Home" },
   { to: "/chat", label: "AI Chat" },
-  { to: "/teams", label: "Teams" },
   { to: "/camera", label: "Live Camera" },
   { to: "/voice", label: "Live Voice" },
-  { to: "/translator", label: "Translator" },
   { to: "/learning", label: "Learning" },
-  { to: "/about", label: "About" },
-  { to: "/features", label: "Features" },
   { to: "/pricing", label: "Pricing" },
+  { to: "/about", label: "About" },
+] as const;
+
+/** Everything else stays one tap away instead of crowding the bar. */
+const moreLinks = [
+  { to: "/teams", label: "Teams" },
+  { to: "/translator", label: "Translator" },
+  { to: "/features", label: "Features" },
   { to: "/help", label: "Help & Support" },
   { to: "/business", label: "Business Plan" },
   { to: "/organization", label: "Organization" },
 ] as const;
+
+const allLinks = [...links, ...moreLinks];
 
 export function Navbar() {
   const [open, setOpen] = useState(false);
@@ -36,10 +48,12 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-border/70 bg-background/85 shadow-[0_8px_30px_-24px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
-      <nav className="mx-auto flex h-[4.25rem] max-w-7xl items-center justify-between px-4 sm:px-6">
-        <LogoLink />
+      <nav className="mx-auto flex h-[4.25rem] max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+        <Link to="/" className="shrink-0 font-display text-base font-bold tracking-tight sm:text-lg">
+          BQ <span className="text-gradient">Sqwad AI</span>
+        </Link>
 
-        <div className="hidden items-center gap-1 md:flex">
+        <div className="hidden items-center gap-0.5 md:flex lg:gap-1">
           {links.map((l) => (
             <Link
               key={l.to}
@@ -47,11 +61,33 @@ export function Navbar() {
               activeOptions={{ exact: l.to === "/" }}
               activeProps={{ className: "text-foreground" }}
               inactiveProps={{ className: "text-muted-foreground" }}
-              className="rounded-lg px-3 py-2 text-sm transition-colors hover:text-neon"
+              className="whitespace-nowrap rounded-lg px-2 py-2 text-sm transition-colors hover:text-neon lg:px-3"
             >
               {l.label}
             </Link>
           ))}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="whitespace-nowrap px-2 text-sm text-muted-foreground hover:text-neon lg:px-3"
+              >
+                More
+                <ChevronDown className="ml-1 size-3.5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-48">
+              {moreLinks.map((l) => (
+                <DropdownMenuItem key={l.to} asChild>
+                  <Link to={l.to} className="cursor-pointer">
+                    {l.label}
+                  </Link>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
 
         <div className="hidden items-center gap-2 md:flex">
@@ -104,7 +140,7 @@ export function Navbar() {
       {open && (
         <div className="animate-rise border-t border-border/70 bg-background/95 px-4 pb-5 shadow-xl backdrop-blur-2xl md:hidden">
           <div className="flex flex-col py-2">
-            {links.map((l) => (
+            {allLinks.map((l) => (
               <Link
                 key={l.to}
                 to={l.to}

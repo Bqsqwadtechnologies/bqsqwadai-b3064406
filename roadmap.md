@@ -47,3 +47,8 @@
 - [ ] Marketing: free visitor growth plan (research + ranked actions)
 - [ ] Business workspace: phone-friendly layout + owner (super admin) assigns team roles e.g. customer care
 - [ ] Uploaded studio spec (AI Director, Layout Studio, lyrics) — awaiting user priority
+
+- [x] Sticky header brand mark removed on every page; `LogoMark` now renders at the requested pixel size instead of 384px, so footer/auth/chat/about marks are compact
+- [x] Failed build cleared: chat history restore ref, learning plan feature names, signup welcome-credit read, TruthGuard plan id comparisons; automatic build OK
+- [x] Blank `/chat` fixed: the learning guard's request helpers no longer pull a server-only import into the browser bundle; chat page renders with zero console errors
+- [x] Top bar links sit on one row with a More menu for the remaining sections; phone menu still lists all 13 sections, no horizontal overflow

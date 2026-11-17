@@ -102,6 +102,13 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   });
   const isBusy = status === "submitted" || status === "streaming";
 
+  // Mirrors the live message list so conversation restore can tell an empty
+  // chat from one that already has content, without re-running the effect.
+  const messagesRef = useRef(messages);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
   const [savedChats, setSavedChats] = useState<Array<{ id: string; title: string; updatedAt?: string }>>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
 
@@ -265,7 +272,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
     <div className="relative isolate flex h-dvh flex-col bg-transparent">
       <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border/60 px-1.5 sm:px-3">
         <Button type="button" variant="ghost" size="icon" aria-label={drawerOpen ? "Close navigation" : "Open navigation"} onClick={() => setDrawerOpen((open) => !open)} className="size-10 shrink-0 rounded-xl">{drawerOpen ? <X className="size-5" /> : <Menu className="size-5" />}</Button>
-        <LogoMark className="size-6" />
+        <LogoMark px={24} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">BQ Sqwad AI</p>
           <p className="truncate text-xs text-muted-foreground">Main chat</p>
@@ -291,7 +298,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         <>
           <button type="button" aria-label="Close navigation overlay" className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px]" onClick={() => setDrawerOpen(false)} />
           <aside className="fixed inset-y-0 left-0 z-50 flex w-[min(19rem,86vw)] flex-col border-r border-border/70 bg-background/95 p-3 shadow-2xl backdrop-blur-2xl">
-            <div className="flex h-11 items-center justify-between border-b border-border/60 px-1 pb-2"><div className="flex items-center gap-2"><LogoMark className="size-6" /><span className="text-sm font-semibold">BQ Sqwad AI</span></div><Button type="button" variant="ghost" size="icon" aria-label="Close menu" onClick={() => setDrawerOpen(false)} className="size-9 rounded-lg"><X className="size-5" /></Button></div>
+            <div className="flex h-11 items-center justify-between border-b border-border/60 px-1 pb-2"><div className="flex items-center gap-2"><LogoMark px={24} /><span className="text-sm font-semibold">BQ Sqwad AI</span></div><Button type="button" variant="ghost" size="icon" aria-label="Close menu" onClick={() => setDrawerOpen(false)} className="size-9 rounded-lg"><X className="size-5" /></Button></div>
             <Button type="button" className="mt-3 h-11 w-full justify-start gap-2 rounded-xl" onClick={() => { setDrawerOpen(false); void navigate({ to: "/chat", search: { c: crypto.randomUUID() } }); }}><Plus className="size-4" /> New chat</Button>
             <nav className="mt-3 flex-1 space-y-1 overflow-y-auto text-sm">{[
               ["/chat", "Main chat"], ["/tasks", "My tasks"], ["/teams", "Teams"], ["/studio", "Workspace / Studio"], ["/organization", "Organization AI"], ["/secret-chats", "Secret Chats"], ["/connectors", "Connectors"], ["/credits", "Balance & Credits"], ["/settings", "Settings"], ["/profile", "Account"],
@@ -328,7 +335,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       <Conversation className="flex-1">
         <ConversationContent className="space-y-4 p-4">
           <section className="mx-auto flex w-full max-w-md flex-col items-center gap-3 rounded-2xl px-4 py-5 text-center" aria-label="Explore AI features">
-            <LogoMark className="size-12" />
+            <LogoMark px={48} />
             <div className="space-y-1">
               <h2 className="text-base font-semibold tracking-tight">More AI features, at your fingertips</h2>
               <p className="text-xs text-muted-foreground">Explore the tools built into BQ Sqwad AI.</p>

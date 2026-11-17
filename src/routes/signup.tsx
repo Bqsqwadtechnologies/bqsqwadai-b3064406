@@ -114,7 +114,7 @@ function SignUp() {
       });
       trackEvent("sign_up", { method: "email" });
       toast.success(
-        Number(syncedProfile.credits) >= 2
+        Number((syncedProfile as { credits?: number }).credits) >= 2
           ? "Welcome to BQ Sqwad AI! Your 2 welcome credits are ready."
           : "Welcome to BQ Sqwad AI!",
       );
@@ -137,7 +137,7 @@ function SignUp() {
         data: { idToken, fullName: credential.user.displayName ?? undefined },
       });
       trackEvent("sign_up", { method: "google" });
-      if (Number(syncedProfile.credits) >= 2) {
+      if (Number((syncedProfile as { credits?: number }).credits) >= 2) {
         toast.success("Your 2 welcome credits are ready.");
       }
       await navigate({ to: "/chat" });

@@ -2,15 +2,31 @@ import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import { TransparentLogo } from "@/components/TransparentLogo";
 
+/** Rendered pixel size per brand scale. Kept in step with the canvas inline size. */
 const sizes = {
-  sm: "h-10 w-10 sm:h-12 sm:w-12",
-  md: "h-16 w-16 sm:h-20 sm:w-20",
-  lg: "h-24 w-24 sm:h-28 sm:w-28",
-  xl: "h-32 w-32 sm:h-36 sm:w-36",
+  sm: 40,
+  md: 80,
+  lg: 112,
+  xl: 144,
 };
 
-export function LogoMark({ size = "md", className }: { size?: keyof typeof sizes; className?: string }) {
-  return <TransparentLogo width={384} height={384} className={cn("glow-logo shrink-0 object-contain", sizes[size], className)} />;
+export function LogoMark({
+  size = "md",
+  px,
+  className,
+}: {
+  size?: keyof typeof sizes;
+  px?: number;
+  className?: string;
+}) {
+  const dimension = px ?? sizes[size];
+  return (
+    <TransparentLogo
+      width={dimension}
+      height={dimension}
+      className={cn("glow-logo shrink-0 object-contain", className)}
+    />
+  );
 }
 
 export function LogoLink({ showText = true, size = "sm", className }: { showText?: boolean; size?: keyof typeof sizes; className?: string }) {
