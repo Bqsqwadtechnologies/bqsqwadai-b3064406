@@ -253,7 +253,7 @@ export async function chargeFeature(input: {
     : input.featureId;
   const credits = await featurePrice(sharedFeature, Number(input.units || 0), input.modelId);
   const { enforceRateLimit } = await import("@/lib/guard.server");
-  // Rate limit generations: 20 per minute for images, 10 per minute for video/music/other.
+  // Rate limit generations: 20 per minute for images, 10 per minute for video/other.
   const limit = input.featureId.startsWith("image") ? 20 : 10;
   await enforceRateLimit(`studio-${input.featureId}`, input.uid, limit, 60_000);
 
@@ -445,139 +445,6 @@ export function qualityLabel(quality: string): string {
          (quality.charAt(0).toUpperCase() + quality.slice(1));
 }
 
-
-/* -------------------------------------------------------------------------- */
-/* Music                                                                      */
-/* -------------------------------------------------------------------------- */
-
-/**
- * Strip anything that looks like an instruction to the model out of a user
- * prompt, so a "composition brief" cannot hijack the composer (prompt
- * injection). Musical intent survives; imperative meta-instructions do not.
- */
-function sanitizeMusicPrompt(prompt: string): string {
-  return String(prompt)
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
-    .replace(/```+/g, " ")
-    .replace(/\b(ignore|disregard|forget)\s+(all\s+)?(previous|prior|above|earlier)\s+\w+/gi, " ")
-    .replace(/\b(system|developer|assistant)\s*(prompt|message|instruction)s?\b/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 600);
-}
-
-const SECTION_KEYS: SectionName[] = [
-  "intro",
-  "verse",
-  "prechorus",
-  "chorus",
-  "bridge",
-  "solo",
-  "outro",
-];
-
-/** Ask the model for a full composition plan, then validate it hard. */
-async function planComposition(prompt: string, seconds: number): Promise<MusicPlan> {
-  const raw = await writeCopy(
-    "You are a professional composer, arranger and lyricist. Reply with ONLY minified JSON, " +
-      "no prose and no code fences. Shape: " +
-      '{"title":string,"tempo":number,"key":string,"mood":string,"genre":string,' +
-      '"instruments":string[],"language":string,"vocals":boolean,"lyrics":string[],' +
-      '"progressions":{"intro":string[],"verse":string[],"prechorus":string[],"chorus":string[],' +
-      '"bridge":string[],"solo":string[],"outro":string[]},' +
-      '"melody":[{"note":"A4","beats":1}]}. ' +
-      "Give 2-8 chord names per section (e.g. Am, F, Cmaj7, Dsus4); the chorus must differ from " +
-      "the verse. Give 16-48 melody notes in scientific pitch notation between C3 and C6 that fit " +
-      "the harmony. Set vocals true only when the request implies singing, and then write 2-6 " +
-      "short lyric lines in the requested language. Honour any requested tempo, genre, mood, " +
-      "instruments and language exactly.",
-    `Compose an original ${Math.round(seconds)}-second piece for this request: ${prompt}`,
-  );
-  const json = raw.replace(/```(json)?/g, "").trim();
-  let parsed: Record<string, unknown> = {};
-  try {
-    parsed = JSON.parse(json.slice(json.indexOf("{"), json.lastIndexOf("}") + 1)) as Record<
-      string,
-      unknown
-    >;
-  } catch {
-    parsed = {};
-  }
-
-  const str = (value: unknown, fallback: string, max = 90) =>
-    typeof value === "string" && value.trim() ? value.trim().slice(0, max) : fallback;
-  const progressionsRaw = (parsed.progressions ?? {}) as Record<string, unknown>;
-  const progressions: MusicPlan["progressions"] = {};
-  for (const key of SECTION_KEYS) {
-    const list = progressionsRaw[key];
-    if (Array.isArray(list) && list.length) {
-      progressions[key] = list.slice(0, 8).map((c) => String(c).slice(0, 12));
-    }
-  }
-  const melody = Array.isArray(parsed.melody)
-    ? (parsed.melody as Array<Record<string, unknown>>).slice(0, 160).map((n) => ({
-        note: String(n?.note ?? "A4").slice(0, 5),
-        beats: Math.min(4, Math.max(0.25, Number(n?.beats ?? 1) || 1)),
-      }))
-    : [];
-
-  return {
-    ...EMPTY_PLAN,
-    title: str(parsed.title, "AI track"),
-    tempo: Math.min(200, Math.max(50, Math.round(Number(parsed.tempo) || 96))),
-    key: str(parsed.key, EMPTY_PLAN.key, 24),
-    mood: str(parsed.mood, prompt, 120),
-    genre: str(parsed.genre, EMPTY_PLAN.genre, 60),
-    language: str(parsed.language, "", 40) || undefined,
-    instruments: Array.isArray(parsed.instruments)
-      ? parsed.instruments.slice(0, 8).map((i) => String(i).slice(0, 30))
-      : [],
-    vocals: parsed.vocals === true,
-    lyrics: Array.isArray(parsed.lyrics)
-      ? parsed.lyrics.slice(0, 8).map((l) => String(l).slice(0, 160))
-      : [],
-    progressions,
-    melody,
-  };
-}
-
-/**
- * Compose and render a track whose length matches `seconds` exactly.
- * The returned `spec` keeps the legacy shape so existing callers keep working.
- */
-export async function composeMusic(
-  prompt: string,
-  seconds = 45,
-  mode: MusicMode = "instrumental",
-): Promise<{
-  spec: MusicSpec;
-  bytes: Uint8Array;
-  plan: MusicPlan;
-  detail: { seconds: number; sections: string; vocals: boolean };
-}> {
-  const clean = sanitizeMusicPrompt(prompt);
-  const target = Math.min(300, Math.max(3, Math.round(seconds)));
-  const hints = readPromptHints(clean);
-  const plan = await planComposition(clean, target);
-  const track = renderTrack(plan, target, mode, hints);
-  const spec: MusicSpec = {
-    title: plan.title,
-    tempo: track.tempo,
-    mood: plan.mood,
-    chords: plan.progressions.chorus ?? plan.progressions.verse ?? [],
-    melody: plan.melody,
-  };
-  return {
-    spec,
-    bytes: track.bytes,
-    plan,
-    detail: {
-      seconds: track.seconds,
-      sections: track.sections.map((s) => s.name).join(" → "),
-      vocals: track.vocals,
-    },
-  };
-}
 
 /* -------------------------------------------------------------------------- */
 /* Documents                                                                  */
