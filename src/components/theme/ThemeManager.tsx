@@ -67,21 +67,10 @@ export function ThemeManager() {
     if (meta) meta.setAttribute('content', isDark ? '#000000' : '#ffffff');
 
 
-    // Wallpaper logic
-    const body = document.body;
-    if (activeTheme.wallpaper) {
-      body.style.backgroundImage = `url(${activeTheme.wallpaper})`;
-      body.style.backgroundSize = 'cover';
-      body.style.backgroundPosition = 'center';
-      body.style.backgroundAttachment = 'fixed';
-      body.style.backgroundRepeat = 'no-repeat';
-      
-      // Filter layer for brightness and blur would ideally be a pseudo-element or overlay div
-      // but for simplicity we can use filter on body if it doesn't affect children too much,
-      // or set a background color with opacity on a main wrapper.
-    } else {
-      body.style.backgroundImage = 'none';
-    }
+    // Wallpaper rendering is scoped to the Main Chat Layout. Do not apply a
+    // fixed image to document.body: it would remain behind every website page.
+    document.body.style.backgroundImage = "none";
+    document.body.style.backgroundAttachment = "";
   }, [theme, systemDark]);
 
   return null;
