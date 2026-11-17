@@ -1,7 +1,7 @@
 # Roadmap — Organization AI + Business AI upgrade
 
 - [x] Current website finish: full BQ Sqwad AI name is visible beside the original compact logo; homepage plan/pricing cards removed while the real pricing page and billing configuration remain unchanged. Desktop/phone browser checks and automatic build passed.
-- [ ] Current Android finish: inspect the separate app repository, align image generation/result handling with the working website flow, keep the app's existing navigation with no home page, test and commit the verified changes without deployment.
+- [x] Current Android finish: continued the existing native image-generation parity work and restored website-generated image file parts in Android history; no home page added. Committed to app `main` as `5773b28c9097aee76933e2fb8b700ebdc001a61a`. Signed release build, package audit, Worker checks, all 248 Worker tests and standalone Kotlin image-link tests passed. Emulator tests did not reach the app because API 28 hit an ADB install timeout and API 35 hit a broken emulator connection; the older parity workflow still stops at its pre-existing provider-configuration assertion. A real signed-in phone generation remains unverified.
 
 - [ ] Cross-app AI outage: access `Bqsqwadtechnologies/Bq-sqwad-AI-app-` through GitHub, reproduce Android and website failures across Main Chat models, Live Voice/Camera and shared features; fix verified root causes without changing payment/product IDs or triggering deployment.
 - [ ] Chat waiting indicator: keep the original BQ Sqwad AI artwork unchanged, render it compactly on the AI side before each reply on Android and website, and verify the loading state.
