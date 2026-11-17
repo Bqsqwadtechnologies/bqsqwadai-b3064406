@@ -11,17 +11,8 @@ import {
   buildPdf,
   buildZip,
   markdownToBlocks,
-  type MusicSpec,
   type PdfBlock,
 } from "@/lib/file-writers.server";
-import {
-  EMPTY_PLAN,
-  readPromptHints,
-  renderTrack,
-  type MusicPlan,
-  type SectionName,
-} from "@/lib/music-engine.server";
-
 import { storageObjectUrl as firebaseStorageObjectUrl, storageAuthHeaders as firebaseStorageAuthHeaders, storageSigningSecret } from "@/lib/gcs-storage.server";
 import { uploadPrivateObject, deleteObjects as deleteStoredObjects } from "@/lib/storage-upload.server";
 
@@ -1162,25 +1153,3 @@ export async function pollVideoOperation(name: string): Promise<VideoOperationRe
   return { status: "failed", message: "Veo engine is retired." };
 }
 
-/* -------------------------------------------------------------------------- */
-/* AI Music Studio                                                            */
-/* -------------------------------------------------------------------------- */
-
-export type MusicMode = "song" | "background" | "instrumental" | "sfx";
-
-const MUSIC_STYLE_BRIEF: Record<MusicMode, string> = {
-  song: "This is a full song arrangement: energetic, structured, with a clear memorable hook.",
-  background: "This is unobtrusive background/ambient music: mellow, loopable, non-distracting.",
-  instrumental:
-    "This is a full instrumental track with a clear melodic hook and no implied vocals.",
-  sfx: "This is a short sound effect, not a musical arrangement: keep it simple and textural.",
-};
-
-export async function generateMusicBytes(input: {
-  prompt: string;
-  seconds: number;
-  mode: MusicMode;
-}) {
-  const brief = MUSIC_STYLE_BRIEF[input.mode];
-  return composeMusic(`${input.prompt}\n\n${brief}`, input.seconds, input.mode);
-}
