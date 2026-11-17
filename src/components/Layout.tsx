@@ -53,7 +53,7 @@ export function Layout({ children, bare = false }: { children: ReactNode; bare?:
       return false;
     }
   };
-  const personalWallpaper = isBrandLogoBackground(theme.wallpaper) ? null : theme.wallpaper;
+  const personalWallpaper = isChatRoute && !isBrandLogoBackground(theme.wallpaper) ? theme.wallpaper : null;
   const sharedWallpaper = isChatRoute && !isBrandLogoBackground(sharedChatBackground) ? sharedChatBackground : null;
   const effectiveWallpaper = personalWallpaper || sharedWallpaper;
 
