@@ -42,7 +42,10 @@ import { filterForTraining, overlapScore } from "./agent-lab.server";
 import { getTraining, saveTraining, type KnowledgeEntry } from "./training.server";
 
 const COLLECTION = "agentVideoTrainings";
-const PREFIX = "firebase/agent-training";
+/** Older records kept their slices in Firebase; they stay readable and deletable. */
+const LEGACY_PREFIX = "firebase/agent-training";
+/** New slices go to the private Lovable Cloud training vault (owner-scoped path). */
+export const VAULT_PREFIX = "supabase/ai-training/users/agent-lab/agent-training";
 /** 16 MB slices: few enough requests for a 2 GB file, small enough for a Worker. */
 export const PART_SIZE = 16 * 1024 * 1024;
 /** Hard ceiling — Gemini's file API accepts up to 2 GB per file. */
@@ -71,7 +74,6 @@ export type VideoTrainingStatus =
 
 export type VideoTrainingRecord = {
   id: string;
-  ownerUid?: string;
   title: string;
   fileName: string;
   mimeType: string;
@@ -80,6 +82,7 @@ export type VideoTrainingRecord = {
   partSize: number;
   partCount: number;
   partsUploaded: number;
+  storageRoot: string;
   status: VideoTrainingStatus;
   stage: string;
   uploadProgress: number;
@@ -136,6 +139,7 @@ function decode(row: Row): VideoTrainingRecord {
     partSize: num(row.partSize) || PART_SIZE,
     partCount,
     partsUploaded,
+    storageRoot: String(row.storageRoot || LEGACY_PREFIX),
     status: STATUSES.includes(row.status as VideoTrainingStatus)
       ? (row.status as VideoTrainingStatus)
       : "uploading",
@@ -174,13 +178,8 @@ async function fail(id: string, message: string): Promise<VideoTrainingRecord> {
   });
 }
 
-function partPath(id: string, index: number, ownerUid = "admin"): string {
-  const safeOwner = (ownerUid || "admin").replace(/[^a-zA-Z0-9_-]/g, "_") || "admin";
-  return `supabase/ai-training/users/${safeOwner}/video-training/${id}/part-${String(index).padStart(6, "0")}`;
-}
-
-function legacyPartPath(id: string, index: number): string {
-  return `${PREFIX}/${id}/part-${String(index).padStart(6, "0")}`;
+export function partPath(row: { id: string; storageRoot: string }, index: number): string {
+  return `${row.storageRoot}/${row.id}/part-${String(index).padStart(6, "0")}`;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -193,7 +192,6 @@ export async function beginVideoTraining(input: {
   mimeType: string;
   sizeBytes: number;
   seconds: number;
-  ownerUid?: string;
 }): Promise<VideoTrainingRecord> {
   if (!input.mimeType.startsWith("video/")) {
     throw new Error("Only video files can be uploaded here.");
@@ -207,10 +205,8 @@ export async function beginVideoTraining(input: {
   const id = `vid_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
   const partCount = Math.ceil(input.sizeBytes / PART_SIZE);
   const now = new Date().toISOString();
-  const ownerUid = (input.ownerUid || "admin").trim() || "admin";
   return patch(id, {
     id,
-    ownerUid,
     title: (input.title || input.fileName).slice(0, 160),
     fileName: input.fileName.slice(0, 200),
     mimeType: input.mimeType,
@@ -219,6 +215,7 @@ export async function beginVideoTraining(input: {
     partSize: PART_SIZE,
     partCount,
     partsUploaded: 0,
+    storageRoot: VAULT_PREFIX,
     status: "uploading",
     stage: "Uploading",
     processProgress: 0,
@@ -240,18 +237,14 @@ export async function videoPartUploadUrl(
 ): Promise<{ url: string; index: number }> {
   const row = decode(await readRow(id));
   if (index < 0 || index >= row.partCount) throw new Error("That slice is out of range.");
-  const url = await createSignedUploadUrl(partPath(id, index, row.ownerUid));
+  const url = await createSignedUploadUrl(partPath(row, index));
   return { url, index };
 }
 
 /** Verifies a slice really landed, then advances the upload counter. */
 export async function confirmVideoPart(id: string, index: number): Promise<VideoTrainingRecord> {
   const row = decode(await readRow(id));
-  let check = await objectExists(partPath(id, index, row.ownerUid));
-  if (!check.exists) {
-    const legacyCheck = await objectExists(legacyPartPath(id, index));
-    if (legacyCheck.exists) check = legacyCheck;
-  }
+  const check = await objectExists(partPath(row, index));
   if (!check.exists) throw new Error(`Slice ${index + 1} did not reach storage. Retry it.`);
   const partsUploaded = Math.max(row.partsUploaded, index + 1);
   return patch(id, { partsUploaded, status: "uploading", stage: "Uploading" });
@@ -262,11 +255,7 @@ export async function completeVideoUpload(id: string): Promise<VideoTrainingReco
   const row = decode(await readRow(id));
   let total = 0;
   for (let i = 0; i < row.partCount; i += 1) {
-    let check = await objectExists(partPath(id, i, row.ownerUid));
-    if (!check.exists) {
-      const legacyCheck = await objectExists(legacyPartPath(id, i));
-      if (legacyCheck.exists) check = legacyCheck;
-    }
+    const check = await objectExists(partPath(row, i));
     if (!check.exists) {
       return patch(id, {
         status: "uploading",
@@ -333,12 +322,7 @@ async function transferParts(
 ): Promise<{ offset: number; partIndex: number; fileUri?: string; fileName?: string }> {
   let { offset, partIndex } = state;
   for (let n = 0; n < PARTS_PER_TRANSFER && partIndex < row.partCount; n += 1) {
-    let bytes: ArrayBuffer;
-    try {
-      bytes = await downloadObject(partPath(row.id, partIndex, row.ownerUid));
-    } catch {
-      bytes = await downloadObject(legacyPartPath(row.id, partIndex));
-    }
+    const bytes = await downloadObject(partPath(row, partIndex));
     const last = partIndex === row.partCount - 1;
     const res = await fetch(state.uploadUrl, {
       method: "POST",
@@ -864,10 +848,7 @@ export async function retryVideoTraining(id: string): Promise<VideoTrainingRecor
 export async function deleteVideoTraining(id: string): Promise<{ deleted: boolean }> {
   const row = decode(await readRow(id));
   const paths: string[] = [];
-  for (let i = 0; i < row.partCount; i += 1) {
-    paths.push(partPath(id, i, row.ownerUid));
-    paths.push(legacyPartPath(id, i));
-  }
+  for (let i = 0; i < row.partCount; i += 1) paths.push(partPath(row, i));
   await deleteObjects(paths);
 
   // Remove anything this video contributed to the Agent's corpus.

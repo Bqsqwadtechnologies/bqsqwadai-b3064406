@@ -31,9 +31,9 @@ export const beginAdminVideoTraining = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const admin = await requirePermission(data.idToken, "system.manage");
+    await requirePermission(data.idToken, "system.manage");
     const { beginVideoTraining } = await import("./video-training.server");
-    return beginVideoTraining({ ...data, ownerUid: admin.uid });
+    return beginVideoTraining(data);
   });
 
 export const getAdminVideoPartUrl = createServerFn({ method: "POST" })
