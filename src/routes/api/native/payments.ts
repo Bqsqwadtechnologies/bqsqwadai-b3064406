@@ -176,6 +176,53 @@ async function handlePost(request: Request) {
      * Uses the existing website pricing/payment engine.
      * Android does not calculate prices or settlement amounts.
      */
+    if (action === "generate_image") {
+      const prompt = stringValue(body, "prompt");
+      if (!prompt) {
+        return json({ ok: false, error: "Prompt is required." }, { status: 400 });
+      }
+      const quality = (stringValue(body, "quality") || "standard") as "standard" | "hd";
+      const imageBase64 = stringValue(body, "imageBase64");
+      const mimeType = stringValue(body, "mimeType") || "image/png";
+
+      const attachments = imageBase64
+        ? [{
+            name: "edit-input.png",
+            mimeType,
+            dataUrl: imageBase64.startsWith("data:") ? imageBase64 : `data:${mimeType};base64,${imageBase64}`,
+          }]
+        : [];
+
+      try {
+        const { runImageGeneration } = await import("@/lib/studio-actions.server");
+        const record = await runImageGeneration({
+          idToken,
+          prompt,
+          quality: quality === "hd" ? "hd" : "standard",
+          attachments,
+        });
+
+        const fullUrl = record.url.startsWith("https://")
+          ? record.url
+          : `https://bqsqwadai.com${record.url.startsWith("/") ? "" : "/"}${record.url}`;
+
+        return json({
+          ok: true,
+          action,
+          imageUrl: fullUrl,
+          url: fullUrl,
+          creditsCharged: record.credits,
+          modelId: "gpt-image-2.5-sunburst",
+          generationId: record.id,
+          status: "completed",
+          contentType: "image/png",
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Image generation failed.";
+        return json({ ok: false, error: message }, { status: 400 });
+      }
+    }
+
     if (action === "verify_card_start") {
       const result = await startCardVerification({
         data: {
