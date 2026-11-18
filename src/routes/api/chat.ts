@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { wantsImageGeneration as detectImageIntent, MAX_IMAGES_PER_TURN } from "@/lib/image-intent";
 import { creditsPerToken, cachedInputCreditsPerToken, outputCreditsPerToken } from "@/lib/token-pricing";
 import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, streamText, stepCountIs, tool, type UIMessage } from "ai";
 import { z } from "zod";
@@ -221,8 +222,7 @@ export const Route = createFileRoute("/api/chat")({
           
           let routingText = clampAssistantInput(rawText);
           // Explicit image requests must use the real image pipeline, not return SVG/source code.
-          const wantsImageGeneration = /\b(?:generate|create|draw|make|design|render|paint|produce)\b[\s\S]{0,100}\b(?:image|picture|photo|illustration|artwork|poster|logo|wallpaper|graphic)\b/i.test(routingText) ||
-            /\b(?:image|picture|photo|illustration|artwork|poster|logo|wallpaper|graphic)\b[\s\S]{0,100}\b(?:generate|create|draw|make|design|render|paint)\b/i.test(routingText);
+          const wantsImageGeneration = detectImageIntent(routingText);
           const hasAttachments = (routingProbe?.parts.some((p: any) => p.type === "file") || safeAttachments.length > 0) ?? false;
 
 
@@ -543,6 +543,7 @@ export const Route = createFileRoute("/api/chat")({
 
           // Real image generation / editing — reuses the existing AI Studio
           // pipeline (charges credits, stores the file, records history).
+          let imagesThisTurn = 0;
           const generateImage = tool({
             description:
               "Create, generate, draw, edit or transform a real image and show it in the chat. Call this whenever the user asks for an image, picture, logo, poster, artwork, or an edit of an image they uploaded. Never describe shell/ImageMagick commands instead of calling this tool.",
@@ -560,6 +561,10 @@ export const Route = createFileRoute("/api/chat")({
                 .describe("True when the user's uploaded image must be used as the base for an edit"),
             }),
             execute: async ({ prompt, quality, useUploadedImage }) => {
+              if (imagesThisTurn >= MAX_IMAGES_PER_TURN) {
+                return { error: "One image was already created for this message. Describe it instead of creating another." };
+              }
+              imagesThisTurn += 1;
               if (typeof idToken !== "string" || idToken.length < 20) {
                 return { error: "Image generation needs you to be signed in to BQ Sqwad AI." };
               }
@@ -832,7 +837,15 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
               messages: modelMessages,
               maxOutputTokens: aiModelConfig.metering.maxOutputTokens,
               tools: { web_search: webSearch, generate_image: generateImage, generate_pdf: generatePdf, ...(chatContext.memoryEnabled ? { remember_fact: rememberFact } : {}), ...connectorTools },
-              ...(wantsImageGeneration ? { toolChoice: { type: "tool" as const, toolName: "generate_image" as const } } : {}),
+              // Force the image tool on the first step only; later steps must write the reply.
+              ...(wantsImageGeneration
+                ? {
+                    prepareStep: ({ stepNumber }: { stepNumber: number }) =>
+                      stepNumber === 0
+                        ? { toolChoice: { type: "tool" as const, toolName: "generate_image" as const } }
+                        : { toolChoice: "none" as const },
+                  }
+                : {}),
 
               onStepStart: (event) => {
                 const label = ((event as { stepNumber?: number }).stepNumber ?? 0) > 0 ? "Using connected tools" : "Generating response";
