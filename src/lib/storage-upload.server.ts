@@ -44,7 +44,11 @@ function headers(key: string): Record<string, string> {
 }
 
 export async function createSignedUploadUrl(path: string): Promise<string> {
-  parsePrivatePath(path);
+  if (path.startsWith("supabase/")) {
+    parsePrivatePath(path);
+  } else if (!path.startsWith("firebase/agent-training/")) {
+    throw new Error("Invalid private media path.");
+  }
   const expiresAt = Date.now() + 60 * 60 * 1000;
   const { signStorageUploadPath } = await import("./gcs-storage.server");
   const token = await signStorageUploadPath(path, expiresAt);

@@ -221,8 +221,11 @@ export const Route = createFileRoute("/api/chat")({
           
           let routingText = clampAssistantInput(rawText);
           // Explicit image requests must use the real image pipeline, not return SVG/source code.
-          const wantsImageGeneration = /\b(?:generate|create|draw|make|design|render|paint|produce)\b[\s\S]{0,100}\b(?:image|picture|photo|illustration|artwork|poster|logo|wallpaper|graphic)\b/i.test(routingText) ||
+          // Narrow intent regex to exclude text/caption/prompt/critique requests about images.
+          const isTextOrCritiqueRequest = /\b(?:caption|description|describe|critique|analyze|analysis|explain|prompt|summary|summarize|review|title|tags?|keywords?|alt text|transcribe|extract text)\b/i.test(routingText);
+          const rawImageIntent = /\b(?:generate|create|draw|make|design|render|paint|produce)\b[\s\S]{0,100}\b(?:image|picture|photo|illustration|artwork|poster|logo|wallpaper|graphic)\b/i.test(routingText) ||
             /\b(?:image|picture|photo|illustration|artwork|poster|logo|wallpaper|graphic)\b[\s\S]{0,100}\b(?:generate|create|draw|make|design|render|paint)\b/i.test(routingText);
+          const wantsImageGeneration = rawImageIntent && !isTextOrCritiqueRequest;
           const hasAttachments = (routingProbe?.parts.some((p: any) => p.type === "file") || safeAttachments.length > 0) ?? false;
 
 
@@ -832,7 +835,16 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
               messages: modelMessages,
               maxOutputTokens: aiModelConfig.metering.maxOutputTokens,
               tools: { web_search: webSearch, generate_image: generateImage, generate_pdf: generatePdf, ...(chatContext.memoryEnabled ? { remember_fact: rememberFact } : {}), ...connectorTools },
-              ...(wantsImageGeneration ? { toolChoice: { type: "tool" as const, toolName: "generate_image" as const } } : {}),
+              prepareStep: async ({ stepNumber, steps }: { stepNumber?: number; steps?: any[] }) => {
+                const currentStep = typeof stepNumber === "number" ? stepNumber : (steps?.length ?? 0);
+                if (wantsImageGeneration) {
+                  if (currentStep === 0) {
+                    return { toolChoice: { type: "tool" as const, toolName: "generate_image" as const } };
+                  }
+                  return { toolChoice: "none" as const };
+                }
+                return undefined;
+              },
 
               onStepStart: (event) => {
                 const label = ((event as { stepNumber?: number }).stepNumber ?? 0) > 0 ? "Using connected tools" : "Generating response";
