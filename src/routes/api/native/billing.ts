@@ -27,6 +27,7 @@ export const Route = createFileRoute("/api/native/billing")({
             import("@/lib/firebase-admin.server"),
           ]);
 
+          const userProfile = await adminGetDoc(`users/${user.uid}`).catch(() => null);
           const [purchases, transactions, balance, entitlements, paystackSubscriptions, playRecord] = await Promise.all([
             listPurchases(user.uid, 100).catch(() => []),
             listUserTransactions(user.uid, 100).catch(() => []),
@@ -49,6 +50,7 @@ export const Route = createFileRoute("/api/native/billing")({
             && (!playExpiry || Date.parse(playExpiry) > Date.now());
 
           return Response.json({
+            cardVerified: userProfile?.cardVerified === true,
             credits: balance,
             receipts: purchases,
             transactions,

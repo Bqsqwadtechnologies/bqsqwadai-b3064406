@@ -21,6 +21,8 @@ export const Route = createFileRoute("/api/native/me")({
           const user = await verifyIdToken(idToken);
           const { ensureChatProfile } = await import("@/lib/chat.server");
           await ensureChatProfile(idToken).catch(() => {});
+          const { adminGetDoc } = await import("@/lib/firebase-admin.server");
+          const userDoc = await adminGetDoc(`users/${user.uid}`).catch(() => null);
           const { getBalance } = await import("@/lib/credits.server");
           const balance = await getBalance(user.uid);
           const { listEntitlements } = await import("@/lib/entitlements.server");
@@ -42,6 +44,7 @@ export const Route = createFileRoute("/api/native/me")({
             name: user.name ?? "",
             photo: user.picture ?? "",
             isAdmin: !!user.isAdmin,
+            cardVerified: userDoc?.cardVerified === true,
             credits: balance,
             plans: entitlements.items.map((p) => ({
               planId: p.planId,

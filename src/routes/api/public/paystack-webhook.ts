@@ -170,6 +170,72 @@ export const Route = createFileRoute("/api/public/paystack-webhook")({
           }
         }
 
+        /* ---------------- One-time anti-abuse card verification ---------------- */
+        if (reference.startsWith("BQVERIFY_")) {
+          try {
+            const { adminGetDoc, adminSetDoc } = await import("@/lib/firebase-admin.server");
+            const existingVerification = await adminGetDoc(`cardVerifications/${reference}`);
+            if (!existingVerification) return new Response("unknown verification", { status: 200 });
+            if (existingVerification.status === "completed") return new Response("already verified", { status: 200 });
+
+            const verified = await paystack.verifyTransaction(reference);
+            if (verified.status !== "success") return new Response("not paid", { status: 200 });
+
+            const auth = verified.authorization;
+            const signature = auth?.signature;
+            const last4 = auth?.last4 || "";
+            const cardType = auth?.card_type || "";
+            const cardSignature =
+              signature ||
+              (last4 ? `card_${cardType.toLowerCase().replace(/[^a-z0-9]/g, "")}_${last4}` : `card_ref_${reference}`);
+
+            const uid = String(existingVerification.uid || "");
+            const existingCard = await adminGetDoc(`verifiedPaymentCards/${cardSignature}`);
+            if (existingCard && existingCard.uid !== uid) {
+              await adminSetDoc(`cardVerifications/${reference}`, {
+                ...existingVerification,
+                status: "rejected_duplicate_card",
+                cardSignature,
+                duplicateOfUid: existingCard.uid,
+                rejectedAt: new Date().toISOString(),
+              });
+              return new Response("duplicate card", { status: 200 });
+            }
+
+            const now = new Date().toISOString();
+            await Promise.all([
+              adminSetDoc(`verifiedPaymentCards/${cardSignature}`, {
+                uid,
+                cardSignature,
+                last4,
+                cardType,
+                reference,
+                verifiedAt: now,
+              }),
+              adminSetDoc(`users/${uid}`, {
+                cardVerified: true,
+                cardVerifiedAt: now,
+                verifiedCardSignature: cardSignature,
+                verifiedCardLast4: last4,
+                verifiedCardBrand: cardType,
+                updatedAt: now,
+              }),
+              adminSetDoc(`cardVerifications/${reference}`, {
+                ...existingVerification,
+                status: "completed",
+                cardSignature,
+                last4,
+                cardType,
+                verifiedAt: now,
+              }),
+            ]);
+            return new Response("verified", { status: 200 });
+          } catch (error) {
+            console.error("paystack verification webhook failed", error);
+            return new Response("retry", { status: 500 });
+          }
+        }
+
         /* ---------------- Recurring plan payment (first + renewals) ---------------- */
         try {
           const metadata = metadataOf(event);

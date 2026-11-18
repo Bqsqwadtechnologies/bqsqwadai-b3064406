@@ -444,6 +444,12 @@ export async function activateCompanion(input: {
  * renewal: auto-renewal stays off so the renewal worker never touches it.
  */
 export async function activateCompanionFreePlan(uid: string, email: string): Promise<void> {
+  const userDoc = await adminGetDoc(`users/${uid}`);
+  if (userDoc?.cardVerified !== true) {
+    throw new Error(
+      "Card verification required: A one-time $0.50 card verification is required to unlock free-tier features. This verification is used strictly to prevent multi-account abuse. Once a card is verified, it is permanently linked to this account and cannot be used to verify any other account across the entire app and website."
+    );
+  }
   const existing = await adminGetDoc(`companionSubs/${uid}`);
   if (existing && String(existing.status ?? "free") === "active") return;
   const now = new Date();

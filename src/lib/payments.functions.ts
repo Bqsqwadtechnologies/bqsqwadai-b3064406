@@ -334,3 +334,185 @@ export const setAutoRenew = createServerFn({ method: "POST" })
     });
     return { ok: true, autoRenew: data.enabled };
   });
+
+
+/**
+ * One-time $0.50 anti-abuse card verification for free-tier access.
+ * Enforces that a verified card cannot be used across multiple accounts.
+ */
+export const startCardVerification = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        origin: z.string().trim().url().max(300),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const user = await requireUser(data.idToken);
+    const { adminGetDoc, adminSetDoc } = await import("./firebase-admin.server");
+    const paystack = await import("./paystack.server");
+
+    const profile = await adminGetDoc(`users/${user.uid}`);
+    if (profile?.cardVerified === true) {
+      return {
+        alreadyVerified: true,
+        cardVerified: true,
+        checkoutUrl: "",
+        reference: "",
+      };
+    }
+
+    const origin = safeOrigin(data.origin) || "https://bqsqwadai.com";
+    const reference = `BQVERIFY_${user.uid}_${Date.now()}`;
+    // Authoritative $0.50 USD converted to Paystack settlement currency
+    const settlement = paystack.settlementAmount(0.50, "USD", null);
+
+    await adminSetDoc(`cardVerifications/${reference}`, {
+      uid: user.uid,
+      email: user.email ?? "",
+      amount: settlement.amount,
+      currency: settlement.currency,
+      usdAmount: 0.50,
+      reference,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+    });
+
+    const init = await paystack.initializeTransaction({
+      email: user.email ?? `${user.uid}@bqsqwad.ai`,
+      amount: settlement.amount,
+      currency: settlement.currency,
+      reference,
+      callbackUrl: `${origin}/subscribe?verify_reference=${reference}`,
+      metadata: {
+        uid: user.uid,
+        kind: "card_verification",
+        verificationAmount: 0.50,
+        antiAbuseNotice: "Anti-abuse one-time card verification for free-tier features",
+      },
+      channels: ["card"],
+    });
+
+    return {
+      alreadyVerified: false,
+      cardVerified: false,
+      checkoutUrl: init.authorization_url,
+      reference,
+      amount: settlement.amount,
+      currency: settlement.currency,
+    };
+  });
+
+export const confirmCardVerification = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        idToken: z.string().min(20),
+        reference: z.string().trim().min(6).max(120),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const user = await requireUser(data.idToken);
+    const { adminGetDoc, adminSetDoc } = await import("./firebase-admin.server");
+    const paystack = await import("./paystack.server");
+
+    const existingVerification = await adminGetDoc(`cardVerifications/${data.reference}`);
+    if (!existingVerification) {
+      throw new Error("Verification record not found.");
+    }
+    if (existingVerification.uid !== user.uid) {
+      throw new Error("This verification belongs to another account.");
+    }
+
+    if (existingVerification.status === "completed") {
+      return {
+        status: "completed" as const,
+        alreadyFulfilled: true,
+        cardVerified: true,
+      };
+    }
+
+    const verified = await paystack.verifyTransaction(data.reference);
+    if (verified.status !== "success") {
+      return {
+        status: verified.status,
+        cardVerified: false,
+      };
+    }
+
+    const auth = verified.authorization;
+    // Paystack returns a unique hash representation of the physical card in signature
+    const signature = auth?.signature;
+    const last4 = auth?.last4 || "";
+    const cardType = auth?.card_type || "";
+    const cardSignature =
+      signature ||
+      (last4 ? `card_${cardType.toLowerCase().replace(/[^a-z0-9]/g, "")}_${last4}` : `card_ref_${data.reference}`);
+
+    // Anti-Abuse: Check if this card signature is already bound to another account
+    const existingCard = await adminGetDoc(`verifiedPaymentCards/${cardSignature}`);
+    if (existingCard && existingCard.uid !== user.uid) {
+      await adminSetDoc(`cardVerifications/${data.reference}`, {
+        ...existingVerification,
+        status: "rejected_duplicate_card",
+        cardSignature,
+        duplicateOfUid: existingCard.uid,
+        rejectedAt: new Date().toISOString(),
+      });
+      throw new Error(
+        "This card has already been used to verify another account. To prevent abuse, each card can only be used to verify one account across the entire app and website.",
+      );
+    }
+
+    const now = new Date().toISOString();
+    await Promise.all([
+      adminSetDoc(`verifiedPaymentCards/${cardSignature}`, {
+        uid: user.uid,
+        cardSignature,
+        last4,
+        cardType,
+        reference: data.reference,
+        verifiedAt: now,
+      }),
+      adminSetDoc(`users/${user.uid}`, {
+        cardVerified: true,
+        cardVerifiedAt: now,
+        verifiedCardSignature: cardSignature,
+        verifiedCardLast4: last4,
+        verifiedCardBrand: cardType,
+        updatedAt: now,
+      }),
+      adminSetDoc(`cardVerifications/${data.reference}`, {
+        ...existingVerification,
+        status: "completed",
+        cardSignature,
+        last4,
+        cardType,
+        verifiedAt: now,
+      }),
+    ]);
+
+    return {
+      status: "completed" as const,
+      alreadyFulfilled: false,
+      cardVerified: true,
+      cardLast4: last4,
+    };
+  });
+
+export const getCardVerificationStatus = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => z.object({ idToken: z.string().min(20) }).parse(data))
+  .handler(async ({ data }) => {
+    const user = await requireUser(data.idToken);
+    const { adminGetDoc } = await import("./firebase-admin.server");
+    const profile = await adminGetDoc(`users/${user.uid}`);
+    return {
+      cardVerified: profile?.cardVerified === true,
+      cardVerifiedAt: profile?.cardVerifiedAt ? String(profile.cardVerifiedAt) : null,
+      cardLast4: profile?.verifiedCardLast4 ? String(profile.verifiedCardLast4) : null,
+      cardBrand: profile?.verifiedCardBrand ? String(profile.verifiedCardBrand) : null,
+    };
+  });

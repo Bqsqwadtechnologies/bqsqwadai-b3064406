@@ -10,6 +10,9 @@ import {
   confirmPaystackPayment,
   listMyReceipts,
   setAutoRenew,
+  startCardVerification,
+  confirmCardVerification,
+  getCardVerificationStatus,
 } from "@/lib/payments.functions";
 
 import {
@@ -122,6 +125,13 @@ async function handleGet(request: Request) {
       });
     }
 
+    if (action === "verify_card_status") {
+      const result = await getCardVerificationStatus({
+        data: { idToken },
+      });
+      return json({ ok: true, action, verification: result });
+    }
+
     if (action === "methods") {
       const result = await getPaymentStatus();
 
@@ -166,6 +176,38 @@ async function handlePost(request: Request) {
      * Uses the existing website pricing/payment engine.
      * Android does not calculate prices or settlement amounts.
      */
+    if (action === "verify_card_start") {
+      const result = await startCardVerification({
+        data: {
+          idToken,
+          origin,
+        },
+      });
+      return json({
+        ok: true,
+        action,
+        verification: result,
+      });
+    }
+
+    if (action === "verify_card_confirm") {
+      const reference = stringValue(body, "reference");
+      if (!reference) {
+        return json({ ok: false, error: "reference is required." }, { status: 400 });
+      }
+      const result = await confirmCardVerification({
+        data: {
+          idToken,
+          reference,
+        },
+      });
+      return json({
+        ok: true,
+        action,
+        confirmation: result,
+      });
+    }
+
     if (action === "preview") {
       const planId = stringValue(body, "planId");
       const promoCode = stringValue(body, "promoCode");

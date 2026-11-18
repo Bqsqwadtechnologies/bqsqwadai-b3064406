@@ -78,14 +78,33 @@ function SubscribePage() {
   useEffect(() => {
     if (authLoading || !user) return;
     const params = new URLSearchParams(window.location.search);
-    const reference = params.get("reference") ?? params.get("trxref");
+    const reference = params.get("reference") ?? params.get("trxref") ?? params.get("verify_reference");
     if (!reference) return;
     void (async () => {
       try {
         const current = getFirebaseAuth().currentUser;
         if (!current) return;
+        const token = await current.getIdToken();
+
+        if (reference.startsWith("BQVERIFY_")) {
+          const { confirmCardVerification } = await import("@/lib/payments.functions");
+          const { activateCompanionFree } = await import("@/lib/billing.functions");
+          const verifyResult = await confirmCardVerification({
+            data: { idToken: token, reference },
+          });
+          if (verifyResult.status === "completed") {
+            toast.success("Card verified successfully! Free-tier features are now unlocked.");
+            await activateCompanionFree({ data: { idToken: token } }).catch(() => {});
+            await navigate({ to: "/companion" });
+            return;
+          } else {
+            toast.error("Card verification did not complete. Please retry.");
+            return;
+          }
+        }
+
         const result = await confirmPremiumCheckout({
-          data: { idToken: await current.getIdToken(), reference },
+          data: { idToken: token, reference },
         });
         if (result.status === "completed") {
           toast.success(

@@ -175,7 +175,7 @@ export function usePremiumCatalog() {
     [data?.plans],
   );
 
-  /** Grants the permanently free Loneliness AI plan — no card, no checkout. */
+  /** Grants the free Loneliness AI plan — requires one-time $0.50 card verification to prevent multi-account abuse. */
   const startCompanionFree = useCallback(async () => {
     if (!user) {
       void navigate({ to: "/login" });
@@ -185,9 +185,35 @@ export function usePremiumCatalog() {
     try {
       const current = getFirebaseAuth().currentUser;
       if (!current) throw new Error("Please sign in again.");
-      const result = await activateCompanionFree({ data: { idToken: await current.getIdToken() } });
-      toast.success(`${result.planName} is active.`);
-      await load();
+      const token = await current.getIdToken();
+      try {
+        const result = await activateCompanionFree({ data: { idToken: token } });
+        toast.success(`${result.planName} is active.`);
+        await load();
+      } catch (activationErr) {
+        const msg = activationErr instanceof Error ? activationErr.message : String(activationErr);
+        if (msg.toLowerCase().includes("card verification required") || msg.toLowerCase().includes("verification")) {
+          const { startCardVerification } = await import("@/lib/payments.functions");
+          const init = await startCardVerification({
+            data: {
+              idToken: token,
+              origin: window.location.origin,
+            },
+          });
+          if (init.alreadyVerified) {
+            const retry = await activateCompanionFree({ data: { idToken: token } });
+            toast.success(`${retry.planName} is active.`);
+            await load();
+            return;
+          }
+          if (init.checkoutUrl) {
+            toast.info("Redirecting to one-time $0.50 anti-abuse card verification...");
+            window.location.assign(init.checkoutUrl);
+            return;
+          }
+        }
+        throw activationErr;
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not start the free plan.");
     } finally {
