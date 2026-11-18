@@ -431,7 +431,6 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                         setInput(e.target.value);
                       }}
                       placeholder="Message BQ Sqwad AI…"
-                      disabled={isBusy}
                       className="min-h-10 max-h-36 min-w-0 w-full resize-none px-2 py-2 pr-10 text-base"
                     />
                     <Button type="button" variant="ghost" size="icon" onClick={() => setFeaturesOpen(true)} className="absolute right-1 top-1 size-7 rounded-full" aria-label="Open more AI features">
