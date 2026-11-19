@@ -45,6 +45,9 @@ export const Route = createFileRoute("/api/native/me")({
             photo: user.picture ?? "",
             isAdmin: !!user.isAdmin,
             cardVerified: userDoc?.cardVerified === true,
+            cardVerifiedAt: userDoc?.cardVerifiedAt ?? null,
+            verifiedCardLast4: userDoc?.verifiedCardLast4 ?? null,
+            verifiedCardBrand: userDoc?.verifiedCardBrand ?? null,
             credits: balance,
             plans: entitlements.items.map((p) => ({
               planId: p.planId,

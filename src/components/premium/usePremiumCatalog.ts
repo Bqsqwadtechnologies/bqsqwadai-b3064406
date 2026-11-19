@@ -175,7 +175,7 @@ export function usePremiumCatalog() {
     [data?.plans],
   );
 
-  /** Grants the free Loneliness AI plan — requires one-time $0.50 card verification to prevent multi-account abuse. */
+  /** Grants the free Loneliness AI plan — requires one-time $1.00 card verification to prevent multi-account abuse. */
   const startCompanionFree = useCallback(async () => {
     if (!user) {
       void navigate({ to: "/login" });
@@ -207,7 +207,7 @@ export function usePremiumCatalog() {
             return;
           }
           if (init.checkoutUrl) {
-            toast.info("Redirecting to one-time $0.50 anti-abuse card verification...");
+            toast.info("Redirecting to one-time $1.00 anti-abuse card verification...");
             window.location.assign(init.checkoutUrl);
             return;
           }

@@ -337,7 +337,7 @@ export const setAutoRenew = createServerFn({ method: "POST" })
 
 
 /**
- * One-time $0.50 anti-abuse card verification for free-tier access.
+ * One-time $1.00 anti-abuse card verification for free-tier access.
  * Enforces that a verified card cannot be used across multiple accounts.
  */
 export const startCardVerification = createServerFn({ method: "POST" })
@@ -366,15 +366,15 @@ export const startCardVerification = createServerFn({ method: "POST" })
 
     const origin = safeOrigin(data.origin) || "https://bqsqwadai.com";
     const reference = `BQVERIFY_${user.uid}_${Date.now()}`;
-    // Authoritative $0.50 USD converted to Paystack settlement currency
-    const settlement = paystack.settlementAmount(0.50, "USD", null);
+    // Authoritative $1.00 USD converted to Paystack settlement currency
+    const settlement = paystack.settlementAmount(1.00, "USD", null);
 
     await adminSetDoc(`cardVerifications/${reference}`, {
       uid: user.uid,
       email: user.email ?? "",
       amount: settlement.amount,
       currency: settlement.currency,
-      usdAmount: 0.50,
+      usdAmount: 1.00,
       reference,
       status: "pending",
       createdAt: new Date().toISOString(),
@@ -389,7 +389,7 @@ export const startCardVerification = createServerFn({ method: "POST" })
       metadata: {
         uid: user.uid,
         kind: "card_verification",
-        verificationAmount: 0.50,
+        verificationAmount: 1.00,
         antiAbuseNotice: "Anti-abuse one-time card verification for free-tier features",
       },
       channels: ["card"],
@@ -468,6 +468,7 @@ export const confirmCardVerification = createServerFn({ method: "POST" })
     }
 
     const now = new Date().toISOString();
+    const { savePaymentMethod } = await import("./billing.server");
     await Promise.all([
       adminSetDoc(`verifiedPaymentCards/${cardSignature}`, {
         uid: user.uid,
@@ -483,6 +484,7 @@ export const confirmCardVerification = createServerFn({ method: "POST" })
         verifiedCardSignature: cardSignature,
         verifiedCardLast4: last4,
         verifiedCardBrand: cardType,
+        paystackAuthorizationCode: auth?.authorization_code || null,
         updatedAt: now,
       }),
       adminSetDoc(`cardVerifications/${data.reference}`, {
@@ -491,8 +493,17 @@ export const confirmCardVerification = createServerFn({ method: "POST" })
         cardSignature,
         last4,
         cardType,
+        authorizationCode: auth?.authorization_code || null,
         verifiedAt: now,
       }),
+      auth?.authorization_code
+        ? savePaymentMethod(user.uid, {
+            authorizationCode: auth.authorization_code,
+            brand: cardType,
+            last4,
+            email: user.email ?? "",
+          })
+        : Promise.resolve(),
     ]);
 
     return {

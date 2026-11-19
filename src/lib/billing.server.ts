@@ -447,7 +447,7 @@ export async function activateCompanionFreePlan(uid: string, email: string): Pro
   const userDoc = await adminGetDoc(`users/${uid}`);
   if (userDoc?.cardVerified !== true) {
     throw new Error(
-      "Card verification required: A one-time $0.50 card verification is required to unlock free-tier features. This verification is used strictly to prevent multi-account abuse. Once a card is verified, it is permanently linked to this account and cannot be used to verify any other account across the entire app and website."
+      "Card verification required: A one-time $1.00 card verification is required to unlock free-tier features. This verification is used strictly to prevent multi-account abuse. Once a card is verified, it is permanently linked to this account and cannot be used to verify any other account across the entire app and website."
     );
   }
   const existing = await adminGetDoc(`companionSubs/${uid}`);
