@@ -34,7 +34,7 @@ export const TRIAL_DAYS = 3;
  * is stored (see `fulfilIntent`). The customer's net charge for starting a
  * trial is therefore 0.
  */
-export const VERIFICATION_AMOUNT = 1;
+export const VERIFICATION_AMOUNT = 0.5;
 
 /** What the user actually pays to start a trial. Always zero. */
 export const TRIAL_CHARGE = 0;
