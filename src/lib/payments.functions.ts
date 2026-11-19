@@ -428,6 +428,10 @@ export const confirmCardVerification = createServerFn({ method: "POST" })
     }
 
     if (existingVerification.status === "completed") {
+      // The completion may have arrived through the webhook, which persists the
+      // card/profile state. Re-activate the shared free entitlement idempotently.
+      const { activateCompanionFreePlan } = await import("./billing.server");
+      await activateCompanionFreePlan(user.uid, user.email ?? `${user.uid}@bqsqwad.ai`);
       return {
         status: "completed" as const,
         alreadyFulfilled: true,
@@ -506,6 +510,8 @@ export const confirmCardVerification = createServerFn({ method: "POST" })
         : Promise.resolve(),
     ]);
 
+    const { activateCompanionFreePlan } = await import("./billing.server");
+    await activateCompanionFreePlan(user.uid, user.email ?? `${user.uid}@bqsqwad.ai`);
     return {
       status: "completed" as const,
       alreadyFulfilled: false,

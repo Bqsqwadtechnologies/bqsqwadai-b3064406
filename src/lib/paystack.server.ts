@@ -262,7 +262,7 @@ export type VerifyResult = {
   channel?: string;
   customer?: { email?: string };
   metadata?: Record<string, unknown> | string;
-  authorization?: { authorization_code?: string; card_type?: string; last4?: string };
+  authorization?: { authorization_code?: string; card_type?: string; last4?: string; signature?: string };
 };
 
 export async function verifyTransaction(reference: string): Promise<VerifyResult> {

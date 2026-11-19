@@ -499,6 +499,7 @@ export async function handleRecurringCharge(input: {
   email?: string;
   metadata?: Record<string, unknown>;
   channel?: string;
+  authorization?: { authorization_code?: string; card_type?: string; last4?: string; signature?: string };
 }): Promise<{ handled: boolean; reason?: string }> {
   const meta = input.metadata ?? {};
   const resolved = await resolve({
@@ -530,6 +531,20 @@ export async function handleRecurringCharge(input: {
   const already = await adminGetDoc(`payments/${input.reference}`).catch(() => null);
   if (already) return { handled: true, reason: "already processed" };
   const amountNaira = koboToNaira(input.amountKobo);
+  if (input.authorization?.authorization_code) {
+    const { savePaymentMethod } = await import("./billing.server");
+    await savePaymentMethod(resolved.uid, {
+      authorizationCode: input.authorization.authorization_code,
+      brand: input.authorization.card_type,
+      last4: input.authorization.last4,
+      email: resolved.email,
+    });
+    await adminSetDoc(`users/${resolved.uid}`, {
+      cardVerified: true,
+      cardVerifiedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+  }
   await adminSetDoc(`payments/${input.reference}`, {
     reference: input.reference,
     uid: resolved.uid,
@@ -792,6 +807,7 @@ export async function confirmRecurringReference(
     email: verified.customer?.email,
     metadata,
     ...(verified.channel ? { channel: verified.channel } : {}),
+    ...(verified.authorization ? { authorization: verified.authorization } : {}),
   });
   return { status: result.handled ? "completed" : "failed", planName };
 }

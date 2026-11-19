@@ -65,14 +65,24 @@ export async function savePaymentMethod(
   uid: string,
   input: { authorizationCode: string; brand?: string; last4?: string; email: string },
 ): Promise<void> {
-  await adminSetDoc(`paymentMethods/${uid}`, {
-    authorizationCode: input.authorizationCode,
-    brand: input.brand ?? "card",
-    last4: input.last4 ?? "••••",
-    email: input.email,
-    reusable: true,
-    addedAt: new Date().toISOString(),
-  });
+  const now = new Date().toISOString();
+  await Promise.all([
+    adminSetDoc(`paymentMethods/${uid}`, {
+      authorizationCode: input.authorizationCode,
+      brand: input.brand ?? "card",
+      last4: input.last4 ?? "••••",
+      email: input.email,
+      reusable: true,
+      addedAt: now,
+    }),
+    adminSetDoc(`users/${uid}`, {
+      cardVerified: true,
+      cardVerifiedAt: now,
+      verifiedCardBrand: input.brand ?? "card",
+      verifiedCardLast4: input.last4 ?? "••••",
+      updatedAt: now,
+    }),
+  ]);
   const { logAudit } = await import("./audit.server");
   await logAudit({
     actorUid: uid,
@@ -447,7 +457,7 @@ export async function activateCompanionFreePlan(uid: string, email: string): Pro
   const userDoc = await adminGetDoc(`users/${uid}`);
   if (userDoc?.cardVerified !== true) {
     throw new Error(
-      "Card verification required: A one-time $1.00 card verification is required to unlock free-tier features. This verification is used strictly to prevent multi-account abuse. Once a card is verified, it is permanently linked to this account and cannot be used to verify any other account across the entire app and website."
+      "Card verification required: verify a payment card on the website to unlock this free feature tier. Your two signup credits do not require card verification. Once verified, the card is linked to this account and cannot verify another account."
     );
   }
   const existing = await adminGetDoc(`companionSubs/${uid}`);
@@ -468,6 +478,9 @@ export async function activateCompanionFreePlan(uid: string, email: string): Pro
     paymentFailed: false,
     updatedAt: now.toISOString(),
   });
+  // Keep the shared entitlement source in sync so the free feature tier unlocks
+  // immediately on both the website and the Android app after card verification.
+  await mirrorPremiumEntitlement(uid, "companion", "companion_free");
 }
 
 /** Mirrors a legacy premium subscription into the canonical shared app/website entitlement. */

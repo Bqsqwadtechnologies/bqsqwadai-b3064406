@@ -110,7 +110,7 @@ export const getPaymentPreview = createServerFn({ method: "POST" })
     );
 
     const trial = data.module === "companion" ? false : data.trial;
-    const saved = trial ? await billing.getPaymentMethod(user.uid) : null;
+    const saved = await billing.getPaymentMethod(user.uid);
     const reuse = Boolean(saved?.reusable && saved.authorizationCode);
     const chargeAmount = trial ? billing.VERIFICATION_AMOUNT : amount;
 
@@ -162,10 +162,10 @@ export const getPaymentPreview = createServerFn({ method: "POST" })
       module: data.module,
       cycle: data.cycle,
       trial,
-      /** True when the trial starts on an already-verified card: nothing is charged. */
-      noChargeNow: reuse || (trial && chargeAmount <= 0),
-      /** What the buyer is charged now, in the currency they are charged in. */
-      chargeAmount: reuse ? 0 : settlement.amount,
+      /** A saved card pays the plan price directly; only a new trial card sees its one-time verification debit. */
+      noChargeNow: trial ? reuse || (trial && chargeAmount <= 0) : false,
+      /** What the buyer is charged now: plan price for a subscription, or verification only for an unverified trial. */
+      chargeAmount: trial && (reuse || chargeAmount <= 0) ? 0 : settlement.amount,
       /** The full plan price in that same currency, for after the trial. */
       planAmount: planSettled.amount,
       currency: settlement.currency,
@@ -184,9 +184,9 @@ export const getPaymentPreview = createServerFn({ method: "POST" })
   });
 
 /**
- * Opens Paystack checkout for a premium module. For a trial we charge a small
- * verification amount so the card is proven and tokenised before any access is
- * granted; for a direct subscription we charge the full plan price.
+ * Opens Paystack checkout for a premium module. A new trial card is verified
+ * once; paid subscriptions charge only the selected plan price. Existing saved
+ * authorizations are reused where supported.
  */
 export const startPremiumCheckout = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
@@ -214,7 +214,11 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
     // Prevent duplicate paid plans for a module while a verified subscription is active.
     // Add-ons are handled by their separate server-authorized checkout flow.
     const existingSubscriptions = await billing.mySubscriptions(user.uid);
-    if (existingSubscriptions.some((subscription) => subscription.module === data.module && subscription.active)) {
+    if (existingSubscriptions.some((subscription) =>
+      subscription.module === data.module &&
+      subscription.active &&
+      !(data.module === "companion" && subscription.planId === "companion_free")
+    )) {
       const moduleLabel = data.module === "business"
         ? "Business"
         : data.module === "education"
@@ -251,11 +255,11 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
     // A card already proven on this account is never re-verified: the trial
     // starts straight away on the stored token, so the small verification
     // charge can only ever happen once per user (and never per device).
-    const saved = trial ? await billing.getPaymentMethod(user.uid) : null;
+    const saved = await billing.getPaymentMethod(user.uid);
 
-    // Real subscriptions go through the recurring engine: Paystack charges the
-    // mapped Plan Code in Naira and renews it automatically. Trials keep the
-    // existing card-verification path.
+    // Recurring subscriptions charge their listed price through Paystack. The
+    // saved card from this account is already available to Paystack; this checkout
+    // verifies a new card as part of the plan payment, without a separate fee.
     if (!trial) {
       const { planForModule } = await import("./paystack-plans");
       const mapped = planForModule(data.module, data.planId, data.cycle);
@@ -284,7 +288,7 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
     const chargeAmount = trial ? billing.VERIFICATION_AMOUNT : amount;
     const { currencyForCountry } = await import("./currency");
     const preferred = data.currency ?? currencyForCountry(country);
-    const settlement = paystack.settlementAmount(chargeAmount, plan.currency, preferred);
+    const settlement = paystack.settlementAmount(trial && reuse ? 0 : chargeAmount, plan.currency, preferred);
     const settledPlan = paystack.settlementAmount(amount, plan.currency, preferred);
     const reference = `PB${Date.now().toString(36).toUpperCase()}${Math.random()
       .toString(36)
@@ -308,6 +312,58 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
     });
 
     if (reuse && saved) {
+      if (trial) {
+        const stored = await billing.getIntent(reference);
+        if (!stored) throw new Error("Could not start your trial. Please try again.");
+        await billing.fulfilIntent(stored, {
+          authorizationCode: saved.authorizationCode,
+          brand: saved.brand,
+          last4: saved.last4,
+          email: saved.email || email,
+        });
+        return {
+          checkoutUrl: null as string | null,
+          reused: true,
+          reference,
+          chargeAmount: 0,
+          planAmount: settledPlan.amount,
+          currency: settlement.currency,
+          planName: plan.name,
+          trial: true,
+        };
+      }
+      // A saved card is charged only the selected plan price, never an extra
+      // card-verification amount.
+      const charged = await paystack.chargeAuthorization({
+        email: saved.email || email,
+        amount: settlement.amount,
+        currency: settlement.currency,
+        authorizationCode: saved.authorizationCode,
+        reference,
+        metadata: { uid: user.uid, module: data.module, planId: plan.id, cycle: data.cycle },
+      });
+      if (charged.status !== "success") throw new Error("Payment could not be completed with your saved card.");
+      const stored = await billing.getIntent(reference);
+      if (!stored) throw new Error("Could not complete payment. Please try again.");
+      await billing.fulfilIntent(stored, {
+        authorizationCode: saved.authorizationCode,
+        brand: saved.brand,
+        last4: saved.last4,
+        email: saved.email || email,
+      });
+      return {
+        checkoutUrl: null as string | null,
+        reused: true,
+        reference,
+        chargeAmount: settlement.amount,
+        planAmount: settledPlan.amount,
+        currency: settlement.currency,
+        planName: plan.name,
+        trial: false,
+      };
+    }
+
+    if (trial && reuse && saved) {
       const stored = await billing.getIntent(reference);
       if (!stored) throw new Error("Could not start your trial. Please try again.");
       await billing.fulfilIntent(stored, {

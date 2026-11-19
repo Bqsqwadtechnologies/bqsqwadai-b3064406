@@ -229,6 +229,19 @@ export const Route = createFileRoute("/api/public/paystack-webhook")({
                 verifiedAt: now,
               }),
             ]);
+            if (auth?.authorization_code) {
+              const { savePaymentMethod, activateCompanionFreePlan } = await import("@/lib/billing.server");
+              await savePaymentMethod(uid, {
+                authorizationCode: auth.authorization_code,
+                brand: cardType,
+                last4,
+                email: String(existingVerification.email || ""),
+              });
+              await activateCompanionFreePlan(uid, String(existingVerification.email || `${uid}@bqsqwad.ai`));
+            } else {
+              const { activateCompanionFreePlan } = await import("@/lib/billing.server");
+              await activateCompanionFreePlan(uid, String(existingVerification.email || `${uid}@bqsqwad.ai`));
+            }
             return new Response("verified", { status: 200 });
           } catch (error) {
             console.error("paystack verification webhook failed", error);
@@ -253,6 +266,7 @@ export const Route = createFileRoute("/api/public/paystack-webhook")({
               email: verified.customer?.email ?? event.data?.customer?.email,
               metadata,
               ...(verified.channel ? { channel: verified.channel } : {}),
+              ...(verified.authorization ? { authorization: verified.authorization } : {}),
             });
             if (result.handled) return new Response("ok", { status: 200 });
             if (recurringOrder) {

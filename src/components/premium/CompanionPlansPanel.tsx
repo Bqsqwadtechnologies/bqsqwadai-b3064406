@@ -57,11 +57,11 @@ export function CompanionPlansPanel({
             $0.00
             <span className="ml-1 text-sm font-normal text-muted-foreground">/month</span>
           </p>
-          <p className="text-xs text-muted-foreground">Free forever · unlocked with one-time verification</p>
+          <p className="text-xs text-muted-foreground">Free forever · card verification unlocks this feature tier</p>
           <div className="mt-3 rounded-xl border border-border/60 bg-muted/40 p-3 text-xs text-muted-foreground">
-            <p className="font-semibold text-foreground">Anti-Abuse Card Verification ($1.00)</p>
+            <p className="font-semibold text-foreground">One-time $1.00 card verification</p>
             <p className="mt-1 leading-relaxed">
-              A one-time $1.00 card verification is required to unlock free-tier features. This verification is used strictly to prevent multi-account abuse. Once a card is verified, it is permanently linked to this account and cannot be used to verify any other account across the entire app and website.
+              A one-time $1.00 card verification is required to unlock this free feature tier. This is separate from paid subscriptions, which only charge the selected plan price. Your signup credits remain available without card verification. Once verified, your card is linked to this account for future payments.
             </p>
           </div>
           <ul className="mt-4 flex-1 space-y-2 text-xs">
@@ -80,7 +80,7 @@ export function CompanionPlansPanel({
             onClick={() => onStartFree?.()}
           >
             {freeBusy ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-            {active ? "Active" : "Unlock Free Plan ($1.00 Verification)"}
+            {active ? "Active" : "Verify card ($1.00) & unlock free plan"}
           </Button>
         </article>
 

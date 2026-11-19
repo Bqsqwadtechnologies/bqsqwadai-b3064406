@@ -69,8 +69,9 @@ function Home() {
               </div>
               <p className="mt-5 text-sm text-slate-500">Already have an account? <Link to="/login" className="font-semibold text-blue-700 underline-offset-4 hover:underline">Sign in</Link></p>
               <div className="mt-9 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-slate-600">
-                <span className="inline-flex items-center gap-2"><Check className="size-4 text-blue-700" /> Start with a free account</span>
+                <span className="inline-flex items-center gap-2"><Check className="size-4 text-blue-700" /> Start with 2 free signup credits</span>
                 <span className="inline-flex items-center gap-2"><Check className="size-4 text-blue-700" /> Use across your devices</span>
+                <span className="inline-flex items-center gap-2"><Check className="size-4 text-blue-700" /> No card is needed for your signup credits</span>
               </div>
             </div>
           </div>
