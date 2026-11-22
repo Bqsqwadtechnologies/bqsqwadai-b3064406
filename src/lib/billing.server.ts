@@ -409,8 +409,12 @@ export async function activateCompanion(input: {
 }): Promise<void> {
   const existing = await adminGetDoc(`companionSubs/${input.uid}`);
   const now = Date.now();
+  const nowIso = new Date(now).toISOString();
   const currentEnd = existing?.expiresAt ? Date.parse(String(existing.expiresAt)) : 0;
-  const base = !input.trial && currentEnd > now ? currentEnd : now;
+  const upgradingFromFree = existing?.planId === "companion_free";
+  // The free plan's long expiry is not purchased time. Only an active paid
+  // subscription may roll its remaining period into a renewal.
+  const base = !input.trial && !upgradingFromFree && currentEnd > now ? currentEnd : now;
   const days = input.trial ? TRIAL_DAYS : CYCLE_DAYS[input.cycle];
   await adminSetDoc(`companionSubs/${input.uid}`, {
     uid: input.uid,
@@ -418,7 +422,7 @@ export async function activateCompanion(input: {
     planId: input.planId,
     period: input.cycle,
     status: "active",
-    startedAt: String(existing?.startedAt ?? "") || new Date(now).toISOString(),
+    startedAt: upgradingFromFree ? nowIso : String(existing?.startedAt ?? "") || nowIso,
     expiresAt: new Date(base + days * 86_400_000).toISOString(),
     trialing: input.trial === true,
     trialUsed: existing?.trialUsed === true || input.trial === true,
@@ -435,7 +439,7 @@ export async function activateCompanion(input: {
     actorUid: input.uid,
     actorEmail: input.email,
     action:
-      currentEnd > now && !input.trial
+      currentEnd > now && !input.trial && !upgradingFromFree
         ? "billing.subscription.renewed"
         : "billing.subscription.activated",
     target: `companion:${input.planId}`,
