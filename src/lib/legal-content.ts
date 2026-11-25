@@ -252,7 +252,7 @@ You keep the rights you already hold in what you submit. Subject to these terms 
       {
         id: "subscriptions",
         heading: "Subscriptions and billing",
-        body: `The billing period, renewal and cancellation method depend on the plan and where you purchased it. Website purchases are processed through Paystack. Android app purchases are processed through Google Play billing. A recurring plan renews according to the billing period shown at checkout until you cancel it through the relevant purchase channel. After cancellation, paid access normally continues until the end of the period already paid for. Refund requests are handled under our [Refund Policy](/refund-policy) and any applicable app-store rules.`,
+        body: `Billing is tied to the purchase channel and cannot be switched after checkout. WEBSITE PURCHASES: subscriptions and credit packs bought on bqsqwadai.com are charged through Paystack. Website subscriptions renew according to the interval and amount shown at Paystack checkout. Manage or cancel a website subscription through the website account billing controls or the support contact shown on the website; cancellation stops future renewals, while access normally continues through the paid period. ANDROID APP PURCHASES: eligible subscriptions and digital credit products bought inside the Google Play-distributed Android app are charged through Google Play Billing. Google Play controls the payment method, renewal and cancellation; manage or cancel these subscriptions in Google Play subscriptions. Uninstalling the app does not cancel a subscription. The server grants or changes access only after it verifies the relevant Paystack transaction or Google Play purchase. A website purchase is not converted into a Play purchase, and a Play purchase is not converted into a Paystack purchase. Refunds follow the purchase channel and our [Refund Policy](/refund-policy), subject to mandatory consumer rights.`,
       },
       {
         id: "availability",
@@ -299,7 +299,7 @@ You keep the rights you already hold in what you submit. Subject to these terms 
       {
         id: "subscriptions",
         heading: "Subscriptions",
-        body: `BQ Sqwad AI is sold as recurring subscriptions that include a credit allowance. Cancelling stops future charges; access continues until the end of the period you already paid for. Part-used periods are not pro-rated.`,
+        body: `Subscriptions and credit packs are offered through separate purchase channels. On bqsqwadai.com, checkout is processed by Paystack. In the official Android app distributed through Google Play, eligible digital products are purchased only through Google Play Billing. The price, currency, billing interval and included allowance shown in the relevant checkout or Play purchase sheet apply to that transaction. A purchase made on one channel does not create a second purchase on the other channel. Cancelling a subscription stops future renewals; access normally continues until the end of the already-paid period. Part-used periods are not pro-rated except where required by law.`,
       },
       {
         id: "credits",
@@ -314,20 +314,17 @@ You keep the rights you already hold in what you submit. Subject to these terms 
       {
         id: "money-refunds",
         heading: "When we refund money",
-        body: `- Duplicate or double charges for the same period.
-- A charge taken after a valid cancellation.
-- A payment where the paid allowance was never delivered to your account.
-- Any case where a refund is required by consumer law.`,
+        body: `Refunds may be considered for: duplicate or double charges for the same period; a charge taken after a valid cancellation; a verified payment where the purchased plan or credit allowance was not delivered; or any case where a refund is required by consumer law. A successful AI request that has already been delivered and the credits consumed for it are not refundable, except where applicable law requires otherwise. Unused credits from an expired or cancelled subscription are not automatically converted to cash.`,
       },
       {
         id: "how-to-request",
         heading: "How to request a refund",
-        body: `Email [${CONTACT}](mailto:${CONTACT}) from your account address within 14 days of the charge with the date, amount and what went wrong. We review within 5 business days; approved refunds are returned through the original payment method by our payment processor, which can take a further 5–10 business days.`,
+        body: `WEBSITE / PAYSTACK: contact [${CONTACT}](mailto:${CONTACT}) from your account email with the Paystack transaction reference, date, amount and issue. We review the request and, if approved, submit the refund through the original Paystack payment route; provider and bank processing times may vary. ANDROID / GOOGLE PLAY: request the refund through Google Play using the Google Play order history or Google Play refund process. Google Play determines and processes refunds for Play purchases. If a payment was completed but the purchased allowance was not delivered, contact [${CONTACT}](mailto:${CONTACT}) with the Play order ID so we can investigate the entitlement; do not send a purchase token or payment credentials.`,
       },
       {
         id: "app-store",
         heading: "Purchases made through an app store",
-        body: `If a purchase was made through a mobile app store rather than on bqsqwadai.com, that store's own refund process applies and the refund must be requested from the store.`,
+        body: `Google Play purchases made inside the Android app are governed by the applicable Google Play purchase terms and refund process. Submit a refund request to Google Play for the Play order. Paystack cannot refund a Google Play transaction, and Google Play cannot refund a Paystack website transaction.`,
       },
     ],
   },
