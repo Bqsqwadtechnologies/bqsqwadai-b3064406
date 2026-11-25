@@ -63,7 +63,7 @@ export const LEGAL_LABELS: Record<LegalSlug, string> = {
 };
 
 const CONTACT = "hello@bqsqwadai.com";
-const UPDATED = "1 November 2026";
+const UPDATED = "25 November 2026";
 
 /** Seed content. Accurate to what BQ Sqwad AI actually runs today. */
 export const LEGAL_DEFAULTS: Record<LegalSlug, LegalDocument> = {
@@ -73,7 +73,7 @@ export const LEGAL_DEFAULTS: Record<LegalSlug, LegalDocument> = {
     description:
       "How BQ Sqwad AI collects, uses, stores, shares and deletes information across the website and the Android app.",
     updated: UPDATED,
-    version: 2,
+    version: 3,
     published: true,
     sections: [
       {
@@ -203,7 +203,7 @@ To delete your account, use the [Account & Data Deletion Request](/delete-accoun
     description:
       "The terms that govern your use of BQ Sqwad AI, including accounts, AI output, credits, subscriptions and acceptable use.",
     updated: UPDATED,
-    version: 1,
+    version: 2,
     published: true,
     sections: [
       {
@@ -293,7 +293,7 @@ You keep the rights you already hold in what you submit. Subject to these terms 
     description:
       "How billing, cancellations and refunds work for BQ Sqwad AI subscriptions and credits.",
     updated: UPDATED,
-    version: 1,
+    version: 2,
     published: true,
     sections: [
       {
