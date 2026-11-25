@@ -353,6 +353,12 @@ function CreditStore() {
         </div>
       )}
 
+      <div className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
+        <p className="font-semibold text-foreground">Website purchases — Paystack</p>
+        <p className="mt-1">Checkout started on this website is processed by Paystack. Your plan or credits are added only after our server verifies the Paystack transaction.</p>
+        <p className="mt-2"><span className="font-semibold text-foreground">Android app purchases — Google Play Billing.</span> Eligible purchases started inside the official Google Play-distributed Android app are processed and managed by Google Play. These are separate purchase channels; a website payment is not a Play Store purchase.</p>
+      </div>
+
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="subscription">Subscriptions</TabsTrigger>
