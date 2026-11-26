@@ -356,3 +356,52 @@ export const teamTopupCredits = createServerFn({ method: "POST" }).inputValidato
   const balance = await topupTeamCreditPool(user, data.teamId, data.amount);
   return { ok: true, balance };
 });
+
+
+export const teamListPlans = createServerFn({ method: "GET" }).inputValidator((data: { idToken: string; teamId: string }) => data).handler(async ({ data }) => {
+  const user = await verifyAuthToken(data.idToken);
+  const { listTeamPlans } = await import("@/lib/teams.server");
+  const plans = await listTeamPlans(user, data.teamId);
+  return { plans };
+});
+
+export const teamCreatePlan = createServerFn({ method: "POST" }).inputValidator((data: {
+  idToken: string;
+  teamId: string;
+  title: string;
+  details: string;
+  status?: "draft" | "review" | "ready";
+}) => data).handler(async ({ data }) => {
+  const user = await verifyAuthToken(data.idToken);
+  const { createTeamPlan } = await import("@/lib/teams.server");
+  const plan = await createTeamPlan(user, data.teamId, data);
+  return { ok: true, plan };
+});
+
+export const teamUpdatePlan = createServerFn({ method: "POST" }).inputValidator((data: {
+  idToken: string;
+  teamId: string;
+  planId: string;
+  updates: {
+    title?: string;
+    details?: string;
+    status?: "draft" | "review" | "ready" | "activated" | "completed";
+  };
+}) => data).handler(async ({ data }) => {
+  const user = await verifyAuthToken(data.idToken);
+  const { updateTeamPlan } = await import("@/lib/teams.server");
+  await updateTeamPlan(user, data.teamId, data.planId, data.updates);
+  return { ok: true };
+});
+
+export const teamDeletePlan = createServerFn({ method: "POST" }).inputValidator((data: {
+  idToken: string;
+  teamId: string;
+  planId: string;
+}) => data).handler(async ({ data }) => {
+  const user = await verifyAuthToken(data.idToken);
+  const { deleteTeamPlan } = await import("@/lib/teams.server");
+  await deleteTeamPlan(user, data.teamId, data.planId);
+  return { ok: true };
+});
+

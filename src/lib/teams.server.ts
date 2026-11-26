@@ -1011,3 +1011,90 @@ export async function topupTeamCreditPool(actor: VerifiedUser, teamId: string, a
   });
   return newBalance;
 }
+
+
+// ==========================================
+// Team Plan Box Operations (Collaborative Planning & BQ Codron Activation)
+// ==========================================
+
+export interface TeamPlanItem {
+  id: string;
+  title: string;
+  details: string;
+  status: "draft" | "review" | "ready" | "activated" | "completed";
+  submittedBy: string;
+  submittedByName: string;
+  approvedBy?: string;
+  approvedByName?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export async function listTeamPlans(actor: VerifiedUser, teamId: string): Promise<TeamPlanItem[]> {
+  await requireTeamMember(actor, teamId, "viewer");
+  const raw = await adminQueryCollection(`teams/${teamId}/plans`);
+  return (raw as any[])
+    .filter((p) => p.status !== "deleted")
+    .map((p) => ({
+      id: String(p.id || ""),
+      title: String(p.title || ""),
+      details: String(p.details || ""),
+      status: (["draft", "review", "ready", "activated", "completed"].includes(p.status) ? p.status : "draft") as TeamPlanItem["status"],
+      submittedBy: String(p.submittedBy || ""),
+      submittedByName: String(p.submittedByName || ""),
+      approvedBy: p.approvedBy ? String(p.approvedBy) : undefined,
+      approvedByName: p.approvedByName ? String(p.approvedByName) : undefined,
+      createdAt: String(p.createdAt || ""),
+      updatedAt: p.updatedAt ? String(p.updatedAt) : undefined,
+    }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function createTeamPlan(
+  actor: VerifiedUser,
+  teamId: string,
+  data: { title: string; details: string; status?: "draft" | "review" | "ready" }
+): Promise<TeamPlanItem> {
+  const { member } = await requireTeamMember(actor, teamId, "member");
+  const title = String(data.title || "").trim();
+  if (!title) throw new TeamAccessError("Plan title is required.");
+  const planId = "plan_" + crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+  const ts = now();
+  const plan: TeamPlanItem = {
+    id: planId,
+    title,
+    details: String(data.details || "").trim(),
+    status: data.status && ["draft", "review", "ready"].includes(data.status) ? data.status : "draft",
+    submittedBy: actor.uid,
+    submittedByName: member.displayName,
+    createdAt: ts,
+    updatedAt: ts,
+  };
+  await adminSetDoc(`teams/${teamId}/plans/${planId}`, plan as never, true);
+  return plan;
+}
+
+export async function updateTeamPlan(
+  actor: VerifiedUser,
+  teamId: string,
+  planId: string,
+  updates: Partial<Pick<TeamPlanItem, "title" | "details" | "status">>
+): Promise<void> {
+  const { member } = await requireTeamMember(actor, teamId, "member");
+  const ts = now();
+  await adminUpdateAtomic(`teams/${teamId}/plans/${planId}`, (current) => {
+    if (!current) return { patch: {}, result: false };
+    const patch: any = { ...updates, updatedAt: ts, updatedBy: actor.uid };
+    if (updates.status === "ready" || updates.status === "activated") {
+      patch.approvedBy = actor.uid;
+      patch.approvedByName = member.displayName;
+    }
+    return { patch, result: true };
+  });
+}
+
+export async function deleteTeamPlan(actor: VerifiedUser, teamId: string, planId: string): Promise<void> {
+  await requireTeamMember(actor, teamId, "moderator");
+  await adminSetDoc(`teams/${teamId}/plans/${planId}`, { status: "deleted", deletedAt: now() } as never, true);
+}
+
