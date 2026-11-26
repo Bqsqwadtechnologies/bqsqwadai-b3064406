@@ -73,6 +73,17 @@ const VERDICT_LABEL: Record<string, string> = {
 
 const money = (value: number) => (value <= 0 ? "Free" : `$${value.toFixed(2)}`);
 
+function friendlyTruthGuardError(error: unknown, fallback: string): string {
+  const message = error instanceof Error ? error.message.toLowerCase() : "";
+  if (message.includes("used this month's allowance") || message.includes("used your 5 free checks") || message.includes("truthguard_monthly_limit_reached")) {
+    return "You’ve reached this month’s check limit. Choose a plan to keep going.";
+  }
+  if (message.includes("truthguard_claim_required") || message.includes("claim_required")) {
+    return "Add a claim first, then we’ll check it against current evidence.";
+  }
+  return fallback;
+}
+
 function VerdictCard({ check }: { check: Check }) {
   return (
     <article className="rounded-2xl border border-border/60 bg-card/60 p-4 sm:p-5">
@@ -185,10 +196,10 @@ function PlanCard({
       <Button
         className="mt-5"
         variant={plan.highlight ? "default" : "outline"}
-        disabled={busy || plan.monthly <= 0 || current}
+        disabled={busy || (plan.monthly <= 0 && plan.id !== "free") || current}
         onClick={() => onSubscribe(plan)}
       >
-        {current ? "Current plan" : plan.monthly <= 0 ? "Included free" : `Subscribe`}
+        {current ? "Current plan" : plan.id === "free" ? "Use free plan" : plan.monthly <= 0 ? "Included" : "Subscribe"}
       </Button>
     </div>
   );
@@ -202,6 +213,7 @@ function TruthGuardPage() {
   const [checking, setChecking] = useState(false);
   const [period, setPeriod] = useState<SolutionPeriod>("monthly");
   const [busyPlan, setBusyPlan] = useState(false);
+  const [guidedToPlans, setGuidedToPlans] = useState(false);
 
   const token = useCallback(async () => {
     const current = getFirebaseAuth().currentUser;
@@ -210,16 +222,30 @@ function TruthGuardPage() {
 
   const load = useCallback(async () => {
     const idToken = await token();
-    const data = await getSolutionHome({
-      data: { productId: "truthguard", ...(idToken ? { idToken } : {}) },
-    });
-    setEntitlement((data as Home).entitlement ?? null);
-    setChecks(((data as Home).checks ?? []) as Check[]);
+    try {
+      const data = await getSolutionHome({
+        data: { productId: "truthguard", ...(idToken ? { idToken } : {}) },
+      });
+      setEntitlement((data as Home).entitlement ?? null);
+      setChecks(((data as Home).checks ?? []) as Check[]);
+    } catch {
+      toast.error("TruthGuard couldn’t load your plans and recent checks. Please try again.");
+    }
   }, [token]);
 
   useEffect(() => {
     void load();
   }, [load, user]);
+
+  // Signed-in users without a paid TruthGuard plan land on the exact plan list;
+  // the free tier remains available and the workspace stays on this page.
+  useEffect(() => {
+    if (!user || !entitlement || entitlement.active || guidedToPlans) return;
+    setGuidedToPlans(true);
+    window.requestAnimationFrame(() => {
+      document.getElementById("truthguard-plans")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }, [user, entitlement, guidedToPlans]);
 
   // Returning from Paystack: verify and activate.
   useEffect(() => {
@@ -238,7 +264,7 @@ function TruthGuardPage() {
           toast.error("That payment did not complete.");
         }
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "We could not verify that payment.");
+        toast.error(friendlyTruthGuardError(error, "We couldn’t confirm that payment yet. Please refresh your plan status in a moment."));
       } finally {
         window.history.replaceState({}, "", window.location.pathname);
       }
@@ -263,7 +289,7 @@ function TruthGuardPage() {
       setChecks((prev) => [result.check, ...prev]);
       setClaim("");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "That check could not be completed.");
+      toast.error(friendlyTruthGuardError(error, "We couldn’t complete that check right now. Please try again shortly."));
     } finally {
       setChecking(false);
     }
@@ -271,6 +297,11 @@ function TruthGuardPage() {
 
   const subscribe = async (plan: SolutionPlan) => {
     const idToken = await token();
+    if (plan.id === "free") {
+      document.getElementById("truthguard-check")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      toast.success(user ? "Your free TruthGuard checks are ready." : "Create a free account to start checking claims.");
+      return;
+    }
     if (!idToken) {
       toast.error("Please sign in to subscribe.");
       return;
@@ -288,7 +319,7 @@ function TruthGuardPage() {
       });
       window.location.href = result.checkoutUrl;
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Checkout could not be started.");
+      toast.error(friendlyTruthGuardError(error, "We couldn’t open secure checkout right now. Please try again shortly."));
     } finally {
       setBusyPlan(false);
     }
@@ -301,10 +332,38 @@ function TruthGuardPage() {
         title="Know what is true, in seconds"
         description={PRODUCT.description}
       />
-      <Section className="pt-0"><PlanWorkspaceHero workspace="truthguard" planName={entitlement?.planName} planStatus={entitlement ? "Active" : user ? "Free access" : undefined} /></Section>
+      <Section className="pt-0">
+        <div className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-[2rem] border border-cyan-300/20 bg-slate-950 px-6 py-8 shadow-[0_24px_90px_-45px_rgba(34,211,238,0.55)] sm:px-10 sm:py-11">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-28 -z-10 size-80 rounded-full bg-cyan-400/20 blur-3xl" />
+          <div aria-hidden="true" className="pointer-events-none absolute -bottom-36 left-1/3 -z-10 size-80 rounded-full bg-violet-500/20 blur-3xl" />
+          <div className="grid gap-8 md:grid-cols-[1.2fr_0.8fr] md:items-center">
+            <div>
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-200/20 bg-cyan-100/10 px-3 py-1 text-xs font-semibold text-cyan-100">
+                <ShieldCheck className="size-4" /> Live evidence · clear sources · calmer decisions
+              </div>
+              <h2 className="max-w-2xl text-3xl font-bold tracking-tight text-white sm:text-4xl">Pause the scroll. Check the evidence.</h2>
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300 sm:text-base">Turn a headline, forwarded message or viral claim into an evidence-led answer with confidence, context and links you can open.</p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Button onClick={() => document.getElementById("truthguard-plans")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="bg-cyan-300 text-slate-950 hover:bg-cyan-200">
+                  <Sparkles className="mr-2 size-4" /> Explore plans
+                </Button>
+                <div className="inline-flex items-center rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm text-slate-200">
+                  {entitlement?.active ? `${entitlement.remaining < 0 ? "Fair-use" : entitlement.remaining + " checks left"} · ${entitlement.planName}` : "Start free · 5 checks each month"}
+                </div>
+              </div>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur">
+              <PlanWorkspaceHero workspace="truthguard" planName={entitlement?.planName} planStatus={entitlement?.active ? "Active" : user ? "Free access" : undefined} />
+              <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+                {["Live sources", "Plain-English", "Confidence"].map((label) => <div key={label} className="rounded-xl bg-white/[0.06] px-2 py-3 text-[11px] font-medium text-slate-200 sm:text-xs">{label}</div>)}
+              </div>
+            </div>
+          </div>
+        </div>
+      </Section>
 
       <Section className="pt-0">
-        <div className="mx-auto max-w-3xl rounded-2xl border border-border/60 bg-card/50 p-4 sm:p-6">
+        <div id="truthguard-check" className="mx-auto max-w-3xl scroll-mt-24 rounded-2xl border border-border/60 bg-card/50 p-4 sm:p-6">
           <div className="flex items-center gap-2 text-sm font-medium">
             <ShieldCheck className="size-4 text-primary" />
             Check a claim
@@ -317,13 +376,20 @@ function TruthGuardPage() {
             maxLength={4000}
           />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-muted-foreground">
-              {entitlement
-                ? entitlement.checksPerMonth < 0
-                  ? `${entitlement.planName} · fair-usage unlimited checks`
-                  : `${entitlement.planName} · ${entitlement.remaining} of ${entitlement.checksPerMonth} checks left this month`
-                : "Sign in to run your 5 free checks this month."}
-            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <p className="text-xs text-muted-foreground">
+                {entitlement
+                  ? entitlement.checksPerMonth < 0
+                    ? `${entitlement.planName} · fair-usage unlimited checks`
+                    : `${entitlement.planName} · ${entitlement.remaining} of ${entitlement.checksPerMonth} checks left this month`
+                  : "Sign in to run your 5 free checks this month."}
+              </p>
+              {user && entitlement && entitlement.checksPerMonth >= 0 && entitlement.remaining <= Math.max(1, Math.ceil(entitlement.checksPerMonth * 0.1)) && (
+                <Button size="sm" variant="outline" onClick={() => document.getElementById("truthguard-plans")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+                  {entitlement.remaining <= 0 ? "Choose a plan to continue" : "See plans before you run out"}
+                </Button>
+              )}
+            </div>
             <Button onClick={submit} disabled={checking || !user}>
               {checking ? (
                 <>
@@ -361,7 +427,9 @@ function TruthGuardPage() {
         </Section>
       )}
 
-      <Section title="TruthGuard AI plans" className="pt-0">
+      <Section title="Choose your TruthGuard plan" className="pt-0">
+        <div id="truthguard-plans" className="scroll-mt-24 rounded-3xl border border-border/60 bg-gradient-to-br from-cyan-500/[0.06] via-card/70 to-violet-500/[0.06] p-4 sm:p-7">
+        <p className="mx-auto mb-5 max-w-2xl text-center text-sm text-muted-foreground">Start with the free plan, then compare the paid options below. Your verified plan becomes available as soon as checkout is confirmed.</p>
         <div className="mb-6 flex justify-center gap-2">
           {(["monthly", "yearly"] as SolutionPeriod[]).map((value) => (
             <Button
@@ -385,6 +453,7 @@ function TruthGuardPage() {
               busy={busyPlan}
             />
           ))}
+        </div>
         </div>
         <p className="mt-6 text-center text-xs text-muted-foreground">
           Need TruthGuard AI for a newsroom or organisation? Email{" "}

@@ -61,7 +61,7 @@ export async function getSubscription(
   const free = freeSub(uid, productId);
   const expiresAt = String(doc?.expiresAt ?? "");
   const stored = String(doc?.status ?? "free") as SolutionSubscription["status"];
-  const expired = expiresAt ? Date.parse(expiresAt) < Date.now() : true;
+  const expired = expiresAt ? !Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now() : true;
   const resetAt = String(doc?.usageResetAt ?? new Date().toISOString());
   const fresh = windowExpired(resetAt);
   let best: SolutionSubscription = doc ? {
