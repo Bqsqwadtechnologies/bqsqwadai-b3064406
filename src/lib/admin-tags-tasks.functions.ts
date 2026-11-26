@@ -53,6 +53,24 @@ export const tasksCreate = createServerFn({ method: "POST" }).inputValidator((da
   return ops.createTask(user, data);
 });
 
+export const tasksCreatePersonal = createServerFn({ method: "POST" }).inputValidator((data: {
+  idToken: string;
+  title: string;
+  description?: string;
+  type?: string;
+  dueAt?: string;
+}) => data).handler(async ({ data }) => {
+  const user = await auth(data.idToken);
+  return ops.createTask(user, {
+    title: data.title,
+    description: data.description,
+    type: data.type || "personal",
+    assignees: [user.uid],
+    dueAt: data.dueAt,
+  });
+});
+
+
 export const tasksUpdateStatus = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   taskId: string;

@@ -193,7 +193,8 @@ export async function updateTaskStatus(
   const doc = await adminGetDoc(`adminTasks/${taskId}`);
   if (!doc) throw new AdminOpsError("Task not found.");
   const assignees = list(doc.assignees);
-  if (!actor.isAdmin && !assignees.includes(actor.uid)) {
+  const createdBy = str(doc.createdBy);
+  if (!actor.isAdmin && !assignees.includes(actor.uid) && createdBy !== actor.uid) {
     throw new AdminOpsError("You are not assigned to this task.");
   }
   const ts = now();
@@ -214,7 +215,7 @@ export async function listTasksForUser(uid: string, isAdmin: boolean): Promise<A
   const rows = await adminListDocs("adminTasks");
   return rows
     .map((r) => toTask(r, str(r.id)))
-    .filter((t) => isAdmin || t.assignees.includes(uid))
+    .filter((t) => isAdmin || t.assignees.includes(uid) || t.createdBy === uid)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, 100);
 }
