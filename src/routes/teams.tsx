@@ -215,7 +215,7 @@ function TeamsPage() {
                   </Link>
                   <p className="text-xs text-muted-foreground">
                     @{t.username} · {t.myRole}
-                    {t.myStatus === "pending" ? " · pending approval" : ""}
+                    {t.myStatus === "pending" ? " · PENDING APPROVAL (Saved)" : ""}
                   </p>
                 </div>
               </li>
@@ -250,7 +250,7 @@ function TeamsPage() {
                 </p>
               </div>
               <Button size="sm" variant="secondary" disabled={busy} onClick={() => void join(t.id)}>
-                {t.visibility === "private" ? "Request to join" : "Join"}
+                {t.visibility === "private" ? "Request to join" : "Join now"}
               </Button>
               <Button size="sm" variant="ghost" asChild>
                 <Link to="/t/$username" params={{ username: t.username }}>

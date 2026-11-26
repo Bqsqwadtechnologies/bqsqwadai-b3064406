@@ -278,3 +278,16 @@ export const teamDeleteMemory = createServerFn({ method: "POST" }).inputValidato
   await teams.deleteTeamMemory(user, data.teamId, data.memoryId);
   return { ok: true };
 });
+
+
+export const teamSetMemberRole = createServerFn({ method: "POST" }).inputValidator((data: {
+  idToken: string;
+  teamId: string;
+  targetUid: string;
+  role: "moderator" | "admin" | "member";
+}) => data).handler(async ({ data }) => {
+  const user = await verifyAuthToken(data.idToken);
+  const { setTeamMemberRole } = await import("@/lib/teams.server");
+  await setTeamMemberRole(user, data.teamId, data.targetUid, data.role);
+  return { ok: true, role: data.role };
+});

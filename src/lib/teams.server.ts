@@ -452,7 +452,9 @@ export async function joinTeam(
   const email = (user.email ?? "").toLowerCase();
 
 
-  // All join requests require owner/admin approval, regardless of team visibility.
+  const isPublic = team.visibility === "public";
+  const initialStatus = isPublic ? "active" : "pending";
+
   await adminSetDoc(
     `teams/${teamId}/members/${user.uid}`,
     {
@@ -460,15 +462,26 @@ export async function joinTeam(
       displayName,
       photoUrl,
       email,
-      status: "pending",
+      status: initialStatus,
       tags: [],
       joinedAt: ts,
       spendLimitCredits: null,
     } as never,
     true,
   );
+
+  if (isPublic) {
+    await adminUpdateAtomic(`teams/${teamId}`, (current) => {
+      if (!current) return { patch: {}, result: false };
+      return {
+        patch: { memberCount: num(current.memberCount) + 1, updatedAt: ts },
+        result: true,
+      };
+    });
+  }
+
   const member = await getMember(teamId, user.uid);
-  return { team, member: member!, pending: true };
+  return { team, member: member!, pending: !isPublic };
 }
 
 export async function approveMember(
@@ -856,4 +869,28 @@ export async function listMyTeams(user: VerifiedUser): Promise<TeamSummary[]> {
   }
   out.sort((a, b) => a.name.localeCompare(b.name));
   return out;
+}
+
+
+export async function setTeamMemberRole(
+  actor: VerifiedUser,
+  teamId: string,
+  targetUid: string,
+  role: "moderator" | "admin" | "member",
+): Promise<void> {
+  await requireTeamMember(actor, teamId, "admin");
+  if (!targetUid || targetUid.length > 160) throw new TeamAccessError("Invalid member reference.");
+  if (!["moderator", "admin", "member"].includes(role)) {
+    throw new TeamAccessError("Role must be moderator, admin, or member.");
+  }
+  const target = await getMember(teamId, targetUid);
+  if (!target || target.status !== "active") throw new TeamAccessError("Active team member not found.");
+  if (target.role === "owner") throw new TeamAccessError("The owner's role cannot be modified.");
+
+  const ts = now();
+  await adminSetDoc(`teams/${teamId}/members/${targetUid}`, {
+    role,
+    roleUpdatedAt: ts,
+    roleUpdatedBy: actor.uid,
+  } as never, true);
 }
