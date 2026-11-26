@@ -73,40 +73,137 @@ export function AdminPlanTest() {
 }
 
 function SectionCard({ s, targetUid, enabled, reload }: { s: Sec; targetUid: string; enabled: boolean; reload: () => Promise<void> }) {
-  const [planId, setPlanId] = useState(s.current.planId ?? s.plans[0]?.id ?? "");
   const [days, setDays] = useState(30);
   const [orgId, setOrgId] = useState(s.orgs?.[0]?.id ?? "");
-  const [busy, setBusy] = useState(false);
+  const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
   const active = ["active", "trialing"].includes(s.current.status);
+  const currentPlanId = active ? s.current.planId : null;
   const noOrg = s.section === "organization" && !s.orgs?.length;
-  const run = async (fn: () => Promise<unknown>, ok: string) => { setBusy(true); try { await fn(); toast.success(ok); await reload(); } catch (e) { fail(e); } finally { setBusy(false); } };
+
+  const handleTogglePlan = async (p: SwitchablePlan, turnOn: boolean) => {
+    setBusyPlanId(p.id);
+    try {
+      if (turnOn) {
+        if (!enabled) {
+          await adminSetPlanTestMode({ data: { idToken: await tok(), on: true } });
+        }
+        await adminSwitchPlan({
+          data: {
+            idToken: await tok(),
+            targetUid,
+            section: s.section,
+            planId: p.id,
+            days,
+            ...(orgId ? { orgId } : {}),
+          },
+        });
+        toast.success(`${p.name} activated for testing (synced across website & app)`);
+      } else {
+        await adminDeactivateUserPlan({
+          data: {
+            idToken: await tok(),
+            targetUid,
+            section: s.section,
+            ...(orgId ? { orgId } : {}),
+          },
+        });
+        toast.success(`${p.name} deactivated`);
+      }
+      await reload();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusyPlanId(null);
+    }
+  };
 
   return (
-    <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
-      <div className="flex items-center gap-2">
-        <h3 className="flex-1 font-semibold">{s.label}</h3>
-        <Badge variant={active ? "default" : "secondary"}>{active ? "active" : s.current.status}</Badge>
+    <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h3 className="font-semibold">{s.label}</h3>
+          <p className="text-xs text-muted-foreground">
+            Current: <b className="text-foreground">{s.current.planName ?? "None"}</b>
+            {s.current.expiresAt && active ? ` · until ${new Date(s.current.expiresAt).toLocaleDateString()}` : ""}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <label className="flex items-center gap-1 text-xs text-muted-foreground">
+            <Input
+              className="h-7 w-16 text-xs"
+              type="number"
+              min={1}
+              max={3650}
+              value={days}
+              onChange={(e) => setDays(Math.max(1, Number(e.target.value) || 1))}
+            />
+            days
+          </label>
+          <Badge variant={active ? "default" : "secondary"}>
+            {active ? "active" : s.current.status}
+          </Badge>
+        </div>
       </div>
-      <p className="text-sm text-muted-foreground">Current: <b className="text-foreground">{s.current.planName ?? "No plan"}</b>{s.current.expiresAt && active ? ` · until ${new Date(s.current.expiresAt).toLocaleDateString()}` : ""}</p>
+
       {s.section === "organization" && (s.orgs?.length ?? 0) > 1 && (
-        <select className="w-full rounded-lg border border-border bg-background p-2 text-sm" value={orgId} onChange={(e) => setOrgId(e.target.value)}>
-          {s.orgs!.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        <select
+          className="w-full rounded-lg border border-border bg-background p-2 text-sm"
+          value={orgId}
+          onChange={(e) => setOrgId(e.target.value)}
+        >
+          {s.orgs!.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.name}
+            </option>
+          ))}
         </select>
       )}
-      {noOrg ? <p className="text-sm text-muted-foreground">This account doesn't own an organization yet. Create one on the Organization page first.</p> : s.plans.length === 0 ? <p className="text-sm text-muted-foreground">No plans have been created for this section yet.</p> : (
-        <>
-          <div className="flex flex-wrap gap-2">
-            <select className="min-w-[12rem] flex-1 rounded-lg border border-border bg-background p-2 text-sm" value={planId} onChange={(e) => setPlanId(e.target.value)}>
-              {s.plans.map((p) => <option key={p.id} value={p.id}>{p.name}{p.detail ? ` — ${p.detail}` : ""}</option>)}
-            </select>
-            <label className="flex items-center gap-1 text-sm"><Input className="w-20" type="number" min={1} max={3650} value={days} onChange={(e) => setDays(Math.max(1, Number(e.target.value) || 1))} />days</label>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="hero" disabled={!enabled || busy || !planId} onClick={() => run(async () => adminSwitchPlan({ data: { idToken: await tok(), targetUid, section: s.section, planId, days, ...(orgId ? { orgId } : {}) } }), "Plan switched for free")}>{busy ? <Spinner className="mr-1 size-4 animate-pulse" /> : null}Switch to this plan</Button>
-            <Button size="sm" variant="outline" disabled={!enabled || busy || !active} onClick={() => run(async () => adminDeactivateUserPlan({ data: { idToken: await tok(), targetUid, section: s.section, ...(orgId ? { orgId } : {}) } }), "Plan deactivated")}><Power className="mr-1 size-4" />Deactivate</Button>
-          </div>
-          {!enabled && <p className="text-xs text-muted-foreground">Turn on Plan Test Mode above to switch or deactivate.</p>}
-        </>
+
+      {noOrg ? (
+        <p className="text-sm text-muted-foreground">
+          This account doesn't own an organization yet. Create one on the Organization page first.
+        </p>
+      ) : s.plans.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No plans have been created for this section yet.</p>
+      ) : (
+        <div className="space-y-2">
+          {s.plans.map((p) => {
+            const isThisPlanActive = active && currentPlanId === p.id;
+            const isBusy = busyPlanId === p.id;
+            return (
+              <div
+                key={p.id}
+                className={`flex items-center justify-between gap-3 rounded-xl border p-3 transition-colors ${
+                  isThisPlanActive
+                    ? "border-primary/50 bg-primary/5"
+                    : "border-border/60 bg-background/50 hover:bg-muted/40"
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium">{p.name}</span>
+                    {isThisPlanActive && (
+                      <Badge variant="default" className="h-5 text-[10px]">
+                        Active
+                      </Badge>
+                    )}
+                  </div>
+                  {p.detail && (
+                    <p className="truncate text-xs text-muted-foreground">{p.detail}</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  {isBusy && <Spinner className="size-4 animate-pulse text-muted-foreground" />}
+                  <Switch
+                    checked={isThisPlanActive}
+                    disabled={isBusy}
+                    onCheckedChange={(checked) => handleTogglePlan(p, checked)}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
     </div>
   );

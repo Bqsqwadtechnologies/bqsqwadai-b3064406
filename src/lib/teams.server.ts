@@ -27,6 +27,8 @@ import {
   type TeamProject,
   type TeamSummary,
   type TeamVisibility,
+  type TeamPlanItem,
+  type TeamTaskItem,
 } from "@/lib/teams";
 
 type Row = Record<string, unknown>;
@@ -1039,15 +1041,44 @@ export async function listTeamPlans(actor: VerifiedUser, teamId: string): Promis
       id: String(p.id || ""),
       title: String(p.title || ""),
       details: String(p.details || ""),
-      status: (["draft", "review", "ready", "activated", "completed"].includes(p.status) ? p.status : "draft") as TeamPlanItem["status"],
+      status: (["draft", "review", "approved", "ready", "activated", "completed"].includes(p.status) ? p.status : "draft") as TeamPlanItem["status"],
       submittedBy: String(p.submittedBy || ""),
       submittedByName: String(p.submittedByName || ""),
       approvedBy: p.approvedBy ? String(p.approvedBy) : undefined,
       approvedByName: p.approvedByName ? String(p.approvedByName) : undefined,
+      approvedAt: p.approvedAt ? String(p.approvedAt) : undefined,
       createdAt: String(p.createdAt || ""),
       updatedAt: p.updatedAt ? String(p.updatedAt) : undefined,
     }))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function approveTeamPlan(
+  actor: VerifiedUser,
+  teamId: string,
+  planId: string
+): Promise<TeamPlanItem> {
+  const { member } = await requireTeamMember(actor, teamId, "member");
+  const role = member.role as string;
+  if (role !== "owner" && role !== "admin" && role !== "moderator") {
+    throw new TeamAccessError("Only team admins, moderators, or owners can approve plans for execution.");
+  }
+  const ts = now();
+  let updatedPlan: TeamPlanItem | null = null;
+  await adminUpdateAtomic(`teams/${teamId}/plans/${planId}`, (current) => {
+    if (!current) throw new TeamAccessError("Plan does not exist.");
+    const patch: any = {
+      status: "approved",
+      approvedBy: actor.uid,
+      approvedByName: member.displayName || "Admin",
+      approvedAt: ts,
+      updatedAt: ts,
+      updatedBy: actor.uid,
+    };
+    updatedPlan = { ...(current as any), ...patch };
+    return { patch, result: true };
+  });
+  return updatedPlan!;
 }
 
 export async function createTeamPlan(
@@ -1082,12 +1113,19 @@ export async function updateTeamPlan(
 ): Promise<void> {
   const { member } = await requireTeamMember(actor, teamId, "member");
   const ts = now();
+  if (updates.status === "approved" || updates.status === "ready" || updates.status === "activated") {
+    const role = member.role as string;
+    if (role !== "owner" && role !== "admin" && role !== "moderator") {
+      throw new TeamAccessError("Only team admins, moderators, or owners can approve plans for execution.");
+    }
+  }
   await adminUpdateAtomic(`teams/${teamId}/plans/${planId}`, (current) => {
     if (!current) return { patch: {}, result: false };
     const patch: any = { ...updates, updatedAt: ts, updatedBy: actor.uid };
-    if (updates.status === "ready" || updates.status === "activated") {
+    if (updates.status === "approved" || updates.status === "ready" || updates.status === "activated") {
       patch.approvedBy = actor.uid;
-      patch.approvedByName = member.displayName;
+      patch.approvedByName = member.displayName || "Admin";
+      patch.approvedAt = ts;
     }
     return { patch, result: true };
   });

@@ -12,6 +12,7 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { BQ_PLANS, INTERVAL_LABEL } from "@/lib/paystack-plans";
+import { TEAM_CREDIT_PACKAGES } from "@/lib/teams";
 import { CHANNEL_LABEL, type ChannelKind } from "@/lib/business-catalog";
 
 /**
@@ -58,6 +59,7 @@ export const Route = createFileRoute("/api/public/catalog")({
               pricing,
               business: businessPricing,
               organizationPlans,
+              teamCreditPackages: TEAM_CREDIT_PACKAGES,
               paymentPlans: BQ_PLANS.map((plan) => ({
                 ...plan,
                 intervalLabel: INTERVAL_LABEL[plan.billingInterval],

@@ -537,7 +537,8 @@ function TeamWorkspace() {
           idToken: token,
           teamId: team.id,
           projectId,
-          text: `[BQ CODRON ACTION: ${codronAction.toUpperCase()}]\n${promptText}`,\n          mode: "codron",
+          text: `[BQ CODRON ACTION: ${codronAction.toUpperCase()}]\n${promptText}`,
+          mode: "codron",
           billingSource: aiBillingSource,
         },
       });

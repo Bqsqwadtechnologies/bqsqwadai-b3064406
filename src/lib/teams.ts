@@ -132,3 +132,44 @@ export const RESERVED_TEAM_USERNAMES = new Set([
 
 /** Default recommended team shown on first join / onboarding. */
 export const RECOMMENDED_TEAM_USERNAME = "white";
+
+export type TeamCreditPackage = {
+  id: string;
+  credits: number;
+  priceUsd: number;
+  label: string;
+  popular?: boolean;
+};
+
+export const TEAM_CREDIT_PACKAGES: TeamCreditPackage[] = [
+  { id: "team-pack-100", credits: 100, priceUsd: 15, label: "Starter Pack", popular: false },
+  { id: "team-pack-200", credits: 200, priceUsd: 29, label: "Most Popular", popular: true },
+  { id: "team-pack-500", credits: 500, priceUsd: 65, label: "Pro Team Pack", popular: false },
+];
+
+export interface TeamPlanItem {
+  id: string;
+  title: string;
+  details: string;
+  status: "draft" | "review" | "approved" | "ready" | "activated" | "completed";
+  submittedBy: string;
+  submittedByName: string;
+  approvedBy?: string;
+  approvedByName?: string;
+  approvedAt?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface TeamTaskItem {
+  id: string;
+  title: string;
+  description: string;
+  priority: "low" | "medium" | "high" | "urgent";
+  status: "todo" | "in_progress" | "done";
+  assignedTo?: string;
+  assignedToName?: string;
+  projectId?: string;
+  createdAt: string;
+  updatedAt?: string;
+}

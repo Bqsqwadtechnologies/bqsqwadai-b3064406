@@ -378,6 +378,17 @@ export const teamCreatePlan = createServerFn({ method: "POST" }).inputValidator(
   return { ok: true, plan };
 });
 
+export const teamApprovePlan = createServerFn({ method: "POST" }).inputValidator((data: {
+  idToken: string;
+  teamId: string;
+  planId: string;
+}) => data).handler(async ({ data }) => {
+  const user = await verifyAuthToken(data.idToken);
+  const { approveTeamPlan } = await import("@/lib/teams.server");
+  const plan = await approveTeamPlan(user, data.teamId, data.planId);
+  return { ok: true, plan };
+});
+
 export const teamUpdatePlan = createServerFn({ method: "POST" }).inputValidator((data: {
   idToken: string;
   teamId: string;
@@ -385,7 +396,7 @@ export const teamUpdatePlan = createServerFn({ method: "POST" }).inputValidator(
   updates: {
     title?: string;
     details?: string;
-    status?: "draft" | "review" | "ready" | "activated" | "completed";
+    status?: "draft" | "review" | "approved" | "ready" | "activated" | "completed";
   };
 }) => data).handler(async ({ data }) => {
   const user = await verifyAuthToken(data.idToken);

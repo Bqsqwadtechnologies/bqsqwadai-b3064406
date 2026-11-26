@@ -161,6 +161,21 @@ export async function switchPlan(input: {
   const reference = `ADMIN-TEST-${Date.now().toString(36).toUpperCase()}`;
   const expiresAt = new Date(Date.now() + input.days * 86_400_000).toISOString();
 
+  // Automatically ensure Plan Test Mode is recorded so the account tests with accurate permissions
+  await setPlanTest(input.targetUid, true);
+
+  // Cleanly revoke previous active plan in the same module so switching is synchronized and non-overlapping
+  const { listEntitlements, revokeEntitlement } = await import("@/lib/entitlements.server");
+  try {
+    const existing = await listEntitlements(input.targetUid);
+    const targetModule = input.section === "main" ? "credits" : input.section;
+    for (const item of existing.items) {
+      if ((item.module === targetModule || item.module === input.section) && item.planId !== input.planId) {
+        await revokeEntitlement(input.targetUid, item.planId).catch(() => {});
+      }
+    }
+  } catch {}
+
   if (input.section === "main") {
     const { CREDIT_PLANS } = await import("@/lib/paystack-plans");
     const p = CREDIT_PLANS.find((x) => x.planId === input.planId);
