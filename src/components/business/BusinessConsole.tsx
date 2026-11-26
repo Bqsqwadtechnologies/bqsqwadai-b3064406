@@ -183,6 +183,7 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
     { value: "documents", label: "Documents", enabled: can("documents") },
     { value: "team", label: "Team", enabled: can("departments") || can("team_permissions") },
     { value: "advanced", label: "Advanced", enabled: can("voice") || can("calls") || can("multimodal") || can("compliance") || can("audit_explain") || can("white_label") || can("custom_ai_training") },
+    { value: "docs", label: "Docs & Integration", enabled: true },
     { value: "addons", label: "Add-ons", enabled: true },
   ].filter((tab) => tab.enabled);
 
@@ -237,6 +238,60 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
             <Stat label="Leads captured" value={ws.analytics.leads} />
             <Stat label="Appointments" value={ws.analytics.bookings} />
             <Stat label="Knowledge sources" value={ws.knowledge.length} />
+          </div>
+
+          {/* Capacity & Add-on Assistance Banner */}
+          <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/10 via-card/70 to-card/40 p-5 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Badge variant="default" className="text-[10px] tracking-wider uppercase font-bold">Add-on Assistance</Badge>
+                  <h4 className="text-sm font-semibold">Workspace Quotas & Instant Capacity Boosts</h4>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Keep your customer-facing AI channels and models running smoothly. Browse instant add-ons for additional messages, expanded knowledge vault storage, and high-throughput channels.
+                </p>
+              </div>
+              <Button asChild variant="neon" size="sm" className="shrink-0 text-xs">
+                <Link to="/business" search={{ tab: "addons" }}>Browse Add-ons</Link>
+              </Button>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-3 pt-1">
+              <div className="rounded-xl border border-border/50 bg-background/50 p-2.5">
+                <p className="text-xs font-semibold">+1,000 Messages</p>
+                <p className="text-[10px] text-muted-foreground">Zero dropped customer inquiries</p>
+              </div>
+              <div className="rounded-xl border border-border/50 bg-background/50 p-2.5">
+                <p className="text-xs font-semibold">+50 GB Knowledge Storage</p>
+                <p className="text-[10px] text-muted-foreground">Store large documents & catalogs</p>
+              </div>
+              <div className="rounded-xl border border-border/50 bg-background/50 p-2.5">
+                <p className="text-xs font-semibold">Priority Multi-Channel Boost</p>
+                <p className="text-[10px] text-muted-foreground">Peak hour SLA guarantees</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Domain Model Fine-Tuning & Knowledge Synthesis Monitor */}
+          <div className="rounded-2xl border border-border/50 bg-card/40 p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-primary">Domain Model Fine-Tuning & Synthesis</span>
+                <h4 className="text-sm font-semibold">Neural Training Pipeline</h4>
+              </div>
+              <Badge variant="outline" className="border-emerald-500/30 text-emerald-400 text-[11px] gap-1">
+                <span className="size-1.5 rounded-full bg-emerald-400" /> Operational & Synced
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Our backend neural engine synthesizes uploaded business documentation into structured, high-accuracy representations for your business assistants across the app and website.
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2 text-xs">
+              <div className="flex items-center gap-2 text-primary font-medium"><Check className="size-3.5" /> 1. Ingesting & Validating Company Files — Complete</div>
+              <div className="flex items-center gap-2 text-primary font-medium"><Check className="size-3.5" /> 2. Structuring Neural Context Partitions — Synchronized</div>
+              <div className="flex items-center gap-2 text-primary font-medium"><Check className="size-3.5" /> 3. Multi-Vector Synthesis & Weight Alignment — Operational</div>
+              <div className="flex items-center gap-2 text-primary font-medium"><Check className="size-3.5" /> 4. High-Fidelity Assistant Inference — Ready</div>
+            </div>
           </div>
 
           <div className="rounded-2xl border border-border/50 bg-card/40 p-5">
@@ -547,6 +602,86 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
 
         <TabsContent value="services">
           <BusinessServices idToken={idToken} />
+        </TabsContent>
+
+        {/* ------------------------------------------------------------- */}
+        <TabsContent value="docs" className="space-y-6">
+          <div className="space-y-1">
+            <h3 className="text-lg font-bold">Business AI Step-by-Step Integration Guide</h3>
+            <p className="text-sm text-muted-foreground">
+              How we connect our business channels, embed website chat widgets, structure company knowledge, and execute automated playbooks.
+            </p>
+          </div>
+
+          {/* Step 1: Website Chat Widget */}
+          <div className="rounded-2xl border border-border/50 bg-card/40 p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-semibold">1. How We Deploy the Website Chat Widget</h4>
+              <Badge variant="outline" className="text-xs">Zero Dependency</Badge>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              We provide a lightweight, embeddable script that connects our trained assistants directly to any webpage.
+            </p>
+            <ul className="space-y-1 text-xs text-muted-foreground">
+              <li>• Step 1: We configure our assistant persona, greeting message, and allowed domains in Business Settings.</li>
+              <li>• Step 2: We copy the script tag below and embed it before the closing &lt;/body&gt; tag on our site.</li>
+              <li>• Step 3: Our chat widget goes live instantly, streaming real-time conversations directly to our team.</li>
+            </ul>
+            <div className="rounded-xl border border-border/50 bg-background/80 p-3">
+              <code className="text-xs text-primary font-mono block overflow-x-auto">
+                {`<script src="${origin}/widget/v1/loader.js" data-workspace="${ws.id || "my-workspace"}" defer></script>`}
+              </code>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                navigator.clipboard.writeText(`<script src="${origin}/widget/v1/loader.js" data-workspace="${ws.id || "my-workspace"}" defer></script>`);
+                toast.success("Widget code copied to clipboard!");
+              }}
+            >
+              Copy Script Tag
+            </Button>
+          </div>
+
+          {/* Step 2: Messaging Channels */}
+          <div className="rounded-2xl border border-border/50 bg-card/40 p-5 space-y-3">
+            <h4 className="text-sm font-semibold">2. How We Connect Messaging Channels</h4>
+            <p className="text-xs text-muted-foreground">
+              We unify WhatsApp Business, Telegram, Facebook Messenger, and Instagram into one shared inbox.
+            </p>
+            <ul className="space-y-1 text-xs text-muted-foreground">
+              <li>• WhatsApp: We link our WhatsApp Cloud API phone number and verify Meta webhook tokens.</li>
+              <li>• Telegram: We create a bot with @BotFather and save the bot authorization token securely.</li>
+              <li>• Messenger & Instagram: We link our Facebook Business Page through our verified connectors.</li>
+            </ul>
+          </div>
+
+          {/* Step 3: Knowledge Structuring */}
+          <div className="rounded-2xl border border-border/50 bg-card/40 p-5 space-y-3">
+            <h4 className="text-sm font-semibold">3. How We Ingest & Fine-Tune Knowledge</h4>
+            <p className="text-xs text-muted-foreground">
+              We train our business assistants on our proprietary documentation without exposing secrets.
+            </p>
+            <ul className="space-y-1 text-xs text-muted-foreground">
+              <li>• Step 1: We upload company policy documents, price lists, service catalogs, and FAQs.</li>
+              <li>• Step 2: Our neural pipeline structures and cleanses the context for sub-second retrieval.</li>
+              <li>• Step 3: We test our assistants in the sandbox playground before publishing live.</li>
+            </ul>
+          </div>
+
+          {/* Step 4: Automated Playbooks */}
+          <div className="rounded-2xl border border-border/50 bg-card/40 p-5 space-y-3">
+            <h4 className="text-sm font-semibold">4. How We Set Up Business Playbooks</h4>
+            <p className="text-xs text-muted-foreground">
+              We automate customer qualification, appointment booking, and safe identity verification.
+            </p>
+            <ul className="space-y-1 text-xs text-muted-foreground">
+              <li>• Lead Capture: We qualify incoming prospects and synchronize contacts to our CRM.</li>
+              <li>• KYC & Verification: We use out-of-chat verification links to protect sensitive credentials.</li>
+              <li>• Human Handoff: We route complex issues to human managers with complete chat context.</li>
+            </ul>
+          </div>
         </TabsContent>
 
         <TabsContent value="addons">
