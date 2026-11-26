@@ -69,6 +69,7 @@ export async function runTeamAiTurn(input: {
   /** When true, also store the user message first. */
   storeUserMessage?: boolean;
   billingSource?: "team" | "personal";
+  mode?: "chat" | "codon";
 }) {
   const { user, teamId, projectId, text } = input;
   const { team, member } = await requireTeamMember(user, teamId, "member");

@@ -894,3 +894,120 @@ export async function setTeamMemberRole(
     roleUpdatedBy: actor.uid,
   } as never, true);
 }
+
+
+// ==========================================
+// Team Tasks & Credit Pool Topup Operations
+// ==========================================
+
+export interface TeamTask {
+  id: string;
+  title: string;
+  description?: string;
+  assignedTo?: string;
+  assignedToName?: string;
+  priority: "low" | "medium" | "high" | "urgent";
+  status: "todo" | "in_progress" | "done";
+  projectId?: string;
+  createdAt: string;
+  createdBy: string;
+  createdByName?: string;
+}
+
+export async function listTeamTasks(actor: VerifiedUser, teamId: string): Promise<TeamTask[]> {
+  await requireTeamMember(actor, teamId, "viewer");
+  const raw = await adminQueryCollection(`teams/${teamId}/tasks`);
+  return (raw as any[])
+    .filter((t) => t.status !== "deleted")
+    .map((t) => ({
+      id: String(t.id || ""),
+      title: String(t.title || ""),
+      description: String(t.description || ""),
+      assignedTo: String(t.assignedTo || ""),
+      assignedToName: String(t.assignedToName || ""),
+      priority: (["low", "medium", "high", "urgent"].includes(t.priority) ? t.priority : "medium") as TeamTask["priority"],
+      status: (["todo", "in_progress", "done"].includes(t.status) ? t.status : "todo") as TeamTask["status"],
+      projectId: String(t.projectId || ""),
+      createdAt: String(t.createdAt || ""),
+      createdBy: String(t.createdBy || ""),
+      createdByName: String(t.createdByName || ""),
+    }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function createTeamTask(
+  actor: VerifiedUser,
+  teamId: string,
+  data: {
+    title: string;
+    description?: string;
+    assignedTo?: string;
+    assignedToName?: string;
+    priority?: "low" | "medium" | "high" | "urgent";
+    projectId?: string;
+  }
+): Promise<TeamTask> {
+  const { member } = await requireTeamMember(actor, teamId, "member");
+  const title = String(data.title || "").trim();
+  if (!title) throw new TeamAccessError("Task title is required.");
+  const taskId = "task_" + crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+  const ts = now();
+  const task: TeamTask = {
+    id: taskId,
+    title,
+    description: String(data.description || "").trim(),
+    assignedTo: String(data.assignedTo || "").trim(),
+    assignedToName: String(data.assignedToName || "").trim(),
+    priority: (data.priority && ["low", "medium", "high", "urgent"].includes(data.priority)) ? data.priority : "medium",
+    status: "todo",
+    projectId: String(data.projectId || "").trim(),
+    createdAt: ts,
+    createdBy: actor.uid,
+    createdByName: member.displayName,
+  };
+  await adminSetDoc(`teams/${teamId}/tasks/${taskId}`, task as never, true);
+  return task;
+}
+
+export async function updateTeamTask(
+  actor: VerifiedUser,
+  teamId: string,
+  taskId: string,
+  updates: Partial<Pick<TeamTask, "title" | "description" | "assignedTo" | "assignedToName" | "priority" | "status">>
+): Promise<void> {
+  await requireTeamMember(actor, teamId, "member");
+  const ts = now();
+  await adminUpdateAtomic(`teams/${teamId}/tasks/${taskId}`, (current) => {
+    if (!current) return { patch: {}, result: false };
+    return {
+      patch: { ...updates, updatedAt: ts, updatedBy: actor.uid },
+      result: true,
+    };
+  });
+}
+
+export async function deleteTeamTask(actor: VerifiedUser, teamId: string, taskId: string): Promise<void> {
+  await requireTeamMember(actor, teamId, "moderator");
+  await adminSetDoc(`teams/${teamId}/tasks/${taskId}`, { status: "deleted", deletedAt: now() } as never, true);
+}
+
+export async function topupTeamCreditPool(actor: VerifiedUser, teamId: string, amount: number): Promise<number> {
+  if (!Number.isFinite(amount) || amount <= 0) throw new TeamAccessError("Invalid credit top-up amount.");
+  const { team } = await requireTeamMember(actor, teamId, "member");
+  const ts = now();
+  let newBalance = 0;
+  await adminUpdateAtomic(`teamCreditPools/${team.creditPoolId}`, (current) => {
+    const curBal = Number(current?.balance || 0);
+    newBalance = Number((curBal + amount).toFixed(7));
+    return {
+      patch: {
+        balance: newBalance,
+        lifetimeDeposited: Number((Number(current?.lifetimeDeposited || 0) + amount).toFixed(7)),
+        updatedAt: ts,
+        lastDepositedBy: actor.uid,
+      },
+      result: true,
+    };
+  });
+  return newBalance;
+}

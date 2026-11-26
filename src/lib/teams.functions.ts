@@ -291,3 +291,68 @@ export const teamSetMemberRole = createServerFn({ method: "POST" }).inputValidat
   await setTeamMemberRole(user, data.teamId, data.targetUid, data.role);
   return { ok: true, role: data.role };
 });
+
+
+export const teamListTasks = createServerFn({ method: "GET" }).inputValidator((data: { idToken: string; teamId: string }) => data).handler(async ({ data }) => {
+  const user = await verifyAuthToken(data.idToken);
+  const { listTeamTasks } = await import("@/lib/teams.server");
+  const tasks = await listTeamTasks(user, data.teamId);
+  return { tasks };
+});
+
+export const teamCreateTask = createServerFn({ method: "POST" }).inputValidator((data: {
+  idToken: string;
+  teamId: string;
+  title: string;
+  description?: string;
+  assignedTo?: string;
+  assignedToName?: string;
+  priority?: "low" | "medium" | "high" | "urgent";
+  projectId?: string;
+}) => data).handler(async ({ data }) => {
+  const user = await verifyAuthToken(data.idToken);
+  const { createTeamTask } = await import("@/lib/teams.server");
+  const task = await createTeamTask(user, data.teamId, data);
+  return { ok: true, task };
+});
+
+export const teamUpdateTask = createServerFn({ method: "POST" }).inputValidator((data: {
+  idToken: string;
+  teamId: string;
+  taskId: string;
+  updates: {
+    title?: string;
+    description?: string;
+    assignedTo?: string;
+    assignedToName?: string;
+    priority?: "low" | "medium" | "high" | "urgent";
+    status?: "todo" | "in_progress" | "done";
+  };
+}) => data).handler(async ({ data }) => {
+  const user = await verifyAuthToken(data.idToken);
+  const { updateTeamTask } = await import("@/lib/teams.server");
+  await updateTeamTask(user, data.teamId, data.taskId, data.updates);
+  return { ok: true };
+});
+
+export const teamDeleteTask = createServerFn({ method: "POST" }).inputValidator((data: {
+  idToken: string;
+  teamId: string;
+  taskId: string;
+}) => data).handler(async ({ data }) => {
+  const user = await verifyAuthToken(data.idToken);
+  const { deleteTeamTask } = await import("@/lib/teams.server");
+  await deleteTeamTask(user, data.teamId, data.taskId);
+  return { ok: true };
+});
+
+export const teamTopupCredits = createServerFn({ method: "POST" }).inputValidator((data: {
+  idToken: string;
+  teamId: string;
+  amount: number;
+}) => data).handler(async ({ data }) => {
+  const user = await verifyAuthToken(data.idToken);
+  const { topupTeamCreditPool } = await import("@/lib/teams.server");
+  const balance = await topupTeamCreditPool(user, data.teamId, data.amount);
+  return { ok: true, balance };
+});
