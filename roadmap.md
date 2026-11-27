@@ -56,5 +56,5 @@
 - [x] Blank `/chat` fixed: the learning guard's request helpers no longer pull a server-only import into the browser bundle; chat page renders with zero console errors
 - [x] Top bar links sit on one row with a More menu for the remaining sections; phone menu still lists all 13 sections, no horizontal overflow
 
-- [ ] Create storage-bucket-1 through storage-bucket-10 and provide GitHub usage details — blocked by paused Lovable Cloud; awaiting owner approval to resume.
+- [x] Create storage-bucket-1 through storage-bucket-10
 - [x] Clear carried-over preview type errors in team, business, and admin pages; four team regression tests passed and automatic build OK.
