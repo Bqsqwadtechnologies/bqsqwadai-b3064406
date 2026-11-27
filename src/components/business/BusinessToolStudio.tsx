@@ -32,7 +32,7 @@ export function BusinessToolStudio({ planToolIds, connectedIds = [], onConnect }
   const groups = groupCatalog(filtered);
 
   return (
-    <section className="rounded-3xl border bg-background p-6 md:p-8">
+    <section className="bq-premium-workspace rounded-3xl border bg-background p-6 md:p-8">
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Business AI</p>
