@@ -41,7 +41,7 @@ export function PricingGrid() {
   );
 
   return (
-    <div className="space-y-10">
+    <div className="bq-premium-workspace space-y-10">
       <div>
         <div className="mb-5 flex flex-wrap justify-center gap-2">
           {SUBSCRIPTION_PERIODS.map((p) => (
