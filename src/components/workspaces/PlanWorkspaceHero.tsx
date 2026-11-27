@@ -367,7 +367,7 @@ export function PlanWorkspaceHero({
     <section
       aria-label={theme.title}
       className={
-        "relative isolate mb-6 overflow-hidden rounded-[28px] border bg-gradient-to-br p-5 " +
+        "bq-premium-workspace relative isolate mb-6 overflow-hidden rounded-[28px] border bg-gradient-to-br p-5 " +
         "shadow-[0_24px_80px_-44px_rgba(37,99,235,0.7)] sm:p-7 " +
         theme.surface +
         " " +
