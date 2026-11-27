@@ -339,7 +339,7 @@ function CompanionPage() {
 
   return (
     <Layout>
-      <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+      <div className="bq-premium-workspace mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
         {/* Executive Header Banner */}
         <div className="relative overflow-hidden rounded-3xl border border-sky-400/25 bg-gradient-to-br from-[#071b42] via-[#0b1732] to-[#080d1c] p-6 shadow-2xl">
           <div className="flex flex-wrap items-start justify-between gap-4">
