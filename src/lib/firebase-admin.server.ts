@@ -271,7 +271,9 @@ export async function adminListDocsPage(
   pageSize = 100,
   pageToken?: string | null,
 ): Promise<{ rows: Array<Record<string, Json>>; nextPageToken: string | null }> {
-  if (!/^[A-Za-z0-9_-]{1,150}$/.test(collection)) throw new Error("Invalid collection name");
+  const cleanCollection = collection.replace(/^\/+|\/+$/g, "");
+  const segments = cleanCollection.split("/");
+  if (!segments.length || segments.some((s) => !/^[A-Za-z0-9_-]{1,150}$/.test(s))) throw new Error("Invalid collection name");
   const size = Math.min(1000, Math.max(1, Math.trunc(pageSize)));
   const params = new URLSearchParams({ pageSize: String(size) });
   if (pageToken) params.set("pageToken", pageToken);

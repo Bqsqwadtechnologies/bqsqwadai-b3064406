@@ -509,15 +509,9 @@ function TeamWorkspace() {
     if (!team) return;
     setTopupBusy(true);
     try {
-      const token = await idToken();
-      const res = await teamTopupCredits({
-        data: { idToken: token, teamId: team.id, amount },
-      });
-      setBalance(res.balance);
       setShowTopup(false);
-      toast.success(`Successfully added ${amount} credits to the team pool!`);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not top up team credits.");
+      toast.info("Redirecting to credit checkout to top up team credits…");
+      window.location.href = "/credits";
     } finally {
       setTopupBusy(false);
     }

@@ -382,9 +382,15 @@ export async function searchTeams(
     return summaries;
   }
 
-  // Exact username match works for both public and private (discovery by handle).
+  // Exact username match: private teams are hidden unless viewer is active member.
   const exact = await getTeamByUsername(q);
   if (exact) {
+    if (exact.visibility === "private") {
+      const isMember = viewerUid ? await getTeamMember(exact.id, viewerUid) : null;
+      if (!isMember || isMember.status !== "active") {
+        return [];
+      }
+    }
     return [
       {
         id: exact.id,
@@ -990,8 +996,11 @@ export async function deleteTeamTask(actor: VerifiedUser, teamId: string, taskId
   await adminSetDoc(`teams/${teamId}/tasks/${taskId}`, { status: "deleted", deletedAt: now() } as never, true);
 }
 
-export async function topupTeamCreditPool(actor: VerifiedUser, teamId: string, amount: number): Promise<number> {
+export async function topupTeamCreditPool(actor: VerifiedUser, teamId: string, amount: number, paymentReference?: string): Promise<number> {
   if (!Number.isFinite(amount) || amount <= 0) throw new TeamAccessError("Invalid credit top-up amount.");
+  if (!paymentReference) {
+    throw new TeamAccessError("Payment verification required to top up team credits. Direct unpaid top-ups are disabled.");
+  }
   const { team } = await requireTeamMember(actor, teamId, "member");
   const ts = now();
   let newBalance = 0;

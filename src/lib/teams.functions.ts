@@ -295,7 +295,7 @@ export const teamSetMemberRole = createServerFn({ method: "POST" }).inputValidat
 });
 
 
-export const teamListTasks = createServerFn({ method: "GET" }).inputValidator((data: { idToken: string; teamId: string }) => data).handler(async ({ data }) => {
+export const teamListTasks = createServerFn({ method: "POST" }).inputValidator((data: { idToken: string; teamId: string }) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   const { listTeamTasks } = await import("@/lib/teams.server");
   const tasks = await listTeamTasks(user, data.teamId);
@@ -352,15 +352,16 @@ export const teamTopupCredits = createServerFn({ method: "POST" }).inputValidato
   idToken: string;
   teamId: string;
   amount: number;
+  paymentReference?: string;
 }) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   const { topupTeamCreditPool } = await import("@/lib/teams.server");
-  const balance = await topupTeamCreditPool(user, data.teamId, data.amount);
+  const balance = await topupTeamCreditPool(user, data.teamId, data.amount, data.paymentReference);
   return { ok: true, balance };
 });
 
 
-export const teamListPlans = createServerFn({ method: "GET" }).inputValidator((data: { idToken: string; teamId: string }) => data).handler(async ({ data }) => {
+export const teamListPlans = createServerFn({ method: "POST" }).inputValidator((data: { idToken: string; teamId: string }) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   const { listTeamPlans } = await import("@/lib/teams.server");
   const plans = await listTeamPlans(user, data.teamId);
