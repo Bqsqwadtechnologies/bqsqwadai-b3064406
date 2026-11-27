@@ -32,6 +32,7 @@ export const Route = createFileRoute("/pricing")({
 function Pricing() {
   return (
     <Layout>
+      <div className="bq-premium-workspace">
       <PageHeader
         eyebrow="Pricing"
         title="Choose your plan"
@@ -53,6 +54,7 @@ function Pricing() {
           ))}
         </Accordion>
       </Section>
+      </div>
     </Layout>
   );
 }
