@@ -58,7 +58,7 @@ export function BusinessPlanCards({
           <div
             key={plan.id}
             className={cn(
-              "flex flex-col rounded-2xl border bg-card p-6 shadow-sm",
+              "bq-premium-card flex flex-col rounded-2xl border bg-card p-6 shadow-sm transition-all",
               active && "border-primary ring-2 ring-primary/20",
             )}
           >
