@@ -528,3 +528,42 @@ html:not(:has(#chat-composer-container)) :is(
     font-size: 16px;
   }
 }
+
+
+/* Premium treatment for specialized workspaces only. Main Chat and Settings are intentionally untouched. */
+.bq-premium-workspace {
+  --workspace-glow: color-mix(in oklab, var(--neon) 24%, transparent);
+}
+.bq-premium-workspace :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
+  border-color: color-mix(in oklab, var(--neon) 22%, var(--color-border));
+  border-radius: 0.9rem;
+  background-color: color-mix(in oklab, var(--color-card) 88%, var(--neon) 4%);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+.bq-premium-workspace :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select):focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--neon) 70%, transparent);
+  outline-offset: 2px;
+  border-color: var(--neon);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--neon) 12%, transparent), 0 0 22px var(--workspace-glow);
+}
+.bq-premium-workspace :is(button, [role="tab"], a) {
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease, background-color 180ms ease;
+}
+.bq-premium-workspace :is(button, [role="tab"]):focus-visible,
+.bq-premium-workspace a:focus-visible {
+  outline: 2px solid var(--neon);
+  outline-offset: 3px;
+}
+.bq-premium-workspace :is(article, [data-slot="card"], .panel) {
+  border-color: color-mix(in oklab, var(--neon) 16%, var(--color-border));
+  box-shadow: 0 10px 30px -24px color-mix(in oklab, var(--neon) 42%, transparent);
+}
+.bq-premium-workspace :is(article, [data-slot="card"], .panel):hover {
+  border-color: color-mix(in oklab, var(--neon) 36%, var(--color-border));
+  box-shadow: 0 14px 36px -24px color-mix(in oklab, var(--neon) 55%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bq-premium-workspace *,
+  .bq-premium-workspace *::before,
+  .bq-premium-workspace *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
