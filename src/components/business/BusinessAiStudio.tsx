@@ -63,7 +63,7 @@ export function BusinessAiStudio({ assistants, idToken }: { assistants: Assistan
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { if (assistant) setCore({ name: assistant.name, greeting: assistant.greeting, persona: assistant.persona, language: assistant.language }); setChat([]); }, [assistant?.id]);
 
-  if (assistants.length === 0) return <section className="rounded-2xl border border-border bg-card p-6"><h2 className="text-lg font-semibold">Assistant Designer</h2><p className="mt-2 text-sm text-muted-foreground">Create an assistant in the Assistants tab first, then design and train it here.</p></section>;
+  if (assistants.length === 0) return <section className="bq-premium-workspace rounded-2xl border border-border bg-card p-6"><h2 className="text-lg font-semibold">Assistant Designer</h2><p className="mt-2 text-sm text-muted-foreground">Create an assistant in the Assistants tab first, then design and train it here.</p></section>;
 
   const save = async (note = "Saved") => {
     if (!assistant || !s) return;
