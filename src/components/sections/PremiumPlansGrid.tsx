@@ -52,7 +52,7 @@ export function PremiumPlansGrid() {
   const trialDays = data?.trialDays ?? 3;
 
   return (
-    <div className="space-y-8">
+    <div className="bq-premium-workspace space-y-8">
       <ModuleSelector active={module} onSelect={setModule} activeModules={activeModules} />
 
       <p className="text-xs text-muted-foreground">
