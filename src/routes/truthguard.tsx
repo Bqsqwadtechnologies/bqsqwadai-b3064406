@@ -333,7 +333,7 @@ function TruthGuardPage() {
         description={PRODUCT.description}
       />
       <Section className="pt-0">
-        <div className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-[2rem] border border-cyan-300/20 bg-slate-950 px-6 py-8 shadow-[0_24px_90px_-45px_rgba(34,211,238,0.55)] sm:px-10 sm:py-11">
+        <div className="bq-premium-workspace relative isolate mx-auto max-w-6xl overflow-hidden rounded-[2rem] border border-cyan-300/20 bg-slate-950 px-6 py-8 shadow-[0_24px_90px_-45px_rgba(34,211,238,0.55)] sm:px-10 sm:py-11">
           <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-28 -z-10 size-80 rounded-full bg-cyan-400/20 blur-3xl" />
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-36 left-1/3 -z-10 size-80 rounded-full bg-violet-500/20 blur-3xl" />
           <div className="grid gap-8 md:grid-cols-[1.2fr_0.8fr] md:items-center">
