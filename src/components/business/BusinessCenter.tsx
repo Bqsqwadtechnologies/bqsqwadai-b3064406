@@ -108,7 +108,7 @@ export function BusinessCenter() {
   if (!data || !workspace) return null;
 
   return (
-    <div className="space-y-6">
+    <div className="bq-premium-workspace space-y-6">
       <div className="panel flex flex-wrap items-end gap-3 p-4">
         <div className="min-w-[220px] flex-1">
           <Label className="text-xs text-muted-foreground">Business workspace</Label>
