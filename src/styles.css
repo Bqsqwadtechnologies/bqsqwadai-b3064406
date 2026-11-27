@@ -567,3 +567,42 @@ html:not(:has(#chat-composer-container)) :is(
   .bq-premium-workspace *::before,
   .bq-premium-workspace *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* Expanded premium treatment for every plan-aware workspace and plan catalog.
+   Main Chat and Settings are not assigned this scope. */
+.bq-premium-workspace {
+  position: relative;
+  isolation: isolate;
+}
+.bq-premium-workspace :is(button, [role="button"], [role="tab"], [data-slot="button"]) {
+  min-height: 48px;
+  touch-action: manipulation;
+}
+.bq-premium-workspace :is(a.inline-flex, a.flex, a[class*="rounded"]) {
+  min-height: 44px;
+  touch-action: manipulation;
+}
+.bq-premium-workspace :is(button, [role="button"], [role="tab"], a):focus-visible {
+  outline: 2px solid var(--neon);
+  outline-offset: 3px;
+}
+.bq-premium-workspace :is(button, [role="button"], [role="tab"]):active:not(:disabled) {
+  transform: translateY(1px);
+}
+.bq-premium-workspace :is(article, [data-slot="card"], .panel):focus-within {
+  border-color: color-mix(in oklab, var(--neon) 42%, var(--color-border));
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--neon) 10%, transparent),
+    0 14px 36px -24px color-mix(in oklab, var(--neon) 50%, transparent);
+}
+.bq-premium-workspace :is(input, textarea, select):disabled {
+  cursor: not-allowed;
+  opacity: 0.68;
+}
+.bq-premium-workspace :is(button, [role="button"], [role="tab"]):disabled {
+  cursor: not-allowed;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bq-premium-workspace :is(button, [role="button"], [role="tab"], a) {
+    transition-duration: 0.01ms !important;
+  }
+}
