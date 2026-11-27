@@ -16,6 +16,7 @@ import {
 } from "@/lib/firebase-admin.server";
 import { newId } from "@/lib/business.server";
 import {
+  TEAM_ROLE_RANK,
   RECOMMENDED_TEAM_USERNAME,
   RESERVED_TEAM_USERNAMES,
   type Team,
@@ -208,13 +209,8 @@ export async function requireTeamMember(
   if (!member || member.status !== "active") {
     throw new TeamAccessError("You are not an active member of this team.");
   }
-  const rank: Record<TeamMemberRole, number> = {
-    viewer: 1,
-    member: 2,
-    admin: 3,
-    owner: 4,
-  };
-  if (rank[member.role] < rank[minRole]) {
+  const actualRank = TEAM_ROLE_RANK[member.role];
+  if (actualRank === undefined || actualRank < TEAM_ROLE_RANK[minRole]) {
     throw new TeamAccessError("Your role in this team does not allow that action.");
   }
   return { team, member };
@@ -669,6 +665,7 @@ export async function postAiMessage(
   projectId: string,
   input: {
     text: string;
+    authorName?: string;
     tokenUsage?: TeamMessage["tokenUsage"];
     credits?: number;
     sources?: TeamMessage["sources"];
@@ -678,7 +675,7 @@ export async function postAiMessage(
   const ts = now();
   const record = {
     authorUid: "ai",
-    authorName: "BQ Sqwad AI",
+    authorName: input.authorName ?? "BQ Sqwad AI",
     text: input.text,
     attachments: [],
     createdAt: ts,
@@ -918,7 +915,7 @@ export interface TeamTask {
 
 export async function listTeamTasks(actor: VerifiedUser, teamId: string): Promise<TeamTask[]> {
   await requireTeamMember(actor, teamId, "viewer");
-  const raw = await adminQueryCollection(`teams/${teamId}/tasks`);
+  const raw = await adminListDocs(`teams/${teamId}/tasks`);
   return (raw as any[])
     .filter((t) => t.status !== "deleted")
     .map((t) => ({
@@ -1019,22 +1016,9 @@ export async function topupTeamCreditPool(actor: VerifiedUser, teamId: string, a
 // Team Plan Box Operations (Collaborative Planning & BQ Codron Activation)
 // ==========================================
 
-export interface TeamPlanItem {
-  id: string;
-  title: string;
-  details: string;
-  status: "draft" | "review" | "ready" | "activated" | "completed";
-  submittedBy: string;
-  submittedByName: string;
-  approvedBy?: string;
-  approvedByName?: string;
-  createdAt: string;
-  updatedAt?: string;
-}
-
 export async function listTeamPlans(actor: VerifiedUser, teamId: string): Promise<TeamPlanItem[]> {
   await requireTeamMember(actor, teamId, "viewer");
-  const raw = await adminQueryCollection(`teams/${teamId}/plans`);
+  const raw = await adminListDocs(`teams/${teamId}/plans`);
   return (raw as any[])
     .filter((p) => p.status !== "deleted")
     .map((p) => ({
@@ -1078,7 +1062,8 @@ export async function approveTeamPlan(
     updatedPlan = { ...(current as any), ...patch };
     return { patch, result: true };
   });
-  return updatedPlan!;
+  if (!updatedPlan) throw new TeamAccessError("Plan update did not complete.");
+  return updatedPlan;
 }
 
 export async function createTeamPlan(

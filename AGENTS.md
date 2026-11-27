@@ -23,3 +23,5 @@
 - Complete-turn token accounting uses provider-usage.ts to prefer SDK totalUsage and preserve cache-read tokens; last-step usage undercounts tool calls.
 - Firestore atomic commits use resource names without an HTTPS prefix and `update` with `currentDocument.exists: false` for new documents; this preserves exclusive reservation/ledger creation using the REST Write schema.
 - Every Firestore write to an existing document must carry a field mask (`updateMask.fieldPaths` / `updateMask: { fieldPaths }`); an unmasked `update` replaces the whole document and silently deletes every field the payload omitted.
+
+- Team role ranks and collaborative plan DTOs are shared through the client-safe teams module; server and UI must reuse them to prevent permission and status drift.

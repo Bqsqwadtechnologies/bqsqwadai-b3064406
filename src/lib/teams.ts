@@ -17,7 +17,11 @@
  */
 
 export type TeamVisibility = "public" | "private";
-export type TeamMemberRole = "owner" | "admin" | "member" | "viewer";
+export type TeamMemberRole = "owner" | "admin" | "moderator" | "member" | "viewer";
+export const TEAM_ROLE_RANK: Record<TeamMemberRole, number> = {
+  viewer: 1, member: 2, moderator: 3, admin: 4, owner: 5,
+};
+
 export type TeamMemberStatus = "active" | "pending" | "invited";
 
 export type Team = {

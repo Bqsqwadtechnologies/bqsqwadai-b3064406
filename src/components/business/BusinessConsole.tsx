@@ -4,6 +4,7 @@
  * training, the embeddable widget, messaging channels, the conversation inbox,
  * leads, bookings, workflow automation, document analysis and team seats.
  */
+import { Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bot,
@@ -629,14 +630,14 @@ export function BusinessConsole({ onChanged }: { onChanged?: () => void }) {
             </ul>
             <div className="rounded-xl border border-border/50 bg-background/80 p-3">
               <code className="text-xs text-primary font-mono block overflow-x-auto">
-                {`<script src="${origin}/widget/v1/loader.js" data-workspace="${ws.id || "my-workspace"}" defer></script>`}
+                {`<script src="${origin}/api/public/widget?key=${ws.assistants[0]?.publicKey ?? ""}" defer></script>`}
               </code>
             </div>
             <Button
               size="sm"
               variant="secondary"
               onClick={() => {
-                navigator.clipboard.writeText(`<script src="${origin}/widget/v1/loader.js" data-workspace="${ws.id || "my-workspace"}" defer></script>`);
+                navigator.clipboard.writeText(`<script src="${origin}/api/public/widget?key=${ws.assistants[0]?.publicKey ?? ""}" defer></script>`);
                 toast.success("Widget code copied to clipboard!");
               }}
             >

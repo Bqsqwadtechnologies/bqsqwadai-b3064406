@@ -45,9 +45,17 @@ import {
   teamLeave,
   teamSetContribute,
 } from "@/lib/team-settings.functions";
-import type { Team, TeamMember, TeamMemory, TeamMessage, TeamProject } from "@/lib/teams";
+import type { Team, TeamMember, TeamMemory, TeamMessage, TeamProject, TeamPlanItem } from "@/lib/teams";
 
 export const Route = createFileRoute("/t/$username")({
+  head: () => ({ meta: [
+    { title: "Team Workspace | BQ Sqwad AI" },
+    { name: "description", content: "Collaborate with your BQ Sqwad AI team on conversations, tasks, and plans." },
+    { property: "og:title", content: "Team Workspace | BQ Sqwad AI" },
+    { property: "og:description", content: "Collaborate with your BQ Sqwad AI team on conversations, tasks, and plans." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: () => (
     <RequireAuth>
       <TeamWorkspace />
@@ -848,7 +856,7 @@ function TeamWorkspace() {
 
               <div className="hidden sm:flex items-center gap-2 text-xs text-muted-foreground">
                 <span>Team pool: <strong className="text-foreground">{balance.toFixed(2)}</strong></span>
-                <Button size="xs" variant="outline" onClick={() => setShowTopup(true)} className="h-7 text-xs">
+                <Button size="sm" variant="outline" onClick={() => setShowTopup(true)} className="h-7 text-xs">
                   + Buy Credits
                 </Button>
               </div>
@@ -972,7 +980,7 @@ function TeamWorkspace() {
                         <strong>Team Credit Pool is Empty (0.00 credits).</strong> To activate BQ Codron for approved plans, a moderator or member can top up one-time credits.
                       </span>
                     </div>
-                    <Button size="xs" variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-300" onClick={() => setShowTopup(true)}>
+                    <Button size="sm" variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-300" onClick={() => setShowTopup(true)}>
                       + Buy One-Time Credits
                     </Button>
                   </div>
@@ -1003,7 +1011,7 @@ function TeamWorkspace() {
                         <div className="flex items-center gap-2">
                           {p.status !== "approved" && (
                             <Button
-                              size="xs"
+                              size="sm"
                               variant="outline"
                               onClick={() => void handleTogglePlanStatus(p.id, p.status)}
                             >
@@ -1390,8 +1398,9 @@ function TeamWorkspace() {
                     id: "plan-" + Date.now(),
                     title: newPlanTitle.trim(),
                     details: newPlanDetails.trim(),
-                    authorName: member?.displayName || "Team Member",
-                    status: "under_review",
+                    submittedBy: member?.uid ?? "",
+                    submittedByName: member?.displayName || "Team Member",
+                    status: "review",
                     createdAt: new Date().toISOString(),
                   };
                   setPlans((prev) => [newP, ...prev]);

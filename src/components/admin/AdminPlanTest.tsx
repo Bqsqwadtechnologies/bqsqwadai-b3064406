@@ -80,7 +80,7 @@ function SectionCard({ s, targetUid, enabled, reload }: { s: Sec; targetUid: str
   const currentPlanId = active ? s.current.planId : null;
   const noOrg = s.section === "organization" && !s.orgs?.length;
 
-  const handleTogglePlan = async (p: SwitchablePlan, turnOn: boolean) => {
+  const handleTogglePlan = async (p: Sec["plans"][number], turnOn: boolean) => {
     setBusyPlanId(p.id);
     try {
       if (turnOn) {
