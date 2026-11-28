@@ -4,7 +4,6 @@ import {
   Camera,
   Briefcase,
   Wand2,
-  Clapperboard,
   Film,
   FileText,
   FileSearch,
@@ -52,7 +51,6 @@ export const AI_FEATURES: (FeatureItem & { category: string })[] = [
 
   // STUDIO
   { key: "org-studio", label: "Organization AI Studio", description: "Live church studio: YouTube streaming, verses on screen", icon: Video, to: "/organization/studio", category: "STUDIO" },
-  { key: "studio", label: "Video & Creative Studio", description: "Generate videos, edit clips, animate and create visual effects", icon: Clapperboard, to: "/studio", category: "STUDIO" },
 ];
 
 export function FeatureMenu({

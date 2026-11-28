@@ -161,25 +161,27 @@ export function PaymentNoticeDialog({
           </div>
         ) : null}
 
-        <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+        <DialogFooter className="sticky bottom-0 -mx-6 -mb-6 mt-6 flex flex-col-reverse gap-3 border-t border-border/80 bg-background/95 p-4 backdrop-blur-md sm:flex-row sm:justify-end sm:gap-4 z-20">
           <Button
-            variant="ghost"
-            size="sm"
-            className="h-11 w-full sm:w-auto"
+            type="button"
+            variant="outline"
+            size="lg"
+            className="h-12 w-full border-2 border-border/90 bg-muted/90 font-bold text-foreground shadow-sm hover:bg-muted active:scale-[0.98] sm:w-auto px-6 cursor-pointer"
             onClick={onCancel}
             disabled={busy}
           >
-            Cancel
+            Exit / Cancel
           </Button>
           <Button
-            variant="hero"
-            size="sm"
-            className="h-11 w-full sm:w-auto"
+            type="button"
+            size="lg"
+            data-force-dark
+            className="h-12 w-full bg-blue-600 font-bold text-white shadow-lg shadow-blue-500/25 hover:bg-blue-500 active:bg-blue-700 active:scale-[0.98] sm:w-auto px-8 cursor-pointer border border-blue-400/30"
             disabled={busy}
             onClick={onContinue}
           >
-            {busy ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
-            Continue
+            {busy ? <Loader2 className="mr-2 size-5 animate-spin text-white" /> : null}
+            Continue to Payment
           </Button>
         </DialogFooter>
       </DialogContent>
