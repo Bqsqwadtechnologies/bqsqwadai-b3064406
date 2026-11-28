@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { 
   Search, 
   MessageSquarePlus, 
@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { MoreVertical, Lock, FolderPlus } from "lucide-react";
+import { Lock, FolderPlus } from "lucide-react";
 import { AddToProjectDialog } from "./AddToProjectDialog";
 import { SecretChatSaveDialog } from "./SecretChatSaveDialog";
 import { getFirebaseAuth } from "@/lib/firebase";
@@ -22,7 +22,6 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { Link } from "@tanstack/react-router";
-import { toast } from "sonner";
 
 interface ChatSummary {
   id: string;
@@ -217,11 +216,28 @@ export function ChatDrawer({
                   const res = await fetch(`/api/native/chats?chatId=${encodeURIComponent(target.id)}`, {
                     headers: { Authorization: `Bearer ${token}` }
                   });
-                  const data = await res.json().catch(() => ({}));
-                  const messages = Array.isArray(data.messages) ? data.messages : [
-                    { role: "user", content: target.preview || target.title }
-                  ];
-                  setSecretChatTarget({ id: target.id, title: target.title, messages });
+                  if (!res.ok) {
+                    const payload = await res.json().catch(() => ({}));
+                    throw new Error(payload.error || "Could not load the full conversation.");
+                  }
+                  const data = await res.json().catch(() => ({})) as {
+                    chat?: { messagesJson?: string; title?: string };
+                  };
+                  let messages: any[] = [];
+                  try {
+                    const parsed = JSON.parse(data.chat?.messagesJson || "[]");
+                    if (Array.isArray(parsed)) messages = parsed;
+                  } catch {
+                    throw new Error("The saved conversation could not be decoded safely.");
+                  }
+                  if (messages.length === 0) {
+                    throw new Error("This conversation has no messages to encrypt.");
+                  }
+                  setSecretChatTarget({
+                    id: target.id,
+                    title: data.chat?.title || target.title,
+                    messages,
+                  });
                   setActionChat(null);
                 } catch (err: any) {
                   toast.error(err?.message || "Could not prepare secret chat.");
@@ -278,72 +294,78 @@ export function ChatDrawer({
   );
 }
 
-function ChatItem({ 
-  chat, 
-  active, 
-  onClick, 
-  onOpenActions 
-}: { 
-  chat: ChatSummary; 
-  active: boolean; 
+function ChatItem({
+  chat,
+  active,
+  onClick,
+  onOpenActions
+}: {
+  chat: ChatSummary;
+  active: boolean;
   onClick: () => void;
   onOpenActions: () => void;
 }) {
-  const [longPressTimer, setLongPressTimer] = useState<NodeJS.Timeout | null>(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressTriggered = useRef(false);
 
   const startPress = () => {
-    const timer = setTimeout(() => {
+    longPressTriggered.current = false;
+    if (longPressTimer.current) clearTimeout(longPressTimer.current);
+    longPressTimer.current = setTimeout(() => {
+      longPressTriggered.current = true;
       onOpenActions();
     }, 550);
-    setLongPressTimer(timer);
   };
 
   const cancelPress = () => {
-    if (longPressTimer) {
-      clearTimeout(longPressTimer);
-      setLongPressTimer(null);
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
     }
   };
 
   return (
-    <div 
-      className="group relative"
-      onContextMenu={(e) => {
-        e.preventDefault();
+    <div
+      className="group relative select-none"
+      onContextMenu={(event) => {
+        event.preventDefault();
+        cancelPress();
+        longPressTriggered.current = true;
         onOpenActions();
       }}
       onTouchStart={startPress}
       onTouchEnd={cancelPress}
       onTouchMove={cancelPress}
+      onTouchCancel={cancelPress}
+      onMouseDown={startPress}
+      onMouseUp={cancelPress}
+      onMouseLeave={cancelPress}
     >
       <button
-        onClick={onClick}
+        type="button"
+        onClick={() => {
+          if (longPressTriggered.current) {
+            longPressTriggered.current = false;
+            return;
+          }
+          onClick();
+        }}
+        aria-label={chat.title || "Open conversation"}
         className={cn(
           "w-full px-4 py-4 rounded-2xl text-left transition-all duration-200 border-2 border-transparent mb-2",
-          active 
-            ? "bg-muted/40 border-neon/50 text-neon shadow-[0_0_20px_rgba(var(--neon-rgb),0.2)]" 
+          active
+            ? "bg-muted/40 border-neon/50 text-neon shadow-[0_0_20px_rgba(var(--neon-rgb),0.2)]"
             : "hover:bg-muted/20 text-silver hover:text-white hover:border-white/10"
         )}
       >
-        <div className="flex flex-col gap-0.5 pr-8">
+        <div className="flex flex-col gap-0.5">
           <span className="text-xl font-bold truncate leading-tight">{chat.title || "Untitled Chat"}</span>
           <span className="text-base text-muted-foreground truncate opacity-90 leading-normal">
             {chat.preview || "No messages yet"}
           </span>
+          <span className="pt-1 text-[11px] text-muted-foreground/70">Hold for chat actions</span>
         </div>
       </button>
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={(e) => {
-          e.stopPropagation();
-          onOpenActions();
-        }}
-        title="Chat options"
-        className="absolute right-2 top-1/2 -translate-y-1/2 size-8 opacity-80 group-hover:opacity-100 text-muted-foreground hover:text-white transition-opacity"
-      >
-        <MoreVertical className="size-4" />
-      </Button>
     </div>
   );
 }
