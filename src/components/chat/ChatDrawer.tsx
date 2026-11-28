@@ -11,6 +11,12 @@ import {
   Plug
 } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { MoreVertical, Lock, FolderPlus } from "lucide-react";
+import { AddToProjectDialog } from "./AddToProjectDialog";
+import { SecretChatSaveDialog } from "./SecretChatSaveDialog";
+import { getFirebaseAuth } from "@/lib/firebase";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -53,6 +59,10 @@ export function ChatDrawer({
 }: ChatDrawerProps) {
   const [search, setSearch] = useState("");
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
+  const [actionChat, setActionChat] = useState<ChatSummary | null>(null);
+  const [secretChatTarget, setSecretChatTarget] = useState<{ id: string; title: string; messages: any[] } | null>(null);
+  const [projectChatTarget, setProjectChatTarget] = useState<string | null>(null);
+  const [loadingChatMessages, setLoadingChatMessages] = useState(false);
 
   const handleTouchStart = (e: React.TouchEvent) => setTouchStartX(e.touches[0].clientX);
   const handleTouchEnd = (e: React.TouchEvent) => {
@@ -134,7 +144,7 @@ export function ChatDrawer({
                     onSelect(chat.id);
                     onClose?.();
                   }}
-                  onDelete={() => onDelete(chat.id)}
+                  onOpenActions={() => setActionChat(chat)}
                 />
               ))}
             </div>
@@ -158,7 +168,7 @@ export function ChatDrawer({
                     onSelect(chat.id);
                     onClose?.();
                   }}
-                  onDelete={() => onDelete(chat.id)}
+                  onOpenActions={() => setActionChat(chat)}
                 />
               ))
             )}
@@ -167,6 +177,103 @@ export function ChatDrawer({
       </ScrollArea>
         </div>
       </SheetContent>
+    
+      {/* Three Strong Chat Actions Dialog */}
+      <Dialog open={actionChat !== null} onOpenChange={(isOpen) => !isOpen && setActionChat(null)}>
+        <DialogContent className="max-w-sm rounded-2xl p-5">
+          <DialogHeader>
+            <DialogTitle className="text-base font-semibold truncate">
+              {actionChat?.title || "Conversation Actions"}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-2.5 pt-2">
+            <Button
+              variant="destructive"
+              className="w-full justify-start gap-2.5 h-11 rounded-xl text-sm font-medium"
+              onClick={() => {
+                if (actionChat) {
+                  const id = actionChat.id;
+                  setActionChat(null);
+                  onDelete(id);
+                }
+              }}
+            >
+              <Trash2 className="size-4" />
+              Delete chat
+            </Button>
+
+            <Button
+              variant="outline"
+              className="w-full justify-start gap-2.5 h-11 rounded-xl text-sm font-medium"
+              disabled={loadingChatMessages}
+              onClick={async () => {
+                if (!actionChat) return;
+                const target = actionChat;
+                setLoadingChatMessages(true);
+                try {
+                  const user = getFirebaseAuth().currentUser;
+                  if (!user) throw new Error("Sign in required.");
+                  const token = await user.getIdToken();
+                  const res = await fetch(`/api/native/chats?chatId=${encodeURIComponent(target.id)}`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                  });
+                  const data = await res.json().catch(() => ({}));
+                  const messages = Array.isArray(data.messages) ? data.messages : [
+                    { role: "user", content: target.preview || target.title }
+                  ];
+                  setSecretChatTarget({ id: target.id, title: target.title, messages });
+                  setActionChat(null);
+                } catch (err: any) {
+                  toast.error(err?.message || "Could not prepare secret chat.");
+                } finally {
+                  setLoadingChatMessages(false);
+                }
+              }}
+            >
+              <Lock className="size-4 text-neon" />
+              Encrypt chat (Secret Chat)
+            </Button>
+
+            <Button
+              variant="secondary"
+              className="w-full justify-start gap-2.5 h-11 rounded-xl text-sm font-medium"
+              onClick={() => {
+                if (actionChat) {
+                  setProjectChatTarget(actionChat.id);
+                  setActionChat(null);
+                }
+              }}
+            >
+              <FolderPlus className="size-4 text-primary" />
+              Add to project
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Secret Chat Save Dialog */}
+      {secretChatTarget && (
+        <SecretChatSaveDialog
+          open={secretChatTarget !== null}
+          chatId={secretChatTarget.id}
+          title={secretChatTarget.title}
+          messages={secretChatTarget.messages}
+          onOpenChange={(isOpen) => !isOpen && setSecretChatTarget(null)}
+          onSaved={() => {
+            if (secretChatTarget) onDelete(secretChatTarget.id);
+            setSecretChatTarget(null);
+          }}
+        />
+      )}
+
+      {/* Add To Project Dialog */}
+      {projectChatTarget && (
+        <AddToProjectDialog
+          chatId={projectChatTarget}
+          open={projectChatTarget !== null}
+          onClose={() => setProjectChatTarget(null)}
+        />
+      )}
     </Sheet>
   );
 }
@@ -175,15 +282,40 @@ function ChatItem({
   chat, 
   active, 
   onClick, 
-  onDelete 
+  onOpenActions 
 }: { 
   chat: ChatSummary; 
   active: boolean; 
   onClick: () => void;
-  onDelete: () => void;
+  onOpenActions: () => void;
 }) {
+  const [longPressTimer, setLongPressTimer] = useState<NodeJS.Timeout | null>(null);
+
+  const startPress = () => {
+    const timer = setTimeout(() => {
+      onOpenActions();
+    }, 550);
+    setLongPressTimer(timer);
+  };
+
+  const cancelPress = () => {
+    if (longPressTimer) {
+      clearTimeout(longPressTimer);
+      setLongPressTimer(null);
+    }
+  };
+
   return (
-    <div className="group relative">
+    <div 
+      className="group relative"
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onOpenActions();
+      }}
+      onTouchStart={startPress}
+      onTouchEnd={cancelPress}
+      onTouchMove={cancelPress}
+    >
       <button
         onClick={onClick}
         className={cn(
@@ -205,11 +337,12 @@ function ChatItem({
         size="icon"
         onClick={(e) => {
           e.stopPropagation();
-          onDelete();
+          onOpenActions();
         }}
-        className="absolute right-2 top-1/2 -translate-y-1/2 size-8 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity"
+        title="Chat options"
+        className="absolute right-2 top-1/2 -translate-y-1/2 size-8 opacity-80 group-hover:opacity-100 text-muted-foreground hover:text-white transition-opacity"
       >
-        <Trash2 className="size-4" />
+        <MoreVertical className="size-4" />
       </Button>
     </div>
   );
