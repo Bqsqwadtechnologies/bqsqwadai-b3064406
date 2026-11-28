@@ -1,9 +1,8 @@
 "use client";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { 
   Search, 
   MessageSquarePlus, 
-  History, 
   Pin, 
   Clock,
   Trash2,
