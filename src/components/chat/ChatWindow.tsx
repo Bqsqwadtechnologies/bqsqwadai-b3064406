@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Mic, Menu, X, Plus, File, Trash2, Sparkles } from "lucide-react";
+import { Mic, Menu, X, Plus, File, Trash2, Sparkles, Lock, FolderPlus } from "lucide-react";
 import { toast } from "sonner";
 import { AppMenu } from "@/components/AppMenu";
 import { useChat } from "@ai-sdk/react";
@@ -22,6 +22,7 @@ import { GeneratedFileCard } from "@/components/chat/GeneratedFileCard";
 import { GeneratedImage, toGeneratedImageState } from "@/components/chat/GeneratedImage";
 import { AddToProjectDialog } from "@/components/chat/AddToProjectDialog";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DictationBar } from "@/components/chat/DictationBar";
 import { SecretChatSaveDialog } from "@/components/chat/SecretChatSaveDialog";
 import { useDictation } from "@/hooks/use-dictation";
@@ -46,6 +47,12 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const [titleOverride, setTitleOverride] = useState<string | null>(null);
   const [secretOpen, setSecretOpen] = useState(false);
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
+  const [historyActionChat, setHistoryActionChat] = useState<{ id: string; title: string } | null>(null);
+  const [historySecretTarget, setHistorySecretTarget] = useState<{ id: string; title: string; messages: any[] } | null>(null);
+  const [historyProjectTarget, setHistoryProjectTarget] = useState<string | null>(null);
+  const [historyActionBusy, setHistoryActionBusy] = useState(false);
+  const historyPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const historyLongPressTriggered = useRef(false);
   const [showCodronHint, setShowCodronHint] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -312,11 +319,50 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                 {savedChats.length === 0 && !historyLoading ? (
                   <p className="px-2 py-2 text-xs text-muted-foreground">No saved conversations yet.</p>
                 ) : savedChats.map((chat) => (
-                  <button key={chat.id} type="button"
-                    className={`flex h-9 w-full items-center truncate rounded-lg px-2 text-left text-xs transition hover:bg-muted ${chat.id === chatId ? "bg-muted font-medium" : "text-foreground/80"}`}
-                    onClick={() => { setDrawerOpen(false); void navigate({ to: "/chat", search: { c: chat.id } }); }}>
-                    <span className="truncate">{chat.title}</span>
-                  </button>
+                  <div
+                    key={chat.id}
+                    className="select-none"
+                    onPointerDown={() => {
+                      historyLongPressTriggered.current = false;
+                      if (historyPressTimer.current) clearTimeout(historyPressTimer.current);
+                      historyPressTimer.current = setTimeout(() => {
+                        historyLongPressTriggered.current = true;
+                        setHistoryActionChat({ id: chat.id, title: chat.title || "New chat" });
+                      }, 550);
+                    }}
+                    onPointerUp={() => {
+                      if (historyPressTimer.current) clearTimeout(historyPressTimer.current);
+                      historyPressTimer.current = null;
+                    }}
+                    onPointerLeave={() => {
+                      if (historyPressTimer.current) clearTimeout(historyPressTimer.current);
+                      historyPressTimer.current = null;
+                    }}
+                    onPointerCancel={() => {
+                      if (historyPressTimer.current) clearTimeout(historyPressTimer.current);
+                      historyPressTimer.current = null;
+                    }}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      if (historyPressTimer.current) clearTimeout(historyPressTimer.current);
+                      historyLongPressTriggered.current = true;
+                      setHistoryActionChat({ id: chat.id, title: chat.title || "New chat" });
+                    }}
+                  >
+                    <button key={chat.id} type="button"
+                      className={`flex min-h-10 w-full items-center justify-between gap-2 truncate rounded-lg px-2 py-2 text-left text-xs transition hover:bg-muted ${chat.id === chatId ? "bg-muted font-medium" : "text-foreground/80"}`}
+                      onClick={() => {
+                        if (historyLongPressTriggered.current) {
+                          historyLongPressTriggered.current = false;
+                          return;
+                        }
+                        setDrawerOpen(false);
+                        void navigate({ to: "/chat", search: { c: chat.id } });
+                      }}>
+                      <span className="min-w-0 truncate">{chat.title}</span>
+                      <span className="shrink-0 text-[10px] text-muted-foreground/70">Hold for actions</span>
+                    </button>
+                  </div>
                 ))}
               </div>
             </div>
@@ -455,6 +501,113 @@ export function ChatWindow({ chatId }: { chatId: string }) {
           )}
         </div>
       </div>
+      <Dialog open={historyActionChat !== null} onOpenChange={(open) => !open && !historyActionBusy && setHistoryActionChat(null)}>
+        <DialogContent className="max-w-sm rounded-2xl p-5">
+          <DialogHeader>
+            <DialogTitle className="truncate">{historyActionChat?.title || "Chat actions"}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-2.5 pt-2">
+            <Button
+              type="button"
+              variant="destructive"
+              className="h-11 w-full justify-start gap-2.5 rounded-xl"
+              disabled={historyActionBusy}
+              onClick={async () => {
+                if (!historyActionChat) return;
+                const target = historyActionChat;
+                setHistoryActionBusy(true);
+                try {
+                  const token = await idToken();
+                  const response = await fetch(`/api/native/chats?chatId=${encodeURIComponent(target.id)}`, {
+                    method: "DELETE",
+                    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+                  });
+                  if (!response.ok) throw new Error("Could not delete this conversation.");
+                  setSavedChats((current) => current.filter((chat) => chat.id !== target.id));
+                  setHistoryActionChat(null);
+                  toast.success("Conversation deleted.");
+                  if (target.id === chatId) {
+                    setMessages([]);
+                    await navigate({ to: "/chat", search: { c: crypto.randomUUID() } });
+                  }
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : "Could not delete this conversation.");
+                } finally {
+                  setHistoryActionBusy(false);
+                }
+              }}
+            >
+              <Trash2 className="size-4" /> Delete chat
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 w-full justify-start gap-2.5 rounded-xl"
+              disabled={historyActionBusy}
+              onClick={async () => {
+                if (!historyActionChat) return;
+                const target = historyActionChat;
+                setHistoryActionBusy(true);
+                try {
+                  const token = await idToken();
+                  const response = await fetch(`/api/native/chats?chatId=${encodeURIComponent(target.id)}`, {
+                    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+                  });
+                  const data = await response.json().catch(() => ({})) as { chat?: { title?: string; messagesJson?: string }; error?: string };
+                  if (!response.ok) throw new Error(data.error || "Could not load the saved conversation.");
+                  const parsed = JSON.parse(data.chat?.messagesJson || "[]");
+                  if (!Array.isArray(parsed) || parsed.length === 0) throw new Error("This conversation has no messages to encrypt.");
+                  setHistorySecretTarget({ id: target.id, title: data.chat?.title || target.title, messages: parsed });
+                  setHistoryActionChat(null);
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : "Could not prepare the secret chat.");
+                } finally {
+                  setHistoryActionBusy(false);
+                }
+              }}
+            >
+              <Lock className="size-4" /> Encrypt chat (Secret Chat)
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              className="h-11 w-full justify-start gap-2.5 rounded-xl"
+              disabled={historyActionBusy}
+              onClick={() => {
+                if (!historyActionChat) return;
+                setHistoryProjectTarget(historyActionChat.id);
+                setHistoryActionChat(null);
+              }}
+            >
+              <FolderPlus className="size-4" /> Add to project
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      {historyProjectTarget && (
+        <AddToProjectDialog
+          chatId={historyProjectTarget}
+          open={historyProjectTarget !== null}
+          onClose={() => setHistoryProjectTarget(null)}
+        />
+      )}
+      {historySecretTarget && (
+        <SecretChatSaveDialog
+          open={historySecretTarget !== null}
+          chatId={historySecretTarget.id}
+          title={historySecretTarget.title}
+          messages={historySecretTarget.messages}
+          onOpenChange={(open) => !open && setHistorySecretTarget(null)}
+          onSaved={() => {
+            setSavedChats((current) => current.filter((chat) => chat.id !== historySecretTarget.id));
+            if (historySecretTarget.id === chatId) {
+              setMessages([]);
+              void navigate({ to: "/chat", search: { c: crypto.randomUUID() } });
+            }
+            setHistorySecretTarget(null);
+          }}
+        />
+      )}
       <FeatureMenu
         open={featuresOpen}
         onOpenChange={setFeaturesOpen}
