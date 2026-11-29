@@ -239,9 +239,15 @@ export const Route = createFileRoute("/api/chat")({
           const requestedFeatureMode = String(mode ?? body.persona ?? "").trim().toLowerCase();
           const isDedicatedFeatureMode = dedicatedFeatureModes.has(requestedFeatureMode);
           const fileGenerationIntent = /\b(?:create|generate|make|write|export|download|prepare|build)\b[\s\S]{0,120}\b(?:pdf|word|docx|excel|xlsx|csv|text file|txt|markdown|md|html|json|xml|yaml|code file|file)\b/i.test(routingText);
+          const rawKey = String(body.modelKey ?? "bq-7-star").trim().toLowerCase();
+          const normalizedKey = (rawKey === "gpt-6-luna" || rawKey === "luna" || rawKey === "chatgpt-6-luna")
+            ? "bq-7-star"
+            : (rawKey === "gpt-5.6-luna" || rawKey === "codron")
+            ? "bq-codron"
+            : rawKey;
           const modelKey = isDedicatedFeatureMode || fileGenerationIntent
             ? "bq-7-star"
-            : String(body.modelKey ?? "bq-7-star").trim().toLowerCase();
+            : normalizedKey;
           if (modelKey !== "bq-7-star" && modelKey !== "bq-codron") {
             return new Response(JSON.stringify({ error: "model_unavailable" }), {
               status: 403, headers: { "Content-Type": "application/json" },
