@@ -27,7 +27,6 @@ const links = [
 /** Everything else stays one tap away instead of crowding the bar. */
 const moreLinks = [
   { to: "/teams", label: "Teams" },
-  { to: "/translator", label: "Translator" },
   { to: "/features", label: "Features" },
   { to: "/help", label: "Help & Support" },
   { to: "/business", label: "Business Plan" },
