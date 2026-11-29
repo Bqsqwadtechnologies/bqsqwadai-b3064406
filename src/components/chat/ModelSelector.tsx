@@ -62,16 +62,16 @@ export function ModelSelector({
       setModels([
         {
           modelKey: "bq-7-star",
-          displayName: "BQ-7-Star",
+          displayName: "ChatGPT 6 Luna (BQ-7-Star)",
           icon: "star-spark",
-          description: "Fast everyday intelligence",
+          description: "Flagship intelligence powered by GPT-6 Luna",
           sortOrder: 1,
           locked: false,
           lockReason: null,
         },
         {
           modelKey: "bq-codron",
-          displayName: "BQ-Codron",
+          displayName: "GPT 5.6 Luna (BQ-Codron)",
           icon: "code-circuit",
           description: "Coding advice · Intelligence · Ultra fast",
           sortOrder: 2,
@@ -92,9 +92,9 @@ export function ModelSelector({
     models.find((m) => m.modelKey === selectedKey) ??
     models[0] ?? {
       modelKey: "bq-7-star",
-      displayName: "BQ-7-Star",
+      displayName: "ChatGPT 6 Luna (BQ-7-Star)",
       icon: "star-spark",
-      description: "Fast everyday intelligence",
+      description: "Flagship intelligence powered by GPT-6 Luna",
       sortOrder: 1,
       locked: false,
       lockReason: null,
