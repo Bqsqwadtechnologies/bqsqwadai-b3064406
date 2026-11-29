@@ -361,6 +361,27 @@ export const teamTopupCredits = createServerFn({ method: "POST" }).inputValidato
 });
 
 
+export const teamStartCreditCheckout = createServerFn({ method: "POST" }).inputValidator((data: {
+  idToken: string; teamId: string; packId: string; origin: string;
+}) => data).handler(async ({ data }) => {
+  const user = await auth(data.idToken);
+  let origin = "https://bqsqwadai.com";
+  try {
+    const u = new URL(data.origin);
+    if (["bqsqwadai.com", "www.bqsqwadai.com", "localhost"].includes(u.hostname) || u.hostname.endsWith(".lovable.app")) origin = u.origin;
+  } catch { /* keep default */ }
+  const { startTeamCreditCheckout } = await import("@/lib/teams.server");
+  return startTeamCreditCheckout(user, data.teamId, data.packId, origin);
+});
+
+export const teamConfirmCreditCheckout = createServerFn({ method: "POST" }).inputValidator((data: {
+  idToken: string; teamId: string; reference: string;
+}) => data).handler(async ({ data }) => {
+  const user = await auth(data.idToken);
+  const { confirmTeamCreditCheckout } = await import("@/lib/teams.server");
+  return confirmTeamCreditCheckout(user, data.teamId, data.reference);
+});
+
 export const teamListPlans = createServerFn({ method: "POST" }).inputValidator((data: { idToken: string; teamId: string }) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
   const { listTeamPlans } = await import("@/lib/teams.server");

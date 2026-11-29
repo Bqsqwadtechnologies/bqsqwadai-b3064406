@@ -70,7 +70,7 @@ export function resolveAgentRuntime(): {
       modelId: "",
       responsesApi: false,
       available: false,
-      reason: "The GPT-6 Luna OpenAI credential is not configured on the server, so the BQ Sqwad AI Agent cannot run.",
+      reason: "The AI service is not configured on the server, so the BQ Sqwad AI Agent cannot run.",
     },
     build: null,
   };

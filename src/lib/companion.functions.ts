@@ -54,7 +54,7 @@ export const getCompanionState = createServerFn({ method: "POST" })
         id: String(d.__name || "").split("/").pop(),
         role: d.role ?? "user",
         text: d.text ?? "",
-        assistantName: d.assistantName ?? "ChatGPT 6 Luna",
+        assistantName: d.assistantName ?? "Goodshina",
         cached: d.cached === true,
         createdAt: d.createdAt,
       }));
@@ -103,7 +103,7 @@ export const sendCompanionMessage = createServerFn({ method: "POST" })
       if (result?.safeError === "card_verification_required") {
         throw new Error(result.message || "A card verification is required to unlock free-tier features.");
       }
-      throw new Error(result?.error || result?.message || "Failed to communicate with ChatGPT 6 Luna.");
+      throw new Error(result?.error || result?.message || "Failed to communicate with Goodshina.");
     }
 
     return {
@@ -111,7 +111,7 @@ export const sendCompanionMessage = createServerFn({ method: "POST" })
       text: result.text || result.answer || "",
       creditsCharged: result.creditsCharged ?? 0,
       cached: result.cached === true,
-      assistantName: result.assistantName || "ChatGPT 6 Luna",
+      assistantName: result.assistantName || "Goodshina",
       modelId: result.modelId || "gpt-6-luna",
     };
   });

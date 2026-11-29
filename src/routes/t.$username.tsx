@@ -34,7 +34,8 @@ import {
   teamCreateTask,
   teamUpdateTask,
   teamDeleteTask,
-  teamTopupCredits,
+  teamStartCreditCheckout,
+  teamConfirmCreditCheckout,
   teamListPlans,
   teamCreatePlan,
   teamUpdatePlan,
@@ -45,6 +46,7 @@ import {
   teamLeave,
   teamSetContribute,
 } from "@/lib/team-settings.functions";
+import { TEAM_CREDIT_PACKAGES } from "@/lib/teams";
 import type { Team, TeamMember, TeamMemory, TeamMessage, TeamProject, TeamPlanItem } from "@/lib/teams";
 
 export const Route = createFileRoute("/t/$username")({
@@ -507,15 +509,38 @@ function TeamWorkspace() {
 
   const handleTopupCredits = async (amount: number) => {
     if (!team) return;
+    const pack = TEAM_CREDIT_PACKAGES.find((p) => p.credits === amount);
+    if (!pack) return;
     setTopupBusy(true);
     try {
-      setShowTopup(false);
-      toast.info("Redirecting to credit checkout to top up team credits…");
-      window.location.href = "/credits";
-    } finally {
+      const token = await idToken();
+      const res = await teamStartCreditCheckout({
+        data: { idToken: token, teamId: team.id, packId: pack.id, origin: window.location.origin },
+      });
+      window.location.href = res.checkoutUrl;
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not start team checkout.");
       setTopupBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (!team) return;
+    const ref = new URLSearchParams(window.location.search).get("team_reference");
+    if (!ref) return;
+    void (async () => {
+      try {
+        const token = await idToken();
+        const res = await teamConfirmCreditCheckout({ data: { idToken: token, teamId: team.id, reference: ref } });
+        if (res.status === "completed") toast.success(`${res.credits} credits added to the team.`);
+        else toast.info("Payment is still processing. Refresh in a moment.");
+        window.history.replaceState(null, "", window.location.pathname);
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Could not confirm team payment.");
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [team?.id]);
 
   const runCodronTask = async () => {
     if (!team || !projectId || !codronPrompt.trim()) return;
@@ -1315,11 +1340,7 @@ function TeamWorkspace() {
             </p>
 
             <div className="grid grid-cols-2 gap-2.5 pt-1">
-              {[
-                { credits: 100, price: "$10", popular: false, label: "Starter Pack" },
-                { credits: 200, price: "$20", popular: true, label: "Most Popular" },
-                { credits: 500, price: "$50", popular: false, label: "Pro Team Pack" },
-              ].map((pkg) => (
+              {TEAM_CREDIT_PACKAGES.map((p) => ({ credits: p.credits, price: `$${p.priceUsd}`, popular: p.popular, label: p.label })).map((pkg) => (
                 <button
                   key={pkg.credits}
                   type="button"

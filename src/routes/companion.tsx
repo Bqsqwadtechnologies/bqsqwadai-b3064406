@@ -55,9 +55,9 @@ import {
 export const Route = createFileRoute("/companion")({
   head: () => ({
     meta: publicPageMeta({
-      title: "AI Companion — Powered by ChatGPT 6 Luna | BQ SQWAD AI",
+      title: "AI Companion — Powered by Goodshina | BQ SQWAD AI",
       description:
-        "Professional AI Companion powered by ChatGPT 6 Luna. Intelligent token-saving cache, daily check-ins, tone tuning, and synchronized chat history across web and mobile app.",
+        "Professional AI Companion powered by Goodshina. Intelligent token-saving cache, daily check-ins, tone tuning, and synchronized chat history across web and mobile app.",
       path: "/companion",
     }),
     links: [canonical("/companion")],
@@ -182,7 +182,7 @@ function CompanionPage() {
         id: `assistant-${Date.now()}`,
         role: "assistant",
         text: res.text,
-        assistantName: res.assistantName || "ChatGPT 6 Luna",
+        assistantName: res.assistantName || "Goodshina",
         cached: res.cached,
         createdAt: new Date(),
       };
@@ -205,7 +205,7 @@ function CompanionPage() {
       return;
     }
     setSending(true);
-    toast.info("Generating daily reflection with ChatGPT 6 Luna…");
+    toast.info("Generating daily reflection with Goodshina…");
     try {
       const res = await triggerCompanionCheckin({
         data: {
@@ -218,7 +218,7 @@ function CompanionPage() {
         id: `checkin-${Date.now()}`,
         role: "assistant",
         text: res.text,
-        assistantName: "ChatGPT 6 Luna (Daily Check-in)",
+        assistantName: "Goodshina (Daily Check-in)",
         createdAt: new Date(),
       };
       setMessages((prev) => [...prev, checkinMsg]);
@@ -243,7 +243,7 @@ function CompanionPage() {
           memoryEnabled,
         },
       });
-      toast.success(`ChatGPT 6 Luna tone updated to ${p}`);
+      toast.success(`Goodshina tone updated to ${p}`);
     } catch (err: any) {
       toast.error("Could not save personality preference.");
     }
@@ -323,15 +323,15 @@ function CompanionPage() {
       <Layout>
         <PublicOverview
           eyebrow="BQ SQWAD AI COMPANION"
-          title="Personal AI Companion powered by ChatGPT 6 Luna"
+          title="Personal AI Companion powered by Goodshina"
           description="Caring, judgment-free conversation in text or voice — with emotional intelligence, token-saving smart cache, and memory you control."
           items={[
-            { h: "ChatGPT 6 Luna Engine", p: "Dedicated companion intelligence with calibrated emotional boundaries and high-speed token caching." },
+            { h: "Goodshina Engine", p: "Dedicated companion intelligence with calibrated emotional boundaries and high-speed token caching." },
             { h: "Tool Guide & Dashboard", p: "Interactive companion tools including tone tuning, daily reflection check-ins, and memory continuity." },
             { h: "Cross-Platform Synchronization", p: "Everything synchronizes between the BQ SQWAD AI mobile app and website in real-time." },
             { h: "Privacy & Cloud Storage", p: "Encrypted memory and message vaults powered by BQ SQWAD AI cloud storage infrastructure." },
           ]}
-          note="Sign in or create an account to start your conversation with ChatGPT 6 Luna."
+          note="Sign in or create an account to start your conversation with Goodshina."
         />
       </Layout>
     );
@@ -350,7 +350,7 @@ function CompanionPage() {
                 </Badge>
                 <Badge className="border-emerald-400/40 bg-emerald-500/20 text-emerald-200 flex items-center gap-1.5">
                   <span className="size-2 rounded-full bg-emerald-400 animate-pulse" />
-                  ChatGPT 6 Luna Active
+                  Goodshina Active
                 </Badge>
                 <Badge variant="outline" className="border-cyan-400/30 text-cyan-200">
                   ⚡ Smart Token Cache Enabled
@@ -462,7 +462,7 @@ function CompanionPage() {
                       <HeartHandshake className="size-8" />
                     </div>
                     <div className="space-y-1">
-                      <h3 className="text-lg font-bold text-white">Hello, I'm ChatGPT 6 Luna</h3>
+                      <h3 className="text-lg font-bold text-white">Hello, I'm Goodshina</h3>
                       <p className="text-sm text-slate-400 max-w-md">
                         I am your dedicated companion. Let's talk about your day, reflect on your goals, or unwind. Repeat questions are answered instantly from cache at 0 credits.
                       </p>
@@ -497,7 +497,7 @@ function CompanionPage() {
                         {!isUser && (
                           <div className="flex items-center gap-2 mb-1 px-1">
                             <span className="text-xs font-bold text-sky-400">
-                              {msg.assistantName || "ChatGPT 6 Luna"}
+                              {msg.assistantName || "Goodshina"}
                             </span>
                             {msg.cached && (
                               <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-400/30 text-[10px] py-0">
@@ -522,7 +522,7 @@ function CompanionPage() {
                 {sending && (
                   <div className="flex items-center gap-2 text-slate-400 text-xs px-2">
                     <Loader2 className="size-4 animate-spin text-sky-400" />
-                    <span>ChatGPT 6 Luna is thinking…</span>
+                    <span>Goodshina is thinking…</span>
                   </div>
                 )}
                 <div ref={chatEndRef} />
@@ -540,7 +540,7 @@ function CompanionPage() {
                   <Input
                     value={inputMessage}
                     onChange={(e) => setInputMessage(e.target.value)}
-                    placeholder="Talk to ChatGPT 6 Luna…"
+                    placeholder="Talk to Goodshina…"
                     className="flex-1 bg-slate-950 border-white/15 focus-visible:ring-sky-500 rounded-xl"
                     disabled={sending}
                   />
@@ -574,7 +574,7 @@ function CompanionPage() {
           {/* TAB 2: TOOL GUIDE DASHBOARD */}
           <TabsContent value="tools" className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
-              {/* TOOL 1: ChatGPT 6 Luna Engine */}
+              {/* TOOL 1: Goodshina Engine */}
               <Card className="border-white/10 bg-slate-950/60 rounded-3xl p-5 shadow-lg space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
@@ -582,7 +582,7 @@ function CompanionPage() {
                       <Bot className="size-5" />
                     </div>
                     <div>
-                      <h3 className="font-bold text-white text-base">Tool 1: ChatGPT 6 Luna Engine</h3>
+                      <h3 className="font-bold text-white text-base">Tool 1: Goodshina Engine</h3>
                       <p className="text-xs text-slate-400">Advanced Conversational Core</p>
                     </div>
                   </div>
@@ -670,7 +670,7 @@ function CompanionPage() {
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
                   {hasPaidPlan
-                    ? "ChatGPT 6 Luna remembers key preferences, goals, and conversations you share to maintain deep continuity across every visit."
+                    ? "Goodshina remembers key preferences, goals, and conversations you share to maintain deep continuity across every visit."
                     : "Conversation memory is reserved for Companion Basic and higher tiers. Free mode conducts focused stateless sessions."}
                 </p>
                 <div className="flex items-center justify-between pt-2">

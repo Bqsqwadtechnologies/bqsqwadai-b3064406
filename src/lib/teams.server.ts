@@ -386,7 +386,7 @@ export async function searchTeams(
   const exact = await getTeamByUsername(q);
   if (exact) {
     if (exact.visibility === "private") {
-      const isMember = viewerUid ? await getTeamMember(exact.id, viewerUid) : null;
+      const isMember = viewerUid ? await getMember(exact.id, viewerUid) : null;
       if (!isMember || isMember.status !== "active") {
         return [];
       }
@@ -996,28 +996,66 @@ export async function deleteTeamTask(actor: VerifiedUser, teamId: string, taskId
   await adminSetDoc(`teams/${teamId}/tasks/${taskId}`, { status: "deleted", deletedAt: now() } as never, true);
 }
 
-export async function topupTeamCreditPool(actor: VerifiedUser, teamId: string, amount: number, paymentReference?: string): Promise<number> {
-  if (!Number.isFinite(amount) || amount <= 0) throw new TeamAccessError("Invalid credit top-up amount.");
-  if (!paymentReference) {
-    throw new TeamAccessError("Payment verification required to top up team credits. Direct unpaid top-ups are disabled.");
-  }
+export async function topupTeamCreditPool(_actor: VerifiedUser, _teamId: string, _amount: number, _paymentReference?: string): Promise<number> {
+  // Unverified top-ups are disabled: credits reach a team pool only through
+  // startTeamCreditCheckout + confirmTeamCreditCheckout (Paystack-verified).
+  throw new TeamAccessError("Use team checkout to buy team credits.");
+}
+
+export async function startTeamCreditCheckout(actor: VerifiedUser, teamId: string, packId: string, origin: string) {
+  const { TEAM_CREDIT_PACKAGES } = await import("@/lib/teams");
+  const pack = TEAM_CREDIT_PACKAGES.find((p) => p.id === packId);
+  if (!pack) throw new TeamAccessError("Unknown team credit pack.");
   const { team } = await requireTeamMember(actor, teamId, "member");
-  const ts = now();
-  let newBalance = 0;
-  await adminUpdateAtomic(`teamCreditPools/${team.creditPoolId}`, (current) => {
-    const curBal = Number(current?.balance || 0);
-    newBalance = Number((curBal + amount).toFixed(7));
-    return {
-      patch: {
-        balance: newBalance,
-        lifetimeDeposited: Number((Number(current?.lifetimeDeposited || 0) + amount).toFixed(7)),
-        updatedAt: ts,
-        lastDepositedBy: actor.uid,
-      },
-      result: true,
-    };
+  const paystack = await import("@/lib/paystack.server");
+  const settlement = paystack.settlementAmount(pack.priceUsd, "USD", null);
+  const reference = `BQT${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+  await adminSetDoc(`teamCreditOrders/${reference}`, {
+    reference, teamId: team.id, creditPoolId: team.creditPoolId, uid: actor.uid, packId: pack.id,
+    credits: pack.credits, amount: settlement.amount, currency: settlement.currency,
+    status: "pending", createdAt: now(),
+  }, false);
+  const init = await paystack.initializeTransaction({
+    email: actor.email ?? `${actor.uid}@bqsqwad.ai`,
+    amount: settlement.amount,
+    currency: settlement.currency,
+    reference,
+    callbackUrl: `${origin}/t/${encodeURIComponent(String((team as { username?: string }).username || team.id))}?team_reference=${reference}`,
+    metadata: { uid: actor.uid, teamId: team.id, packId: pack.id, credits: pack.credits, kind: "team_credits" },
   });
-  return newBalance;
+  return { checkoutUrl: init.authorization_url, reference };
+}
+
+export async function confirmTeamCreditCheckout(actor: VerifiedUser, teamId: string, reference: string) {
+  const order = await adminGetDoc(`teamCreditOrders/${reference}`);
+  if (!order || String(order.teamId) !== teamId) throw new TeamAccessError("Team order not found.");
+  await requireTeamMember(actor, teamId, "member");
+  if (order.status === "completed") return { status: "completed" as const, credits: Number(order.credits) };
+  const paystack = await import("@/lib/paystack.server");
+  const verified = await paystack.verifyTransaction(reference);
+  if (verified.status !== "success") return { status: "pending" as const, credits: 0 };
+  if (verified.currency.toUpperCase() !== String(order.currency).toUpperCase() ||
+      paystack.fromSubunits(verified.amount) + 0.01 < Number(order.amount)) {
+    await adminSetDoc(`teamCreditOrders/${reference}`, { status: "failed", updatedAt: now() });
+    throw new TeamAccessError("The payment does not match this order. Please contact support.");
+  }
+  // Claim the order exactly once before crediting the pool.
+  const claimed = await adminUpdateAtomic(`teamCreditOrders/${reference}`, (current) => {
+    if (!current || current.status === "completed") return { patch: {}, result: false };
+    return { patch: { status: "completed", fulfilledAt: now() }, result: true };
+  });
+  if (!claimed) return { status: "completed" as const, credits: Number(order.credits) };
+  const amount = Number(order.credits);
+  await adminUpdateAtomic(`teamCreditPools/${String(order.creditPoolId)}`, (current) => ({
+    patch: {
+      balance: Number((Number(current?.balance || 0) + amount).toFixed(7)),
+      lifetimeDeposited: Number((Number(current?.lifetimeDeposited || 0) + amount).toFixed(7)),
+      updatedAt: now(),
+      lastDepositedBy: actor.uid,
+    },
+    result: true,
+  }));
+  return { status: "completed" as const, credits: amount };
 }
 
 
