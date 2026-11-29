@@ -191,6 +191,33 @@ export async function activatePlan(input: {
     updatedAt: new Date().toISOString(),
   };
   await adminSetDoc(docPath(input.uid, input.productId), record);
+
+  const nativePlanIds: Record<string, Record<string, string>> = {
+    truthguard: { plus: "tgplus", pro: "tgpro", team: "tgteam" },
+    lifematters: { plus: "lmstandard", pro: "lmultimate", standard: "lmstandard", ultimate: "lmultimate" },
+  };
+  const modules: Record<string, string> = {
+    truthguard: "truthguard",
+    lifematters: "life-mathis",
+  };
+  const canonicalPlanId = nativePlanIds[input.productId]?.[input.planId] ?? input.planId;
+  const canonicalModule = modules[input.productId] ?? input.productId;
+  if (canonicalPlanId && canonicalPlanId !== "free") {
+    try {
+      const { grantEntitlement } = await import("./entitlements.server");
+      await grantEntitlement(input.uid, {
+        planId: canonicalPlanId,
+        module: canonicalModule,
+        state: "active",
+        source: "website",
+        startsAt: record.startedAt,
+        expiresAt: record.expiresAt,
+      });
+    } catch {
+      /* canonical plan sync is best effort */
+    }
+  }
+
   try {
     const { logAudit } = await import("./audit.server");
     await logAudit({
