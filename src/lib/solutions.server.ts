@@ -209,6 +209,7 @@ export async function activatePlan(input: {
         planId: canonicalPlanId,
         module: canonicalModule,
         state: "active",
+        includedFeatures: [],
         source: "website",
         startsAt: record.startedAt,
         expiresAt: record.expiresAt,
