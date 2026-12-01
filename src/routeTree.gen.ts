@@ -113,6 +113,8 @@ import { Route as ApiPublicVideoTrainingWorkerRouteImport } from './routes/api/p
 import { Route as ApiPublicWebhookRouteImport } from './routes/api/public/webhook'
 import { Route as ApiPublicWidgetRouteImport } from './routes/api/public/widget'
 import { Route as DocsBusinessAiIntegrationRouteImport } from './routes/docs.business-ai.integration'
+import { Route as ApiNativeConnectorsCallRouteImport } from './routes/api/native/connectors/call'
+import { Route as ApiNativeTeamsRoleRouteImport } from './routes/api/native/teams/role'
 import { Route as ApiPublicYoutubeCallbackRouteImport } from './routes/api/public/youtube/callback'
 
 const IndexRoute = IndexRouteImport.update({
@@ -644,6 +646,16 @@ const DocsBusinessAiIntegrationRoute =
     path: '/docs/business-ai/integration',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiNativeConnectorsCallRoute = ApiNativeConnectorsCallRouteImport.update({
+  id: '/api/native/connectors/call',
+  path: '/api/native/connectors/call',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNativeTeamsRoleRoute = ApiNativeTeamsRoleRouteImport.update({
+  id: '/api/native/teams/role',
+  path: '/api/native/teams/role',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicYoutubeCallbackRoute =
   ApiPublicYoutubeCallbackRouteImport.update({
     id: '/api/public/youtube/callback',
@@ -756,6 +768,8 @@ export interface FileRoutesByFullPath {
   '/api/public/webhook': typeof ApiPublicWebhookRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
   '/docs/business-ai/integration': typeof DocsBusinessAiIntegrationRoute
+  '/api/native/connectors/call': typeof ApiNativeConnectorsCallRoute
+  '/api/native/teams/role': typeof ApiNativeTeamsRoleRoute
   '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
 }
 export interface FileRoutesByTo {
@@ -862,6 +876,8 @@ export interface FileRoutesByTo {
   '/api/public/webhook': typeof ApiPublicWebhookRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
   '/docs/business-ai/integration': typeof DocsBusinessAiIntegrationRoute
+  '/api/native/connectors/call': typeof ApiNativeConnectorsCallRoute
+  '/api/native/teams/role': typeof ApiNativeTeamsRoleRoute
   '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
 }
 export interface FileRoutesById {
@@ -970,6 +986,8 @@ export interface FileRoutesById {
   '/api/public/webhook': typeof ApiPublicWebhookRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
   '/docs/business-ai/integration': typeof DocsBusinessAiIntegrationRoute
+  '/api/native/connectors/call': typeof ApiNativeConnectorsCallRoute
+  '/api/native/teams/role': typeof ApiNativeTeamsRoleRoute
   '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
 }
 export interface FileRouteTypes {
@@ -1079,6 +1097,8 @@ export interface FileRouteTypes {
     | '/api/public/webhook'
     | '/api/public/widget'
     | '/docs/business-ai/integration'
+    | '/api/native/connectors/call'
+    | '/api/native/teams/role'
     | '/api/public/youtube/callback'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -1185,6 +1205,8 @@ export interface FileRouteTypes {
     | '/api/public/webhook'
     | '/api/public/widget'
     | '/docs/business-ai/integration'
+    | '/api/native/connectors/call'
+    | '/api/native/teams/role'
     | '/api/public/youtube/callback'
   id:
     | '__root__'
@@ -1292,6 +1314,8 @@ export interface FileRouteTypes {
     | '/api/public/webhook'
     | '/api/public/widget'
     | '/docs/business-ai/integration'
+    | '/api/native/connectors/call'
+    | '/api/native/teams/role'
     | '/api/public/youtube/callback'
   fileRoutesById: FileRoutesById
 }
@@ -1395,6 +1419,8 @@ export interface RootRouteChildren {
   ApiPublicWebhookRoute: typeof ApiPublicWebhookRoute
   ApiPublicWidgetRoute: typeof ApiPublicWidgetRoute
   DocsBusinessAiIntegrationRoute: typeof DocsBusinessAiIntegrationRoute
+  ApiNativeConnectorsCallRoute: typeof ApiNativeConnectorsCallRoute
+  ApiNativeTeamsRoleRoute: typeof ApiNativeTeamsRoleRoute
   ApiPublicYoutubeCallbackRoute: typeof ApiPublicYoutubeCallbackRoute
 }
 
@@ -2128,6 +2154,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsBusinessAiIntegrationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/native/connectors/call': {
+      id: '/api/native/connectors/call'
+      path: '/api/native/connectors/call'
+      fullPath: '/api/native/connectors/call'
+      preLoaderRoute: typeof ApiNativeConnectorsCallRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/native/teams/role': {
+      id: '/api/native/teams/role'
+      path: '/api/native/teams/role'
+      fullPath: '/api/native/teams/role'
+      preLoaderRoute: typeof ApiNativeTeamsRoleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/youtube/callback': {
       id: '/api/public/youtube/callback'
       path: '/api/public/youtube/callback'
@@ -2277,6 +2317,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicWebhookRoute: ApiPublicWebhookRoute,
   ApiPublicWidgetRoute: ApiPublicWidgetRoute,
   DocsBusinessAiIntegrationRoute: DocsBusinessAiIntegrationRoute,
+  ApiNativeConnectorsCallRoute: ApiNativeConnectorsCallRoute,
+  ApiNativeTeamsRoleRoute: ApiNativeTeamsRoleRoute,
   ApiPublicYoutubeCallbackRoute: ApiPublicYoutubeCallbackRoute,
 }
 export const routeTree = rootRouteImport
