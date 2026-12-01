@@ -86,15 +86,32 @@ export const Route = createFileRoute("/api/native/studio-payg")({
           case "reserve_session": {
             const minutes = Math.max(1, Number(payload.estimatedMinutes || 60));
             const quoteAmount = await payg.quote("studio.stream.hour", minutes / 60);
-            const account = await payg.getAccount(orgId);
-            return Response.json({
-              ok: true,
-              orgId,
-              estimatedMinutes: minutes,
-              estimatedCostUsd: quoteAmount,
-              currentBalanceUsd: account.balanceUsd,
-              canStream: account.balanceUsd >= (quoteAmount ?? 0),
-            });
+            try {
+              await payg.ensureBalance(user, orgId, "studio.stream.hour", minutes / 60);
+              const account = await payg.getAccount(orgId);
+              return Response.json({
+                ok: true,
+                orgId,
+                estimatedMinutes: minutes,
+                estimatedCostUsd: quoteAmount,
+                currentBalanceUsd: account.balanceUsd,
+                canStream: true,
+              });
+            } catch (err) {
+              if (err instanceof payg.DepositRequiredError) {
+                return Response.json({
+                  ok: false,
+                  orgId,
+                  estimatedMinutes: minutes,
+                  estimatedCostUsd: quoteAmount,
+                  currentBalanceUsd: err.balance,
+                  canStream: false,
+                  error: "DEPOSIT_REQUIRED",
+                  needed: err.needed,
+                }, { status: 402 });
+              }
+              throw err;
+            }
           }
 
           case "set_mode": {
