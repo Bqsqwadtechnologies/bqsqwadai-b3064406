@@ -1,5 +1,13 @@
 # Roadmap — Organization AI + Business AI upgrade
 
+## Native parity continuation (December 1)
+- [ ] Phase 1: improve existing native startup/chat and connect verified shared services; preserve live voice/camera implementation, changing service connections only.
+- [ ] Phase 2: complete existing connector/tool, generation, file and training-vault flows against shared services.
+- [ ] Phase 3: complete existing Business assistant designer, CRM/inbox and automation screens against shared services.
+- [ ] Phase 4: complete existing Organization production controls and metering against shared services.
+- [ ] Phase 5: complete existing Learning, Companion, TruthGuard, teams, account and Google Play add-on flows; no native marketing homepage, no price changes.
+- [ ] Verify signed-in native flows on a phone and release checks; do not treat restoring the old native tree as feature completion.
+
 - [x] Current website finish: full BQ Sqwad AI name is visible beside the original compact logo; homepage plan/pricing cards removed while the real pricing page and billing configuration remain unchanged. Desktop/phone browser checks and automatic build passed.
 - [x] Current Android finish: continued the existing native image-generation parity work and restored website-generated image file parts in Android history; no home page added. Committed to app `main` as `5773b28c9097aee76933e2fb8b700ebdc001a61a`. Signed release build, package audit, Worker checks, all 248 Worker tests and standalone Kotlin image-link tests passed. Emulator tests did not reach the app because API 28 hit an ADB install timeout and API 35 hit a broken emulator connection; the older parity workflow still stops at its pre-existing provider-configuration assertion. A real signed-in phone generation remains unverified.
 
