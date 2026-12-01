@@ -1,6 +1,6 @@
 /**
- * Receipts, credit transactions and live subscription state for the BQ Sqwad AI
- * Android app.
+ * Receipts, credit transactions, live subscription state, and purchase verification
+ * for the BQ Sqwad AI Android app.
  *
  * Everything here is read from the authoritative server records the website
  * uses — purchases, the credit ledger and resolved entitlements — scoped to the
@@ -8,7 +8,9 @@
  * or grants access itself.
  */
 import { createFileRoute } from "@tanstack/react-router";
-import { withNativeUser } from "@/lib/native-api.server";
+import { withNativeUser, nativeError } from "@/lib/native-api.server";
+
+const WORKER_BASE = "https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev";
 
 export const Route = createFileRoute("/api/native/billing")({
   server: {
@@ -76,6 +78,50 @@ export const Route = createFileRoute("/api/native/billing")({
               } : null,
             },
           });
+        }),
+
+      POST: async ({ request }) =>
+        withNativeUser(request, async (user) => {
+          let body: unknown;
+          try {
+            body = await request.json();
+          } catch {
+            return nativeError("Invalid JSON body.", 400);
+          }
+
+          const payload = body as {
+            purchaseToken?: string;
+            sku?: string;
+            productId?: string;
+            basePlanId?: string;
+            offerId?: string;
+            obfuscatedAccountId?: string;
+          };
+
+          const purchaseToken = String(payload.purchaseToken || "").trim();
+          const productId = String(payload.productId || payload.sku || "").trim();
+
+          if (!purchaseToken) return nativeError("Purchase token is required.", 400);
+          if (!productId) return nativeError("Product ID is required.", 400);
+
+          const authHeader = request.headers.get("Authorization") || "";
+          const response = await fetch(`${WORKER_BASE}/play/verify`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: authHeader,
+            },
+            body: JSON.stringify({
+              productId,
+              purchaseToken,
+              basePlanId: String(payload.basePlanId || ""),
+              offerId: String(payload.offerId || ""),
+              obfuscatedAccountId: String(payload.obfuscatedAccountId || user.uid),
+            }),
+          });
+
+          const result = await response.json();
+          return Response.json(result, { status: response.status });
         }),
     },
   },

@@ -58,6 +58,7 @@ export const Route = createFileRoute("/api/native/studio-payg")({
           origin?: string;
           currency?: string;
           estimatedMinutes?: number;
+          durationSeconds?: number;
           mode?: "plan" | "payg";
         };
 
@@ -112,6 +113,51 @@ export const Route = createFileRoute("/api/native/studio-payg")({
               }
               throw err;
             }
+          }
+
+          case "heartbeat": {
+            const account = await payg.getAccount(orgId);
+            const hourlyRate = (await payg.quote("studio.stream.hour", 1)) || 1.0;
+            const balance = account.balanceUsd;
+            const remainingMinutes = (balance / hourlyRate) * 60;
+            if (balance <= 0) {
+              return Response.json({
+                ok: true,
+                canContinue: false,
+                remainingMinutes: 0,
+                balanceUsd: balance,
+                reason: "insufficient_balance",
+              });
+            }
+            return Response.json({
+              ok: true,
+              canContinue: true,
+              lowBalance: remainingMinutes <= 5,
+              remainingMinutes: Math.max(0, Math.round(remainingMinutes)),
+              balanceUsd: balance,
+            });
+          }
+
+          case "end_session": {
+            const durationSeconds = Math.max(0, Number(payload.durationSeconds || 0));
+            const hours = durationSeconds / 3600;
+            let charged = 0;
+            if (hours > 0) {
+              try {
+                await payg.charge(user, orgId, "studio.stream.hour", hours, `Studio live session: ${Math.round(durationSeconds)}s`);
+                charged = (await payg.quote("studio.stream.hour", hours)) || 0;
+              } catch (e) {
+                console.error("Studio session end charge error:", e);
+              }
+            }
+            const account = await payg.getAccount(orgId);
+            return Response.json({
+              ok: true,
+              orgId,
+              durationSeconds,
+              chargedUsd: charged,
+              balanceUsd: account.balanceUsd,
+            });
           }
 
           case "set_mode": {
