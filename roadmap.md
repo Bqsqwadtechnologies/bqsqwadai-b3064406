@@ -1,7 +1,8 @@
 # Roadmap — Organization AI + Business AI upgrade
 
 ## Native parity continuation (December 1)
-- [ ] Reconnect GitHub API in the newly moved workspace before any further repository writes; previous connection references are invalid.
+- [x] Reconnect GitHub API in the newly moved workspace; verified Android main access through the new connection.
+- [ ] Native source push: blocked by repository Super Rules prohibiting automatic workflows/deployment while current main pushes trigger them. Do not push until owner resolves this conflict. A draft protocol/test Git tree (ea4c391c48e7e70fe75bdac436c7e7a00f3d442f) exists without a commit or branch update; it is not a shipped app change. Five isolated native protocol tests passed; the full app and five phases are not verified or complete.
 - [ ] Phase 1: improve existing native startup/chat and connect verified shared services; preserve live voice/camera implementation, changing service connections only.
 - [ ] Phase 2: complete existing connector/tool, generation, file and training-vault flows against shared services.
 - [ ] Phase 3: complete existing Business assistant designer, CRM/inbox and automation screens against shared services.
