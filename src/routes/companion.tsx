@@ -540,7 +540,7 @@ function CompanionPage() {
                   <Input
                     value={inputMessage}
                     onChange={(e) => setInputMessage(e.target.value)}
-                    placeholder="Talk to Goodshina…"
+                    placeholder="Chat with goodshina"
                     className="flex-1 bg-slate-950 border-white/15 focus-visible:ring-sky-500 rounded-xl"
                     disabled={sending}
                   />
@@ -599,7 +599,7 @@ function CompanionPage() {
                     className="bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs"
                     onClick={() => {
                       setActiveTab("chat");
-                      handleSendMessage("Luna, introduce your capabilities and how we can work together today.");
+                      handleSendMessage("Goodshina, introduce your capabilities and how we can work together today.");
                     }}
                   >
                     <Sparkles className="size-3.5 mr-1.5" />
@@ -707,7 +707,7 @@ function CompanionPage() {
                   </Badge>
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  Select how Luna interacts with you. Choose Caring for comforting presence, or Motivational for energizing encouragement.
+                  Select how Goodshina interacts with you. Choose Caring for comforting presence, or Motivational for energizing encouragement.
                 </p>
                 <div className="flex flex-wrap gap-1.5 pt-2">
                   {PERSONALITIES.map((p) => (
@@ -775,7 +775,7 @@ function CompanionPage() {
                   </Badge>
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  Every user query and Luna response is stored in Firestore. When you ask a question you have asked before, the system retrieves it in milliseconds without billing credits or wasting tokens.
+                  Every user query and Goodshina response is stored in Firestore. When you ask a question you have asked before, the system retrieves it in milliseconds without billing credits or wasting tokens.
                 </p>
                 <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-slate-300">
                   <span className="font-semibold text-white">Status: </span>

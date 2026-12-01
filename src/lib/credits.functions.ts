@@ -456,7 +456,7 @@ function engineLabel(model: string): string {
   const id = (model ?? "").toLowerCase();
   if (id.includes("sol")) return "BQ Sol (maximum)";
   if (id.includes("terra")) return "BQ Terra (advanced)";
-  if (id.includes("luna")) return "BQ Luna (standard)";
+  if (id.includes("luna") || id.includes("7-star")) return "BQ-7-Star (standard)";
   if (!id || id === "unknown") return "BQ Engine";
   return "BQ Engine";
 }
