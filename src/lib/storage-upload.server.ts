@@ -1,3 +1,4 @@
+import { STORAGE_BUCKET_IDS } from "./storage-buckets";
 /**
  * Private Lovable Cloud (Supabase Storage) transport for new media.
  * Legacy Firebase and generations objects remain readable for existing records.
@@ -10,7 +11,7 @@ import {
 } from "./gcs-storage.server";
 
 const LEGACY_BUCKET = "generations";
-const ACTIVE_BUCKETS = new Set(["photo", "files", "documents", "ai-training"]);
+const ACTIVE_BUCKETS = new Set(["photo", "files", "documents", "ai-training", ...STORAGE_BUCKET_IDS]);
 
 function config(): { base: string; key: string } {
   const base = process.env.SUPABASE_URL?.replace(/\/+$/, "");

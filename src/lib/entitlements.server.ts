@@ -455,13 +455,29 @@ export async function grantEntitlement(
   plan: Omit<EntitlementPlan, "startsAt"> & { startsAt?: string },
 ): Promise<EntitlementPlan> {
   const now = new Date().toISOString();
+  let expiresAt = plan.expiresAt ?? null;
+
+  // Companion Mode rollover bug fix: Upgrades from free to paid must not grant 100-year expiration;
+  // calculate precise subscription dates and clear any lingering free plan.
+  if (plan.module === "companion" && plan.planId !== "companionfree" && plan.planId !== "companion_free") {
+    const maxAllowedFuture = Date.now() + 370 * 86_400_000;
+    if (!expiresAt || Date.parse(expiresAt) > maxAllowedFuture) {
+      expiresAt = new Date(Date.now() + 30 * 86_400_000).toISOString();
+    }
+    const { adminDeleteDoc } = await import("./firebase-admin.server");
+    await Promise.all([
+      adminDeleteDoc(`entitlements/${uid}/plans/companionfree`).catch(() => {}),
+      adminDeleteDoc(`entitlements/${uid}/plans/companion_free`).catch(() => {}),
+    ]);
+  }
+
   const record: EntitlementPlan = {
     planId: plan.planId,
     module: plan.module,
     state: plan.state || "active",
     source: plan.source || "admin",
     startsAt: plan.startsAt || now,
-    expiresAt: plan.expiresAt ?? null,
+    expiresAt,
     includedFeatures: plan.includedFeatures ?? [],
     seats: plan.seats ?? null,
     orgId: plan.orgId ?? null,
