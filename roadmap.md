@@ -1,6 +1,7 @@
 # Roadmap — Organization AI + Business AI upgrade
 
 ## Native parity continuation (December 1)
+- [ ] Reconnect GitHub API in the newly moved workspace before any further repository writes; previous connection references are invalid.
 - [ ] Phase 1: improve existing native startup/chat and connect verified shared services; preserve live voice/camera implementation, changing service connections only.
 - [ ] Phase 2: complete existing connector/tool, generation, file and training-vault flows against shared services.
 - [ ] Phase 3: complete existing Business assistant designer, CRM/inbox and automation screens against shared services.
