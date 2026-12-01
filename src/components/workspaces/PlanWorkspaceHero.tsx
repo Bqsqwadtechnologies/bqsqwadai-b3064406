@@ -283,7 +283,7 @@ const THEMES: Record<Workspace, WorkspaceTheme> = {
     ],
   },
   lifematters: {
-    eyebrow: "LIFE MATTERS PLAN",
+    eyebrow: "LIFE MATHIS PLAN",
     title: "Life Planning Workspace",
     description:
       "Organize personal goals, decisions, routines and next steps in a thoughtful, focused environment.",
@@ -302,7 +302,7 @@ const THEMES: Record<Workspace, WorkspaceTheme> = {
     ],
     workflow: ["Reflect", "Set a goal", "Plan steps", "Take action", "Review"],
     actions: [
-      { label: "Open Life Matters", href: "/lifematters" },
+      { label: "Open Life Mathis", href: "/lifematters" },
       { label: "My tasks", href: "/tasks" },
       { label: "Main Chat", href: "/chat" },
     ],
