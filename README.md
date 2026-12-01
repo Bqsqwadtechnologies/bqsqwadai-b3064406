@@ -1,212 +1,66 @@
-# BQ Sqwad AI
+# Bq sqwad AI
 
-Create a premium, futuristic AI website called "BQ Sqwad AI".
+Generated Android Trusted Web Activity (TWA) project for **Bq sqwad AI**.
 
-Use a modern dark theme with black, blue, silver, and subtle neon glow effects. The website should feel clean, elegant, fast, and professional.
+![App icon](app/src/main/ic_launcher-playstore.png)
 
-Use my uploaded BQ Sqwad AI logo as the official logo throughout the entire website.
+## Project Summary
 
-LOGO REQUIREMENTS
+| Field | Value |
+| --- | --- |
+| App name | Bq sqwad AI |
+| Short name | Bq sqwad AI |
+| Package ID | `com.bqsqwad.ai.app` |
+| Website URL | https://bqsqwadai.com/ |
+| Verified host | bqsqwadai.com |
+| Description | Seamless Access to Services & Products |
+| Version code | 2 |
+| Version name | 1.0.0 |
+| Generated at | 2026-12-01 04:18:35 UTC |
 
-- Replace every placeholder logo with my uploaded BQ Sqwad AI logo.
+## What This Project Contains
 
-- Display the logo in the top-left navigation bar.
+- Native Android wrapper for your website using Trusted Web Activity.
+- App launcher icons generated from the uploaded logo.
+- Manifest, strings, package ID, and TWA config updated from the builder form.
+- GitHub Actions workflow to build signed release APK and Play Store AAB artifacts.
+- Existing app signing key is provided to GitHub Actions through encrypted repository secrets.
 
-- Add the logo to the footer.
+## Download APK and AAB From GitHub Actions
 
-- Use the logo as the website favicon (browser tab icon).
+1. Open this repository on GitHub.
+2. Go to the **Actions** tab.
+3. Open the latest **Build Android TWA (APK & AAB)** workflow run.
+4. Download the artifacts:
+   - `TWA-Release-APK` for direct APK testing.
+   - `TWA-Release-AAB` for Google Play Console upload.
 
-- Use the logo on the Home, About, Features, Pricing, Contact, Login, Sign Up, Dashboard, and Profile pages.
+## Signing Details for This Existing App
 
-- Keep the logo's original colors and high quality.
+This project is configured to sign the update with the existing app's keystore supplied in the builder. The keystore and credentials are saved in GitHub Actions secrets and are not printed in this README or included in the source repository.
 
-- Do not stretch, crop, or redesign the logo.
+The build workflow requires those existing signing secrets. It will stop with an error if they are missing; it will not silently sign this app with the builder's default key.
 
-- Make the logo responsive for mobile, tablet, and desktop.
+For local Android Studio builds, provide the same keystore and credentials through the `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` environment variables. Keep the keystore file private.
 
-- Apply a subtle glow that matches the futuristic AI theme.
+## App Version
 
-HOME PAGE
+The project uses version code **2** and version name **1.0.0**. For your first release, start with version code 1. For every Play Store update, increase the last version code shown in Play Console by one. Choose a user-friendly version name such as `1.0.1`.
 
-Hero Section
+## Domain Verification
 
-Title:
+Keep the existing website `assetlinks.json` association for this Play Store app. It must use the package name and SHA-256 certificate fingerprint associated with the app's Play App Signing certificate. Do not replace it with the builder's sample fingerprint.
 
-BQ Sqwad AI
+The generated source intentionally does not include a replacement `assetlinks.json` for an existing app.
 
-Subtitle:
+## Local Build Commands
 
-The AI that grows with you.
-
-Description:
-
-BQ Sqwad AI is an intelligent personal AI assistant that helps people learn, create, communicate, organize their lives, and become more productive. It provides personalized assistance while respecting user privacy and permissions.
-
-Buttons:
-
-- Start Chatting
-
-- Learn More
-
-- Create Free Account
-
-ABOUT
-
-BQ Sqwad AI is designed to become a trusted AI companion. With user permission, it can remember useful information, assist with everyday tasks, answer questions, support creativity, and provide intelligent conversations.
-
-FEATURES
-
-Display beautiful feature cards for:
-
-- AI Chat
-
-- Voice Conversations
-
-- AI Birthday
-
-- Memory (with permission)
-
-- Live Camera Assistant
-
-- Smart Navigation
-
-- Translation
-
-- Homework Help
-
-- Creative Writing
-
-- Coding Assistant
-
-- Smart Reminders
-
-- Cloud Sync
-
-- Calendar Assistance
-
-- Daily Planning
-
-AI BIRTHDAY
-
-Each AI account has its own birthday.
-
-The AI begins counting its age from the day the user creates the account.
-
-Examples:
-
-"I'm 1 day old."
-
-"I'm 30 days old."
-
-"I'm 1 year old."
-
-PREMIUM FEATURES
-
-Create a Premium section including:
-
-- Advanced AI Memory
-
-- Live Camera AI
-
-- Smart Navigation
-
-- Faster AI Responses
-
-- Cloud Backup
-
-- Voice Assistant
-
-- Multi-device Sync
-
-PRICING
-
-Free Plan
-
-Premium Plan
-
-Business Plan
-
-TESTIMONIALS
-
-Display modern testimonial cards with sample reviews.
-
-FAQ
-
-Create a Frequently Asked Questions section.
-
-CONTACT
-
-Include:
-
-- Contact Form
-
-- Email
-
-- Social Media Links
-
-FOOTER
-
-Include links for:
-
-- Home
-
-- About
-
-- Features
-
-- Pricing
-
-- Contact
-
-- Privacy Policy
-
-- Terms of Service
-
-Footer text:
-
-© 2026 BQ Sqwad AI. All Rights Reserved.
-
-Powered by BQ Sqwad Technologies.
-
-Building the Future with Artificial Intelligence.
-
-DESIGN
-
-- Fully responsive.
-
-- Modern animations.
-
-- Premium UI.
-
-- Rounded cards.
-
-- Beautiful icons.
-
-- Smooth scrolling.
-
-- Fast loading.
-
-- Professional spacing and typography.
-
-- Build using React and Tailwind CSS with clean, well-structured code.
-
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/c140f924-d499-4378-ac83-c2d59e5ba975).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+```bash
+./gradlew assembleRelease
+./gradlew bundleRelease
 ```
+
+Build outputs:
+
+- APK: `app/build/outputs/apk/release/app-release.apk`
+- AAB: `app/build/outputs/bundle/release/app-release.aab`
