@@ -145,6 +145,8 @@ export const sendCompanionMessage = createServerFn({ method: "POST" })
         throw new Error(workerResult?.error || workerResult?.message || "Failed to communicate with Goodshina.");
       }
     }
+
+    throw new Error(workerResult?.error || workerResult?.message || "Failed to communicate with Goodshina.");
   });
 
 export const triggerCompanionCheckin = createServerFn({ method: "POST" })
@@ -208,6 +210,8 @@ export const triggerCompanionCheckin = createServerFn({ method: "POST" })
         throw new Error(checkinResult?.error || checkinResult?.message || "Check-in failed.");
       }
     }
+
+    throw new Error(checkinResult?.error || checkinResult?.message || "Check-in failed.");
   });
 
 export const saveCompanionProfile = createServerFn({ method: "POST" })
