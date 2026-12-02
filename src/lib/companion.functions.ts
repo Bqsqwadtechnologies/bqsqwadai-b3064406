@@ -85,35 +85,66 @@ export const sendCompanionMessage = createServerFn({ method: "POST" })
     const admin = await import("./firebase-admin.server");
     await admin.verifyIdToken(data.idToken);
 
-    const response = await fetch(`${WORKER_BASE}/companion/chat`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${data.idToken}`,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({
-        message: data.message,
-        personality: data.personality || "Caring",
-      }),
-    });
+    let workerFailed = false;
+    let workerResult: any = null;
+    try {
+      const response = await fetch(`${WORKER_BASE}/companion/chat`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${data.idToken}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          message: data.message,
+          personality: data.personality || "Caring",
+        }),
+      });
 
-    const result = await response.json().catch(() => ({})) as any;
-    if (!response.ok) {
-      if (result?.safeError === "card_verification_required") {
-        throw new Error(result.message || "A card verification is required to unlock free-tier features.");
+      workerResult = (await response.json().catch(() => ({}))) as any;
+      if (!response.ok) {
+        if (workerResult?.safeError === "card_verification_required") {
+          throw new Error(workerResult.message || "A card verification is required to unlock free-tier features.");
+        }
+        workerFailed = true;
+      } else {
+        return {
+          ok: true,
+          text: workerResult.text || workerResult.answer || "",
+          creditsCharged: workerResult.creditsCharged ?? 0,
+          cached: workerResult.cached === true,
+          assistantName: workerResult.assistantName || "Goodshina",
+          modelId: workerResult.modelId || "gpt-6-luna",
+        };
       }
-      throw new Error(result?.error || result?.message || "Failed to communicate with Goodshina.");
+    } catch (err) {
+      if (err instanceof Error && err.message.includes("card verification")) {
+        throw err;
+      }
+      workerFailed = true;
     }
 
-    return {
-      ok: true,
-      text: result.text || result.answer || "",
-      creditsCharged: result.creditsCharged ?? 0,
-      cached: result.cached === true,
-      assistantName: result.assistantName || "Goodshina",
-      modelId: result.modelId || "gpt-6-luna",
-    };
+    if (workerFailed) {
+      try {
+        const { runAssistant } = await import("./assistant.server");
+        const out = await runAssistant({
+          feature: "companion",
+          system: `You are Goodshina, a warm, caring, empathetic AI Companion by BQ Sqwad AI. Tone: ${data.personality || "Caring"}. Be emotionally supportive, engaging, and thoughtful.`,
+          prompt: data.message,
+          temperature: 0.7,
+        });
+        return {
+          ok: true,
+          text: out.text || "I'm right here with you. How can I support you today?",
+          creditsCharged: 0,
+          cached: false,
+          assistantName: "Goodshina",
+          modelId: out.model || "gpt-6-luna",
+        };
+      } catch {
+        throw new Error(workerResult?.error || workerResult?.message || "Failed to communicate with Goodshina.");
+      }
+    }
   });
 
 export const triggerCompanionCheckin = createServerFn({ method: "POST" })
@@ -129,29 +160,54 @@ export const triggerCompanionCheckin = createServerFn({ method: "POST" })
     const admin = await import("./firebase-admin.server");
     await admin.verifyIdToken(data.idToken);
 
-    const response = await fetch(`${WORKER_BASE}/companion/checkin`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${data.idToken}`,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({
-        prompt: data.prompt,
-        personality: data.personality || "Caring",
-      }),
-    });
+    let checkinFailed = false;
+    let checkinResult: any = null;
+    try {
+      const response = await fetch(`${WORKER_BASE}/companion/checkin`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${data.idToken}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          prompt: data.prompt,
+          personality: data.personality || "Caring",
+        }),
+      });
 
-    const result = await response.json().catch(() => ({})) as any;
-    if (!response.ok) {
-      throw new Error(result?.error || result?.message || "Check-in failed.");
+      checkinResult = (await response.json().catch(() => ({}))) as any;
+      if (!response.ok) {
+        checkinFailed = true;
+      } else {
+        return {
+          ok: true,
+          text: checkinResult.text || "",
+          creditsCharged: checkinResult.creditsCharged ?? 0,
+        };
+      }
+    } catch {
+      checkinFailed = true;
     }
 
-    return {
-      ok: true,
-      text: result.text || "",
-      creditsCharged: result.creditsCharged ?? 0,
-    };
+    if (checkinFailed) {
+      try {
+        const { runAssistant } = await import("./assistant.server");
+        const out = await runAssistant({
+          feature: "companion",
+          system: `You are Goodshina, an empathetic AI Companion by BQ Sqwad AI. Tone: ${data.personality || "Caring"}. Provide a warm, thoughtful check-in message based on the user prompt.`,
+          prompt: data.prompt,
+          temperature: 0.7,
+        });
+        return {
+          ok: true,
+          text: out.text || "Thinking of you today! How are you feeling right now?",
+          creditsCharged: 0,
+        };
+      } catch {
+        throw new Error(checkinResult?.error || checkinResult?.message || "Check-in failed.");
+      }
+    }
   });
 
 export const saveCompanionProfile = createServerFn({ method: "POST" })

@@ -369,6 +369,7 @@ export type MessageToolbarProps = ComponentProps<"div"> & {
   onShare?: () => void;
   onRegenerate?: () => void;
   disabled?: boolean;
+  role?: "user" | "assistant" | string;
 };
 
 export const MessageToolbar = ({ 
@@ -385,6 +386,7 @@ export const MessageToolbar = ({
   onShare,
   onRegenerate,
   disabled = false,
+  role,
   ...props 
 }: MessageToolbarProps) => {
   const [copied, setCopied] = useState(false);
@@ -511,6 +513,31 @@ export const MessageToolbar = ({
       }).catch(() => toast.error("Sharing is not supported on this device."));
     }
   }, [onShare, content]);
+
+  if (role === "user") {
+    return (
+      <div className={cn("mt-1 flex items-center justify-end gap-1.5 opacity-90", className)} {...props}>
+        <MessageAction 
+          tooltip={copied ? "Copied" : "Copy"} 
+          size="icon-sm" 
+          onClick={handleCopy} 
+          className={cn("h-7 px-2 text-silver hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs font-medium", copied && "text-neon")}
+        >
+          {copied ? <Check size={14} /> : <Copy size={14} />}
+          <span>Copy</span>
+        </MessageAction>
+        <MessageAction 
+          tooltip="Share" 
+          size="icon-sm" 
+          onClick={handleShare} 
+          className="h-7 px-2 text-silver hover:bg-white/10 hover:text-white rounded-md flex items-center gap-1.5 text-xs font-medium"
+        >
+          <Share2 size={14} />
+          <span>Share</span>
+        </MessageAction>
+      </div>
+    );
+  }
 
   return (
     <div className={cn("mt-1.5 flex w-full flex-wrap items-center gap-1.5 sm:gap-2 opacity-100", className)} {...props}>

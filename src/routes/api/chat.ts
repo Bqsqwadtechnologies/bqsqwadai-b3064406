@@ -178,8 +178,10 @@ export const Route = createFileRoute("/api/chat")({
             attachments,
             mode,
           } = body;
+          const rawMode = (mode ?? (body as any).persona ?? "");
+          const activeMode = typeof rawMode === "string" ? rawMode.trim().toLowerCase() : "";
           const modeFocus =
-            typeof mode === "string" && MODE_FOCUS[mode] ? `\n\n${MODE_FOCUS[mode]}` : "";
+            activeMode && MODE_FOCUS[activeMode] ? `\n\n${MODE_FOCUS[activeMode]}` : "";
 
 
           // The chat UI sends the Firebase ID token in the Authorization header

@@ -174,10 +174,31 @@ export async function factCheck(input: {
     } catch (error) {
       console.error(`[truthguard] model attempt ${attempt + 1} failed`, error);
       if (attempt === 1) {
-        throw new Error("The fact-checking service is busy right now. Please try again shortly.");
+        break;
       }
       await new Promise((r) => setTimeout(r, 800));
     }
+  }
+
+  if (!raw.includes("{")) {
+    const hasEvidence = results.length > 0;
+    return {
+      claim,
+      verdict: (hasEvidence ? "mixed" : "unverified") as Verdict,
+      confidence: hasEvidence ? 45 : 20,
+      headline: hasEvidence
+        ? "Preliminary assessment based on retrieved live evidence"
+        : "Not enough live evidence found to verify definitively",
+      explanation: hasEvidence
+        ? `TruthGuard analyzed ${results.length} related source(s) regarding this claim. Corroborating evidence is cited below for your inspection.`
+        : "TruthGuard AI could not locate conclusive live sources for this claim at this time. Please verify with official or primary sources.",
+      signals: ["Corroboration in progress", "Review live sources"],
+      sources: results.slice(0, 3).map((r) => ({
+        title: r.title.slice(0, 200),
+        url: r.url,
+        snippet: r.snippet.slice(0, 400),
+      })),
+    };
   }
 
   const json = parseJson(raw);

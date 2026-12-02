@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Mic, Menu, X, Plus, File, Trash2, Sparkles, Lock, FolderPlus } from "lucide-react";
+import { Mic, Menu, X, Plus, File, Trash2, Sparkles, Lock, FolderPlus, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { AppMenu } from "@/components/AppMenu";
 import { useChat } from "@ai-sdk/react";
@@ -41,6 +41,17 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const navigate = useNavigate();
   const [input, setInput] = useState("");
   const [dictationError, setDictationError] = useState<string | null>(null);
+  const [clearedContent, setClearedContent] = useState<{ text: string; expiresAt: number } | null>(null);
+  const clearedTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const rememberClearedInput = useCallback((text: string) => {
+    if (!text.trim()) return;
+    if (clearedTimerRef.current) clearTimeout(clearedTimerRef.current);
+    setClearedContent({ text, expiresAt: Date.now() + 10_000 });
+    clearedTimerRef.current = setTimeout(() => {
+      setClearedContent(null);
+    }, 10_000);
+  }, []);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [featuresOpen, setFeaturesOpen] = useState(false);
   const [activeMode, setActiveMode] = useState<AiMode>("general");
@@ -255,6 +266,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
 
     // Main Chat owns image generation. The normal chat pipeline invokes its
     // authenticated generate_image tool and persists the result in this chat.
+    rememberClearedInput(text);
     setInput("");
     const files = attachments.readyParts().map((file) => ({
       type: "file" as const,
@@ -420,10 +432,15 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                   ))}
                 </MessageContent>
                 {isLiveAssistant ? <BqLoader size={16} className="mb-1" label="BQ Sqwad AI is responding" /> : null}
-                {m.role === "assistant" && text.trim() && !isLiveAssistant ? (
-                  <MessageToolbar chatId={chatId} messageId={m.id} content={text} disabled={isBusy} onRegenerate={() => {
-                    void regenerate();
-                  }} />
+                {text.trim() && !isLiveAssistant ? (
+                  <MessageToolbar
+                    chatId={chatId}
+                    messageId={m.id}
+                    content={text}
+                    role={m.role}
+                    disabled={isBusy}
+                    onRegenerate={m.role === "assistant" ? () => { void regenerate(); } : undefined}
+                  />
                 ) : null}
               </Message>
             );
@@ -439,6 +456,38 @@ export function ChatWindow({ chatId }: { chatId: string }) {
         </ConversationContent>
       </Conversation>
 
+      {clearedContent && (
+        <div className="mx-auto mb-2 flex max-w-lg items-center justify-between rounded-xl border border-white/15 bg-black/90 px-3 py-2 text-xs text-white shadow-lg backdrop-blur-md transition-all animate-in fade-in slide-in-from-bottom-2">
+          <span className="truncate pr-2 text-silver">
+            Cleared content: <span className="font-mono text-white/90">"{clearedContent.text.slice(0, 32)}{clearedContent.text.length > 32 ? "..." : ""}"</span>
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-6 px-2 text-xs font-semibold text-neon hover:bg-neon/15 hover:text-neon"
+              onClick={() => {
+                setInput(clearedContent.text);
+                setClearedContent(null);
+                if (clearedTimerRef.current) clearTimeout(clearedTimerRef.current);
+                toast.success("Content restored.");
+              }}
+            >
+              <RotateCcw className="mr-1 size-3" /> Restore (10s)
+            </Button>
+            <button
+              type="button"
+              className="text-silver hover:text-white"
+              onClick={() => {
+                setClearedContent(null);
+                if (clearedTimerRef.current) clearTimeout(clearedTimerRef.current);
+              }}
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
       <div id="chat-composer-container" className={`border-t border-transparent bg-transparent px-3 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 ${dictation.state !== "idle" ? "mx-auto w-full max-w-[420px]" : "w-full"}`}>
         <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { attachments.add(e.target.files); e.currentTarget.value = ""; }} />
         <input ref={photoInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { attachments.add(e.target.files); e.currentTarget.value = ""; }} />

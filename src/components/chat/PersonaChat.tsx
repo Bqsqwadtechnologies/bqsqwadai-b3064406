@@ -141,8 +141,13 @@ export function PersonaChat({
     () =>
       new DefaultChatTransport({
         api: "/api/chat",
+        headers: async () => {
+          const token = await idToken().catch(() => "");
+          return token ? { Authorization: `Bearer ${token}` } : {};
+        },
         body: async () => ({
           persona,
+          mode: persona,
           ...(JSON.parse(extrasKey) as Record<string, unknown>),
           userName: profile?.fullName ?? "",
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -150,7 +155,7 @@ export function PersonaChat({
           idToken: await idToken().catch(() => ""),
         }),
       }),
-    [persona, profile?.fullName, extrasKey],
+    [persona, profile?.fullName, extrasKey, idToken],
   );
 
   const { messages, setMessages, sendMessage, status, stop } = useChat({

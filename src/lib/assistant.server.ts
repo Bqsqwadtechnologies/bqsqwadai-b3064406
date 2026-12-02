@@ -92,10 +92,14 @@ export async function selectAssistant(input: {
   }
 
   const featureModel = resolveFeatureOpenAiModel(input.modelKey ?? "bq-7-star");
+  const fallbackChain = resolveChatProviders();
+  const chain = featureModel
+    ? [featureModel, ...fallbackChain.filter((m) => m.id !== featureModel.id)]
+    : fallbackChain;
   return {
-    // Dedicated feature calls must never inherit Main Chat's selectable model or
-    // complex-tier model. Pin them to GPT-6 Luna and do not add fallback providers.
-    chain: featureModel ? [featureModel] : [],
+    // Dedicated feature calls prefer GPT-6 Luna but fall back gracefully to
+    // available providers if primary is cooling down or unconfigured.
+    chain,
     tier,
     sizeClass: classifyAssistantSize(text.length, tier),
     expensive: text.length > EXPENSIVE_INPUT_CHARS,
