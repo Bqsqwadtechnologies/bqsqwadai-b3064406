@@ -295,9 +295,9 @@ export function GeneratedImage({ status, url, prompt, error, messageId, chatId }
         )}
       </button>
 
-      {showImage && loaded && (
+      {showImage && (
         <>
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-2 flex flex-wrap gap-2">
             {ctl("download", "Download", Download, download)}
             {ctl("share", "Share", Share2, share)}
             {ctl("regenerate", "Regenerate", RefreshCw, regenerate)}
@@ -327,15 +327,22 @@ export function GeneratedImage({ status, url, prompt, error, messageId, chatId }
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-3xl border-white/10 bg-black/95 p-3">
+        <DialogContent className="max-w-3xl border-white/10 bg-black/95 p-4">
           {shown && (
             <img
               src={shown}
               alt={currentPrompt || "Generated image"}
-              className="max-h-[80vh] w-full rounded-xl object-contain"
+              className="max-h-[70vh] w-full rounded-xl object-contain"
             />
           )}
-          {currentPrompt && <p className="text-xs text-white/60">{currentPrompt}</p>}
+          {currentPrompt && <p className="text-xs text-white/70">{currentPrompt}</p>}
+          <div className="mt-3 flex flex-wrap gap-2 pt-2 border-t border-white/10">
+            {ctl("download", "Download", Download, download)}
+            {ctl("share", "Share", Share2, share)}
+            {ctl("regenerate", "Regenerate", RefreshCw, regenerate)}
+            {ctl("resize", "Resize", Scaling, () => { setOpen(false); setResizeOpen(true); })}
+            {ctl("edit", "Re-edit", Pencil, () => { setOpen(false); setEditOpen(true); })}
+          </div>
         </DialogContent>
       </Dialog>
 

@@ -70,9 +70,8 @@ export const Route = createFileRoute("/api/native/studio-payg")({
         }
 
         const organizationApi = await import("@/lib/organization.server");
-        await organizationApi.requireMembership(user, orgId, "org.write");
+        await organizationApi.requireMembership(user, orgId, "org.manage");
         const payg = await import("@/lib/studio-payg.server");
-
         switch (action) {
           case "deposit": {
             const amount = Number(payload.amount);
@@ -83,19 +82,18 @@ export const Route = createFileRoute("/api/native/studio-payg")({
             const deposit = await payg.createDeposit(user, orgId, amount, origin, payload.currency);
             return Response.json({ ok: true, deposit });
           }
-
           case "reserve_session": {
             const minutes = Math.max(1, Number(payload.estimatedMinutes || 60));
-            const quoteAmount = await payg.quote("studio.stream.hour", minutes / 60);
+            const quoteAmount = await payg.quote("streaming_hour", minutes / 60);
             try {
-              await payg.ensureBalance(user, orgId, "studio.stream.hour", minutes / 60);
+              await payg.ensureBalance(user, orgId, "streaming_hour", minutes / 60);
               const account = await payg.getAccount(orgId);
               return Response.json({
                 ok: true,
                 orgId,
                 estimatedMinutes: minutes,
                 estimatedCostUsd: quoteAmount,
-                currentBalanceUsd: account.balanceUsd,
+                currentBalanceUsd: account.balance,
                 canStream: true,
               });
             } catch (err) {
@@ -114,11 +112,10 @@ export const Route = createFileRoute("/api/native/studio-payg")({
               throw err;
             }
           }
-
           case "heartbeat": {
             const account = await payg.getAccount(orgId);
-            const hourlyRate = (await payg.quote("studio.stream.hour", 1)) || 1.0;
-            const balance = account.balanceUsd;
+            const hourlyRate = (await payg.quote("streaming_hour", 1)) || 1.0;
+            const balance = account.balance;
             const remainingMinutes = (balance / hourlyRate) * 60;
             if (balance <= 0) {
               return Response.json({
@@ -137,15 +134,14 @@ export const Route = createFileRoute("/api/native/studio-payg")({
               balanceUsd: balance,
             });
           }
-
           case "end_session": {
             const durationSeconds = Math.max(0, Number(payload.durationSeconds || 0));
             const hours = durationSeconds / 3600;
             let charged = 0;
             if (hours > 0) {
               try {
-                await payg.charge(user, orgId, "studio.stream.hour", hours, `Studio live session: ${Math.round(durationSeconds)}s`);
-                charged = (await payg.quote("studio.stream.hour", hours)) || 0;
+                await payg.charge(user, orgId, "streaming_hour", hours, `Studio live session: ${Math.round(durationSeconds)}s`);
+                charged = (await payg.quote("streaming_hour", hours)) || 0;
               } catch (e) {
                 console.error("Studio session end charge error:", e);
               }
@@ -156,16 +152,14 @@ export const Route = createFileRoute("/api/native/studio-payg")({
               orgId,
               durationSeconds,
               chargedUsd: charged,
-              balanceUsd: account.balanceUsd,
+              balanceUsd: account.balance,
             });
           }
-
           case "set_mode": {
             const mode = payload.mode === "payg" ? "payg" : "plan";
             await payg.setMode(orgId, mode);
             return Response.json({ ok: true, orgId, mode });
           }
-
           default:
             return nativeError(`Unsupported studio action: ${action}`, 400);
         }

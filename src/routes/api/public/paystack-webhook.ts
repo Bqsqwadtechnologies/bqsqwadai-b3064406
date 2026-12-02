@@ -249,6 +249,19 @@ export const Route = createFileRoute("/api/public/paystack-webhook")({
           }
         }
 
+        /* ---------------- Team credit pack orders (BQT...) ---------------- */
+        const meta = metadataOf(event);
+        if (reference.startsWith("BQT") || meta["kind"] === "team_credits") {
+          try {
+            const { fulfilTeamCreditOrder } = await import("@/lib/teams.server");
+            const result = await fulfilTeamCreditOrder(reference);
+            return new Response(result.status, { status: 200 });
+          } catch (error) {
+            console.error("team credit webhook fulfillment failed", error);
+            return new Response("retry", { status: 500 });
+          }
+        }
+
         /* ---------------- Recurring plan payment (first + renewals) ---------------- */
         try {
           const metadata = metadataOf(event);

@@ -457,13 +457,11 @@ export async function grantEntitlement(
   const now = new Date().toISOString();
   let expiresAt = plan.expiresAt ?? null;
 
-  // Companion Mode rollover bug fix: Upgrades from free to paid must not grant 100-year expiration;
-  // calculate precise subscription dates and clear any lingering free plan.
   if (plan.module === "companion" && plan.planId !== "companionfree" && plan.planId !== "companion_free") {
-    const maxAllowedFuture = Date.now() + 370 * 86_400_000;
-    if (!expiresAt || Date.parse(expiresAt) > maxAllowedFuture) {
-      expiresAt = new Date(Date.now() + 30 * 86_400_000).toISOString();
-    }
+    // Overwrite free plan lifetime expiry: calculate fresh subscription period from now
+    const isYearly = plan.planId.includes("yearly") || plan.planId.includes("annual");
+    const durationDays = isYearly ? 365 : 30;
+    expiresAt = new Date(Date.now() + durationDays * 86_400_000).toISOString();
     const { adminDeleteDoc } = await import("./firebase-admin.server");
     await Promise.all([
       adminDeleteDoc(`entitlements/${uid}/plans/companionfree`).catch(() => {}),

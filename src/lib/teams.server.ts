@@ -1168,3 +1168,34 @@ export async function deleteTeamPlan(actor: VerifiedUser, teamId: string, planId
   await adminSetDoc(`teams/${teamId}/plans/${planId}`, { status: "deleted", deletedAt: now() } as never, true);
 }
 
+export async function fulfilTeamCreditOrder(reference: string): Promise<{ status: "completed" | "already_completed" | "failed" | "not_paid" }> {
+  const order = await adminGetDoc(`teamCreditOrders/${reference}`);
+  if (!order) return { status: "failed" };
+  if (order.status === "completed") return { status: "already_completed" };
+  const paystack = await import("@/lib/paystack.server");
+  const verified = await paystack.verifyTransaction(reference);
+  if (verified.status !== "success") return { status: "not_paid" };
+  if (
+    verified.currency.toUpperCase() !== String(order.currency).toUpperCase() ||
+    paystack.fromSubunits(verified.amount) + 0.01 < Number(order.amount)
+  ) {
+    await adminSetDoc(`teamCreditOrders/${reference}`, { status: "failed", updatedAt: now() });
+    return { status: "failed" };
+  }
+  const claimed = await adminUpdateAtomic(`teamCreditOrders/${reference}`, (current) => {
+    if (!current || current.status === "completed") return { patch: {}, result: false };
+    return { patch: { status: "completed", fulfilledAt: now() }, result: true };
+  });
+  if (!claimed) return { status: "already_completed" };
+  const amount = Number(order.credits);
+  await adminUpdateAtomic(`teamCreditPools/${String(order.creditPoolId)}`, (current) => ({
+    patch: {
+      balance: Number((Number(current?.balance || 0) + amount).toFixed(7)),
+      lifetimeDeposited: Number((Number(current?.lifetimeDeposited || 0) + amount).toFixed(7)),
+      updatedAt: now(),
+      lastDepositedBy: String(order.uid || "system"),
+    },
+    result: true,
+  }));
+  return { status: "completed" };
+}
