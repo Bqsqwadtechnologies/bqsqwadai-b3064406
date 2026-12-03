@@ -105,6 +105,7 @@ import { Route as ApiPublicLegalRouteImport } from './routes/api/public/legal'
 import { Route as ApiPublicMetaRouteImport } from './routes/api/public/meta'
 import { Route as ApiPublicModelsRouteImport } from './routes/api/public/models'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
+import { Route as ApiPublicPlayRtdnRouteImport } from './routes/api/public/play-rtdn'
 import { Route as ApiPublicReferralPeriodsRouteImport } from './routes/api/public/referral-periods'
 import { Route as ApiPublicReportRouteImport } from './routes/api/public/report'
 import { Route as ApiPublicStudioLiveMeterRouteImport } from './routes/api/public/studio-live-meter'
@@ -602,6 +603,11 @@ const ApiPublicPaystackWebhookRoute =
     path: '/api/public/paystack-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicPlayRtdnRoute = ApiPublicPlayRtdnRouteImport.update({
+  id: '/api/public/play-rtdn',
+  path: '/api/public/play-rtdn',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicReferralPeriodsRoute =
   ApiPublicReferralPeriodsRouteImport.update({
     id: '/api/public/referral-periods',
@@ -760,6 +766,7 @@ export interface FileRoutesByFullPath {
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/models': typeof ApiPublicModelsRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
+  '/api/public/play-rtdn': typeof ApiPublicPlayRtdnRoute
   '/api/public/referral-periods': typeof ApiPublicReferralPeriodsRoute
   '/api/public/report': typeof ApiPublicReportRoute
   '/api/public/studio-live-meter': typeof ApiPublicStudioLiveMeterRoute
@@ -868,6 +875,7 @@ export interface FileRoutesByTo {
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/models': typeof ApiPublicModelsRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
+  '/api/public/play-rtdn': typeof ApiPublicPlayRtdnRoute
   '/api/public/referral-periods': typeof ApiPublicReferralPeriodsRoute
   '/api/public/report': typeof ApiPublicReportRoute
   '/api/public/studio-live-meter': typeof ApiPublicStudioLiveMeterRoute
@@ -978,6 +986,7 @@ export interface FileRoutesById {
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/public/models': typeof ApiPublicModelsRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
+  '/api/public/play-rtdn': typeof ApiPublicPlayRtdnRoute
   '/api/public/referral-periods': typeof ApiPublicReferralPeriodsRoute
   '/api/public/report': typeof ApiPublicReportRoute
   '/api/public/studio-live-meter': typeof ApiPublicStudioLiveMeterRoute
@@ -1089,6 +1098,7 @@ export interface FileRouteTypes {
     | '/api/public/meta'
     | '/api/public/models'
     | '/api/public/paystack-webhook'
+    | '/api/public/play-rtdn'
     | '/api/public/referral-periods'
     | '/api/public/report'
     | '/api/public/studio-live-meter'
@@ -1197,6 +1207,7 @@ export interface FileRouteTypes {
     | '/api/public/meta'
     | '/api/public/models'
     | '/api/public/paystack-webhook'
+    | '/api/public/play-rtdn'
     | '/api/public/referral-periods'
     | '/api/public/report'
     | '/api/public/studio-live-meter'
@@ -1306,6 +1317,7 @@ export interface FileRouteTypes {
     | '/api/public/meta'
     | '/api/public/models'
     | '/api/public/paystack-webhook'
+    | '/api/public/play-rtdn'
     | '/api/public/referral-periods'
     | '/api/public/report'
     | '/api/public/studio-live-meter'
@@ -1411,6 +1423,7 @@ export interface RootRouteChildren {
   ApiPublicMetaRoute: typeof ApiPublicMetaRoute
   ApiPublicModelsRoute: typeof ApiPublicModelsRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
+  ApiPublicPlayRtdnRoute: typeof ApiPublicPlayRtdnRoute
   ApiPublicReferralPeriodsRoute: typeof ApiPublicReferralPeriodsRoute
   ApiPublicReportRoute: typeof ApiPublicReportRoute
   ApiPublicStudioLiveMeterRoute: typeof ApiPublicStudioLiveMeterRoute
@@ -2098,6 +2111,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPaystackWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/play-rtdn': {
+      id: '/api/public/play-rtdn'
+      path: '/api/public/play-rtdn'
+      fullPath: '/api/public/play-rtdn'
+      preLoaderRoute: typeof ApiPublicPlayRtdnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/referral-periods': {
       id: '/api/public/referral-periods'
       path: '/api/public/referral-periods'
@@ -2309,6 +2329,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicMetaRoute: ApiPublicMetaRoute,
   ApiPublicModelsRoute: ApiPublicModelsRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
+  ApiPublicPlayRtdnRoute: ApiPublicPlayRtdnRoute,
   ApiPublicReferralPeriodsRoute: ApiPublicReferralPeriodsRoute,
   ApiPublicReportRoute: ApiPublicReportRoute,
   ApiPublicStudioLiveMeterRoute: ApiPublicStudioLiveMeterRoute,
