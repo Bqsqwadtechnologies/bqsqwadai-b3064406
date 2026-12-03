@@ -125,7 +125,7 @@ async function callPlayApi(path: string, method = "GET", body?: unknown) {
 }
 
 /** Compute SHA-256 hex string for deduplication keys */
-async function sha256Hex(text: string): Promise<string> {
+export async function sha256Hex(text: string): Promise<string> {
   const buffer = new TextEncoder().encode(text);
   const hash = await crypto.subtle.digest("SHA-256", buffer);
   return Array.from(new Uint8Array(hash))
@@ -249,25 +249,7 @@ export async function verifyGooglePlayPurchase(input: VerifyPlayInput): Promise<
     };
   }
 
-  // Subscriptions
-  const verified = (await callPlayApi(
-    `purchases/subscriptionsv2/tokens/${encodeURIComponent(purchaseToken)}`,
-  )) as {
-    subscriptionState?: string;
-    lineItems?: Array<{
-      productId?: string;
-      expiryTime?: string;
-      latestSuccessfulOrderId?: string;
-      offerDetails?: { basePlanId?: string };
-    }>;
-  };
-  const subState = String(verified.subscriptionState || "");
-  const valid = ["SUBSCRIPTION_STATE_ACTIVE", "SUBSCRIPTION_STATE_IN_GRACE_PERIOD"].includes(subState);
-  if (!valid) {
-    throw new Error(`Google Play subscription is not active (state: ${subState}).`);
-  }
-
-  // Acknowledge subscription
+  // Subscriptions: acknowledge, then sync state and grant credits for the current billing cycle
   try {
     await callPlayApi(
       `purchases/subscriptions/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}:acknowledge`,
@@ -281,52 +263,155 @@ export async function verifyGooglePlayPurchase(input: VerifyPlayInput): Promise<
     }
   }
 
+  const sync = await syncPlaySubscription({ uid, productId, purchaseToken, basePlanId });
+  if (!sync.entitled) {
+    throw new Error(`Google Play subscription is not active (state: ${sync.state}).`);
+  }
+  return {
+    ok: true,
+    alreadyProcessed: sync.creditsGranted === 0,
+    productId,
+    creditsGranted: sync.creditsGranted,
+    newBalance: sync.newBalance,
+    state: sync.state,
+  };
+}
+
+export type PlaySubscriptionV2 = {
+  subscriptionState?: string;
+  latestOrderId?: string;
+  linkedPurchaseToken?: string;
+  lineItems?: Array<{
+    productId?: string;
+    expiryTime?: string;
+    latestSuccessfulOrderId?: string;
+    autoRenewingPlan?: { autoRenewEnabled?: boolean };
+    offerDetails?: { basePlanId?: string; offerId?: string };
+  }>;
+};
+
+/** Read a subscription's current state from the Play Developer API (subscriptionsv2). */
+export async function getPlaySubscription(purchaseToken: string): Promise<PlaySubscriptionV2> {
+  return (await callPlayApi(
+    `purchases/subscriptionsv2/tokens/${encodeURIComponent(purchaseToken)}`,
+  )) as PlaySubscriptionV2;
+}
+
+export type PlaySubscriptionSyncResult = {
+  state: string;
+  entitled: boolean;
+  orderId: string | null;
+  expiryTime: string | null;
+  creditsGranted: number;
+  newBalance?: number;
+};
+
+/**
+ * Reads the authoritative subscription state from Google Play, records it, updates the
+ * user's entitlement, and grants the plan's credits once per paid billing cycle.
+ *
+ * Credits are keyed on the cycle's order ID (each renewal gets a new one, e.g. GPA.1234..0,
+ * GPA.1234..1), so the app's verify call and renewal notifications can both run safely
+ * without ever double-crediting a cycle.
+ */
+export async function syncPlaySubscription(input: {
+  uid: string;
+  productId: string;
+  purchaseToken: string;
+  basePlanId?: string;
+}): Promise<PlaySubscriptionSyncResult> {
+  const { uid, purchaseToken, basePlanId } = input;
+  const verified = await getPlaySubscription(purchaseToken);
+
   const lineItem = verified.lineItems?.[0] || {};
+  const productId = lineItem.productId || input.productId;
+  const mapping = PLAY_PRODUCT_CATALOG[productId] || PLAY_PRODUCT_CATALOG[input.productId];
+  if (!mapping || mapping.productType !== "subs") {
+    throw new Error(`Google Play subscription product [${productId}] is not configured in the catalog.`);
+  }
+
+  const state = String(verified.subscriptionState || "");
   const expiryTime = lineItem.expiryTime || null;
+  const notExpired = !expiryTime || Date.parse(expiryTime) > Date.now();
+  // CANCELED means auto-renew was turned off; the user keeps access until expiry.
+  const entitled =
+    state === "SUBSCRIPTION_STATE_ACTIVE" ||
+    state === "SUBSCRIPTION_STATE_IN_GRACE_PERIOD" ||
+    (state === "SUBSCRIPTION_STATE_CANCELED" && notExpired);
+  const paidCycle = state === "SUBSCRIPTION_STATE_ACTIVE" || state === "SUBSCRIPTION_STATE_CANCELED";
+  const orderId = lineItem.latestSuccessfulOrderId || verified.latestOrderId || null;
+  const resolvedBasePlanId = basePlanId || lineItem.offerDetails?.basePlanId || null;
+  const autoRenewEnabled = lineItem.autoRenewingPlan?.autoRenewEnabled === true;
+  const purchaseId = await sha256Hex(purchaseToken);
   const nowIso = new Date().toISOString();
+
   await adminSetDoc(`playPurchases/${purchaseId}`, {
     uid,
     productId,
     planId: mapping.planId,
-    basePlanId: basePlanId || lineItem.offerDetails?.basePlanId || null,
+    basePlanId: resolvedBasePlanId,
     productType: "subs",
     purchaseToken,
     verified: true,
     verifiedAt: nowIso,
     expiryTime,
-    state: subState,
-  });
-  // source "play" matches what GET /api/native/billing reads for Google Play status
-  await adminSetDoc(`entitlements/${uid}`, {
-    uid,
-    productId,
-    planId: mapping.planId,
-    basePlanId: basePlanId || lineItem.offerDetails?.basePlanId || null,
-    source: "play",
-    state: "active",
-    providerReference: purchaseToken,
-    endDate: expiryTime,
-    updatedAt: nowIso,
+    state,
+    latestOrderId: orderId,
+    autoRenewEnabled,
+    linkedPurchaseToken: verified.linkedPurchaseToken || null,
   });
 
-  let newBalanceTotal: number | undefined;
-  if (mapping.credits > 0) {
+  // Only let this token change the entitlement if it is the current one, or it grants access.
+  // This stops an old, replaced token's expiry from switching off an upgraded plan.
+  const currentEntitlement = await adminGetDoc(`entitlements/${uid}`).catch(() => null);
+  const ownsEntitlement =
+    !currentEntitlement?.providerReference ||
+    String(currentEntitlement.providerReference) === purchaseToken ||
+    currentEntitlement.source !== "play";
+  if (entitled || ownsEntitlement) {
+    await adminSetDoc(`entitlements/${uid}`, {
+      uid,
+      productId,
+      planId: mapping.planId,
+      basePlanId: resolvedBasePlanId,
+      source: "play",
+      state: entitled ? "active" : state.replace("SUBSCRIPTION_STATE_", "").toLowerCase() || "inactive",
+      providerReference: purchaseToken,
+      endDate: expiryTime,
+      autoRenewEnabled,
+      updatedAt: nowIso,
+    });
+  }
+
+  let creditsGranted = 0;
+  let newBalance: number | undefined;
+  if (paidCycle && orderId && mapping.credits > 0) {
+    const cycleId = await sha256Hex(`order:${orderId}`);
+    const existingCycle = await adminGetDoc(`playPurchaseEvents/${cycleId}`).catch(() => null);
     const res = await grantCredits({
       uid,
       credits: mapping.credits,
       feature: `google_play_sub:${mapping.planId}`,
       type: "grant",
-      reference: purchaseId,
-      note: `Google Play subscription grant (${productId})`,
+      reference: cycleId,
+      note: `Google Play subscription cycle ${orderId} (${productId})`,
     });
-    newBalanceTotal = res.total;
+    newBalance = res.total;
+    if (existingCycle?.creditsGranted == null) {
+      creditsGranted = mapping.credits;
+      await adminSetDoc(`playPurchaseEvents/${cycleId}`, {
+        uid,
+        purchaseId,
+        productId,
+        planId: mapping.planId,
+        orderId,
+        state,
+        expiryTime,
+        creditsGranted: mapping.credits,
+        grantedAt: nowIso,
+      });
+    }
   }
-  return {
-    ok: true,
-    alreadyProcessed: false,
-    productId,
-    creditsGranted: mapping.credits,
-    newBalance: newBalanceTotal,
-    state: subState,
-  };
+
+  return { state, entitled, orderId, expiryTime, creditsGranted, newBalance };
 }
