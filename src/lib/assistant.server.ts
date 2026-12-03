@@ -18,6 +18,7 @@
  */
 import type { LanguageModel } from "ai";
 import {
+  resolveChatProviders,
   resolveFeatureOpenAiModel,
   noteProviderFailure,
   noteProviderSuccess,
@@ -94,7 +95,7 @@ export async function selectAssistant(input: {
   const featureModel = resolveFeatureOpenAiModel(input.modelKey ?? "bq-7-star");
   const fallbackChain = resolveChatProviders();
   const chain = featureModel
-    ? [featureModel, ...fallbackChain.filter((m) => m.id !== featureModel.id)]
+    ? [featureModel, ...fallbackChain.filter((m) => m.modelId !== featureModel.modelId)]
     : fallbackChain;
   return {
     // Dedicated feature calls prefer GPT-6 Luna but fall back gracefully to

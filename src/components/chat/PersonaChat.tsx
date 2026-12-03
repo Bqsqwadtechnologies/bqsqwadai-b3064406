@@ -141,7 +141,7 @@ export function PersonaChat({
     () =>
       new DefaultChatTransport({
         api: "/api/chat",
-        headers: async () => {
+        headers: async (): Promise<Record<string, string>> => {
           const token = await idToken().catch(() => "");
           return token ? { Authorization: `Bearer ${token}` } : {};
         },
