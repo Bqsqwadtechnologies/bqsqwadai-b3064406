@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Layout } from "@/components/Layout";
+import { QuotaBadge } from "@/components/quota/QuotaBadge";
 import { PublicOverview } from "@/components/PublicOverview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -355,6 +356,7 @@ function CompanionPage() {
                 <Badge variant="outline" className="border-cyan-400/30 text-cyan-200">
                   ⚡ Smart Token Cache Enabled
                 </Badge>
+                <QuotaBadge feature="companion" />
               </div>
               <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
                 AI Companion Dashboard & Tool Guide

@@ -351,10 +351,19 @@ export const Route = createFileRoute("/api/chat")({
               hasPurchasedCredits: balance.hasPurchasedCredits,
             }, catalogModel);
             if (!modelAccess.ok) {
-              return new Response(JSON.stringify({ error: modelAccess.reason }), {
-                status: modelAccess.reason === "model_unavailable" ? 403 : 402,
-                headers: { "Content-Type": "application/json" },
-              });
+              let hasFreeQuota = false;
+              if (requestedFeatureMode === "lifematters" || requestedFeatureMode === "learning") {
+                try {
+                  const { hasRemainingFreeMonthlyQuota } = await import("@/lib/monthly-quota.server");
+                  hasFreeQuota = await hasRemainingFreeMonthlyQuota(uid, requestedFeatureMode as "lifematters" | "learning");
+                } catch {}
+              }
+              if (!hasFreeQuota) {
+                return new Response(JSON.stringify({ error: modelAccess.reason }), {
+                  status: modelAccess.reason === "model_unavailable" ? 403 : 402,
+                  headers: { "Content-Type": "application/json" },
+                });
+              }
             }
             const priceRule = await resolveTokenRule({
               model: MODEL_ID,
@@ -448,13 +457,20 @@ export const Route = createFileRoute("/api/chat")({
             modeFocus.length +
             5_000; // conservative allowance for connector and tool instructions
           const estimatedInputTokens = Math.ceil(estimatedPromptChars / 3.5);
-          const maxRequestTokens = aiModelConfig.metering.maxRequestTokens;
+          const isCompanion = requestedFeatureMode === "companion";
+          const maxRequestTokens = isCompanion ? 2000 : aiModelConfig.metering.maxRequestTokens;
           if (estimatedInputTokens > maxRequestTokens) {
-            logTrace(ctx, "Request rejected by input-token safety limit", { estimatedInputTokens, maxRequestTokens });
-            return new Response(JSON.stringify({
-              error: "REQUEST_TOO_LARGE",
-              message: "This conversation or its attachments are too large for one AI request. Start a new chat or remove large attachments.",
-            }), { status: 413, headers: { "Content-Type": "application/json" } });
+            if (isCompanion) {
+              while (trimmedMessages.length > 2 && Math.ceil(JSON.stringify(trimmedMessages).length / 3.5) > 1600) {
+                trimmedMessages.shift();
+              }
+            } else {
+              logTrace(ctx, "Request rejected by input-token safety limit", { estimatedInputTokens, maxRequestTokens });
+              return new Response(JSON.stringify({
+                error: "REQUEST_TOO_LARGE",
+                message: "This conversation or its attachments are too large for one AI request. Start a new chat or remove large attachments.",
+              }), { status: 413, headers: { "Content-Type": "application/json" } });
+            }
           }
 
           let reservationId: string | null = null;
@@ -467,7 +483,7 @@ export const Route = createFileRoute("/api/chat")({
               uid,
               inputTokens: estimatedInputTokens,
               modelId: MODEL_ID,
-              expectedOutputTokens: aiModelConfig.metering.maxOutputTokens,
+              expectedOutputTokens: isCompanion ? 1000 : aiModelConfig.metering.maxOutputTokens,
             });
             let estimatedCost = primaryCost.credits;
             if (geminiFallbackModelId) {
@@ -475,7 +491,7 @@ export const Route = createFileRoute("/api/chat")({
                 uid,
                 inputTokens: estimatedInputTokens,
                 modelId: geminiFallbackModelId,
-                expectedOutputTokens: aiModelConfig.metering.maxOutputTokens,
+                expectedOutputTokens: isCompanion ? 1000 : aiModelConfig.metering.maxOutputTokens,
               });
               estimatedCost = Math.max(estimatedCost, fallbackCost.credits);
             }
@@ -492,6 +508,7 @@ export const Route = createFileRoute("/api/chat")({
                 modelId: MODEL_ID,
                 purchasedOnly: modelKey === "bq-codron",
                 platform: isNativeAndroid ? "android" : "web",
+                feature: requestedFeatureMode,
               });
             } catch (e) {
               const { INSUFFICIENT_CREDITS_MESSAGE } = await import("@/lib/credits.server");
@@ -843,7 +860,7 @@ IMAGES: You have a real tool called generate_image. Whenever the user asks you t
 
 PDF: You have a real tool called generate_pdf. Whenever the user asks to create, generate, export, or turn content into a PDF, CALL generate_pdf. Never pretend a PDF exists unless the tool succeeds. The resulting PDF is attached to the conversation for download; if the tool returns an error, report it plainly.${modeFocus}`,
               messages: modelMessages,
-              maxOutputTokens: aiModelConfig.metering.maxOutputTokens,
+              maxOutputTokens: isCompanion ? 1000 : aiModelConfig.metering.maxOutputTokens,
               tools: { web_search: webSearch, generate_image: generateImage, generate_pdf: generatePdf, ...(chatContext.memoryEnabled ? { remember_fact: rememberFact } : {}), ...connectorTools },
               // Force the image tool on the first step only; later steps must write the reply.
               ...(wantsImageGeneration
@@ -875,10 +892,41 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
                       if (reservationId) {
                         const { reportedTurnUsage } = await import("@/lib/provider-usage");
                         let balanceAfter = null as Awaited<ReturnType<typeof settleChatReservation>> | null;
+                        let quotaResult: any = null;
                         try {
                           const usedModel = getUsageTarget();
+                          const rawUsage = reportedTurnUsage(res);
+                          let effectiveUsage = { ...rawUsage };
+
+                          if (uid !== "GUEST" && (requestedFeatureMode === "lifematters" || requestedFeatureMode === "learning")) {
+                            try {
+                              const { applyMonthlyQuotaUsage } = await import("@/lib/monthly-quota.server");
+                              quotaResult = await applyMonthlyQuotaUsage({
+                                uid,
+                                feature: requestedFeatureMode as "lifematters" | "learning",
+                                inputTokens: rawUsage.inputTokens ?? 0,
+                                outputTokens: rawUsage.outputTokens ?? 0,
+                              });
+                              effectiveUsage.inputTokens = quotaResult.billableInputTokens;
+                              effectiveUsage.outputTokens = quotaResult.billableOutputTokens;
+                            } catch (quotaError) {
+                              logError(ctx, "Monthly quota application failed", quotaError);
+                            }
+                          } else if (uid !== "GUEST" && requestedFeatureMode === "companion") {
+                            try {
+                              const { recordCompanionTurnUsage } = await import("@/lib/monthly-quota.server");
+                              await recordCompanionTurnUsage({
+                                uid,
+                                inputTokens: rawUsage.inputTokens ?? 0,
+                                outputTokens: rawUsage.outputTokens ?? 0,
+                              });
+                            } catch (compError) {
+                              logError(ctx, "Companion turn recording failed", compError);
+                            }
+                          }
+
                           balanceAfter = await settleChatReservation(reservationId, 0, {
-                            ...reportedTurnUsage(res),
+                            ...effectiveUsage,
                             model: usedModel.modelId,
                             provider: usedModel.provider,
                             requestId: ctx.requestId,
@@ -908,6 +956,10 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
                               balanceAfter: balanceAfter.total,
                               adminBypass: settledReservation.admin,
                               planIncluded: settledReservation.planIncluded,
+                              freeQuotaActive: quotaResult?.isFreeQuotaActive ?? false,
+                              freeQuotaRemaining: quotaResult
+                                ? { input: quotaResult.remainingFreeInputAfter, output: quotaResult.remainingFreeOutputAfter }
+                                : null,
                               status: settledReservation.status,
                             },
                           });

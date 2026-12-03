@@ -326,9 +326,12 @@ export function PersonaChat({
               <h2 className="truncate font-display text-lg font-black tracking-tight text-white uppercase sm:text-xl">
                 BQ <span className="text-gradient">Sqwad AI</span>
               </h2>
-              <p className="truncate text-[0.65rem] font-black uppercase tracking-[0.2em] text-white/70">
-                {subtitle}
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="truncate text-[0.65rem] font-black uppercase tracking-[0.2em] text-white/70">
+                  {subtitle}
+                </p>
+                <QuotaBadge feature={persona as any} />
+              </div>
             </div>
           </div>
           <div className="ml-auto flex items-center gap-2">

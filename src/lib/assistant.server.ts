@@ -175,10 +175,13 @@ export async function runAssistant(options: AssistantRunOptions): Promise<Assist
     throw new Error("Something went wrong. Please try again.");
   }
 
-  const configuredInputChars = Math.min(
-    MAX_ASSISTANT_INPUT_CHARS,
-    Math.max(3_500, Math.round(aiModelConfig.metering.maxRequestTokens * 3.5)),
-  );
+  const isCompanion = Boolean(options.feature && options.feature.toLowerCase().includes("companion"));
+  const configuredInputChars = isCompanion
+    ? 7600 // max 2,000 input tokens cap for AI Companion
+    : Math.min(
+        MAX_ASSISTANT_INPUT_CHARS,
+        Math.max(3_500, Math.round(aiModelConfig.metering.maxRequestTokens * 3.5)),
+      );
   const prompt = options.prompt === undefined
     ? undefined
     : clampAssistantInput(options.prompt, configuredInputChars);
@@ -188,7 +191,7 @@ export async function runAssistant(options: AssistantRunOptions): Promise<Assist
     try {
       const result = await generateText({
         model: candidate.model as LanguageModel,
-        maxOutputTokens: aiModelConfig.metering.maxOutputTokens,
+        maxOutputTokens: isCompanion ? 1000 : aiModelConfig.metering.maxOutputTokens,
         maxRetries: candidate.provider === "openai" ? 3 : 1,
         ...(options.system ? { system: options.system } : {}),
         ...(prompt === undefined ? {} : { prompt }),

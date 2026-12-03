@@ -1558,7 +1558,7 @@ export async function getChatReservation(id: string): Promise<ChatReservation | 
  * daily-free buckets and network-based daily claims are retired.
  */
 export async function reserveChatCredits(input: {
-  uid: string; estimatedCost: number; requestId: string; modelId?: string; purchasedOnly?: boolean; platform?: string;
+  uid: string; estimatedCost: number; requestId: string; modelId?: string; purchasedOnly?: boolean; platform?: string; feature?: string;
 }): Promise<{ reservationId: string; freeEligible: boolean; cost: number; balance: CreditBalance; admin: boolean; freeRemaining: number }> {
   await ensureSharedAllowances(input.uid);
   const { adminBypass } = await import("@/lib/admin-plan-switch.server");
@@ -1570,7 +1570,14 @@ export async function reserveChatCredits(input: {
   const isFreeModel = modelId === "gpt-6-luna";
   const id = safeKeyPath(`${input.uid}:${input.requestId}`);
   const userPath = `users/${input.uid}`, path = `chatReservations/${id}`, ledger = `creditTransactions/${id}:reserve`;
-  const cost = admin || planIncluded ? 0 : Math.max(0, roundCredits(input.estimatedCost));
+  let hasFreeMonthlyQuota = false;
+  if (input.feature === "lifematters" || input.feature === "learning") {
+    try {
+      const { hasRemainingFreeMonthlyQuota } = await import("@/lib/monthly-quota.server");
+      hasFreeMonthlyQuota = await hasRemainingFreeMonthlyQuota(input.uid, input.feature as "lifematters" | "learning");
+    } catch {}
+  }
+  const cost = admin || planIncluded || hasFreeMonthlyQuota ? 0 : Math.max(0, roundCredits(input.estimatedCost));
 
   await adminAtomicDocuments([userPath, path, ledger], docs => {
     const current = docs[userPath];
@@ -1601,6 +1608,8 @@ export async function reserveChatCredits(input: {
         uid: input.uid, requestId: input.requestId, estimatedCost: cost,
         finalCost: null, status: "reserved", freeEligible: false, freeConsumed: 0,
         admin, planIncluded, modelId: input.modelId ?? "",
+        freeMonthlyQuotaEligible: hasFreeMonthlyQuota,
+        feature: input.feature ?? null,
         balanceBefore: balance.total, createdAt: now, paidEligible,
         platform: input.platform === "android" ? "android" : "web",
         buckets: { daily, subscription, permanent },

@@ -735,6 +735,17 @@ export async function generateLesson(input: {
       ),
     });
     text = run.text;
+    if (input.ownerUid && input.ownerUid !== "GUEST") {
+      try {
+        const { applyMonthlyQuotaUsage } = await import("@/lib/monthly-quota.server");
+        await applyMonthlyQuotaUsage({
+          uid: input.ownerUid,
+          feature: "learning",
+          inputTokens: run.inputTokens,
+          outputTokens: run.outputTokens,
+        });
+      } catch {}
+    }
   } catch {
     throw new LearningError("The AI teacher is not available right now.", "unavailable");
   }

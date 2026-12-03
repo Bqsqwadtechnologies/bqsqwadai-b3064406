@@ -4,6 +4,7 @@ import { Check, Compass, Loader2, ThumbsDown, ThumbsUp } from "lucide-react";
 import { toast } from "sonner";
 import { Layout, PageHeader } from "@/components/Layout";
 import { PersonaChat } from "@/components/chat/PersonaChat";
+import { QuotaBadge } from "@/components/quota/QuotaBadge";
 import { PlanWorkspaceHero } from "@/components/workspaces/PlanWorkspaceHero";
 import { Section } from "@/components/sections/Section";
 import { Badge } from "@/components/ui/badge";
@@ -318,6 +319,9 @@ function LifeMattersPage() {
         title="Think clearly about real life"
         description={PRODUCT.description}
       />
+      <div className="mx-auto w-full max-w-5xl px-4 pb-2">
+        <QuotaBadge feature="lifematters" />
+      </div>
       <Section className="pt-0">
         <div className="mx-auto max-w-3xl rounded-2xl border border-border/60 bg-card/50 p-5 text-center">
           <div className="flex items-center justify-center gap-2 text-sm font-medium">
