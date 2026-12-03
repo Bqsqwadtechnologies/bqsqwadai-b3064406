@@ -10,8 +10,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { withNativeUser, nativeError } from "@/lib/native-api.server";
 
-const WORKER_BASE = "https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev";
-
 export const Route = createFileRoute("/api/native/billing")({
   server: {
     handlers: {
@@ -104,24 +102,21 @@ export const Route = createFileRoute("/api/native/billing")({
           if (!purchaseToken) return nativeError("Purchase token is required.", 400);
           if (!productId) return nativeError("Product ID is required.", 400);
 
-          const authHeader = request.headers.get("Authorization") || "";
-          const response = await fetch(`${WORKER_BASE}/play/verify`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: authHeader,
-            },
-            body: JSON.stringify({
+          try {
+            const { verifyGooglePlayPurchase } = await import("@/lib/google-play.server");
+            const result = await verifyGooglePlayPurchase({
+              uid: user.uid,
               productId,
               purchaseToken,
-              basePlanId: String(payload.basePlanId || ""),
-              offerId: String(payload.offerId || ""),
-              obfuscatedAccountId: String(payload.obfuscatedAccountId || user.uid),
-            }),
-          });
-
-          const result = await response.json();
-          return Response.json(result, { status: response.status });
+              basePlanId: payload.basePlanId ? String(payload.basePlanId) : undefined,
+              offerId: payload.offerId ? String(payload.offerId) : undefined,
+              obfuscatedAccountId: payload.obfuscatedAccountId ? String(payload.obfuscatedAccountId) : undefined,
+            });
+            return Response.json(result);
+          } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : "Verification failed";
+            return nativeError(message, 400);
+          }
         }),
     },
   },
