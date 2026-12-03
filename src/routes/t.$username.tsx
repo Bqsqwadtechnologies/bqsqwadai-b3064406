@@ -528,17 +528,34 @@ function TeamWorkspace() {
     if (!team) return;
     const ref = new URLSearchParams(window.location.search).get("team_reference");
     if (!ref) return;
-    void (async () => {
+    let cancelled = false;
+    let attempts = 0;
+    const checkPayment = async () => {
       try {
         const token = await idToken();
         const res = await teamConfirmCreditCheckout({ data: { idToken: token, teamId: team.id, reference: ref } });
-        if (res.status === "completed") toast.success(`${res.credits} credits added to the team.`);
-        else toast.info("Payment is still processing. Refresh in a moment.");
-        window.history.replaceState(null, "", window.location.pathname);
+        if (cancelled) return;
+        if (res.status === "completed") {
+          toast.success(`${res.credits} credits added to the team.`);
+          window.history.replaceState(null, "", window.location.pathname);
+          return;
+        }
+        attempts++;
+        if (attempts < 15) {
+          toast.info("Payment is processing. Checking status...");
+          setTimeout(checkPayment, 4000);
+        } else {
+          toast.info("Payment is taking longer than expected. Credits will appear once cleared by your bank.");
+        }
       } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Could not confirm team payment.");
+        if (!cancelled) {
+          toast.error(e instanceof Error ? e.message : "Could not confirm team payment.");
+          window.history.replaceState(null, "", window.location.pathname);
+        }
       }
-    })();
+    };
+    void checkPayment();
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [team?.id]);
 

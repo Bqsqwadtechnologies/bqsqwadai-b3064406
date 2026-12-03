@@ -458,10 +458,20 @@ export async function grantEntitlement(
   let expiresAt = plan.expiresAt ?? null;
 
   if (plan.module === "companion" && plan.planId !== "companionfree" && plan.planId !== "companion_free") {
-    // Overwrite free plan lifetime expiry: calculate fresh subscription period from now
-    const isYearly = plan.planId.includes("yearly") || plan.planId.includes("annual");
-    const durationDays = isYearly ? 365 : 30;
-    expiresAt = new Date(Date.now() + durationDays * 86_400_000).toISOString();
+    const passedExp = plan.expiresAt ? Date.parse(plan.expiresAt) : NaN;
+    const nowMs = Date.now();
+    const isCenturyExpiry = Number.isFinite(passedExp) && passedExp > nowMs + 5 * 365 * 86_400_000;
+    // Use passed expiresAt if valid, in future, and not a century date (e.g. yearly or admin 90-day grant)
+    if (Number.isFinite(passedExp) && passedExp > nowMs && !isCenturyExpiry) {
+      expiresAt = new Date(passedExp).toISOString();
+    } else {
+      const isYearly =
+        plan.planId.includes("yearly") ||
+        plan.planId.includes("annual") ||
+        plan.planId.includes("year");
+      const durationDays = isYearly ? 365 : 30;
+      expiresAt = new Date(nowMs + durationDays * 86_400_000).toISOString();
+    }
     const { adminDeleteDoc } = await import("./firebase-admin.server");
     await Promise.all([
       adminDeleteDoc(`entitlements/${uid}/plans/companionfree`).catch(() => {}),

@@ -60,6 +60,36 @@ describe("Companion subscription periods", () => {
     }));
   });
 
+  it("treats companionfree (without underscore) as free plan upgrade resetting base to now", async () => {
+    mocks.get.mockResolvedValue({
+      planId: "companionfree",
+      startedAt: "2020-01-01T00:00:00.000Z",
+      expiresAt: "2120-01-01T00:00:00.000Z",
+      status: "active",
+    });
+
+    await activateCompanion(paidInput());
+
+    const saved = mocks.set.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(saved.expiresAt).toBe(new Date(NOW.getTime() + 30 * DAY).toISOString());
+    expect(saved.startedAt).toBe(NOW.toISOString());
+  });
+
+  it("treats >5 years century expiry as free lifetime resetting base to now even with other planId", async () => {
+    mocks.get.mockResolvedValue({
+      planId: "legacy_custom",
+      startedAt: "2020-01-01T00:00:00.000Z",
+      expiresAt: new Date(NOW.getTime() + 10 * 365 * DAY).toISOString(),
+      status: "active",
+    });
+
+    await activateCompanion(paidInput());
+
+    const saved = mocks.set.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(saved.expiresAt).toBe(new Date(NOW.getTime() + 30 * DAY).toISOString());
+    expect(saved.startedAt).toBe(NOW.toISOString());
+  });
+
   it("still adds a renewal to the remaining time on an active paid plan", async () => {
     const paidExpiry = new Date(NOW.getTime() + 10 * DAY).toISOString();
     mocks.get.mockResolvedValue({

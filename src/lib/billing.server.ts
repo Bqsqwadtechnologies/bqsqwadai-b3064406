@@ -411,10 +411,15 @@ export async function activateCompanion(input: {
   const now = Date.now();
   const nowIso = new Date(now).toISOString();
   const currentEnd = existing?.expiresAt ? Date.parse(String(existing.expiresAt)) : 0;
-  const upgradingFromFree = existing?.planId === "companion_free";
-  // The free plan's long expiry is not purchased time. Only an active paid
-  // subscription may roll its remaining period into a renewal.
-  const base = !input.trial && !upgradingFromFree && currentEnd > now ? currentEnd : now;
+  const isCenturyExpiry = currentEnd > now + 5 * 365 * 86_400_000;
+  const upgradingFromFree =
+    existing?.planId === "companion_free" ||
+    existing?.planId === "companionfree" ||
+    isCenturyExpiry;
+  // Free plans or century dates must never roll over into paid subscription renewals
+  const base = !input.trial && !upgradingFromFree && currentEnd > now && !isCenturyExpiry
+    ? currentEnd
+    : now;
   const days = input.trial ? TRIAL_DAYS : CYCLE_DAYS[input.cycle];
   await adminSetDoc(`companionSubs/${input.uid}`, {
     uid: input.uid,

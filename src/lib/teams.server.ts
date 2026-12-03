@@ -1021,7 +1021,15 @@ export async function startTeamCreditCheckout(actor: VerifiedUser, teamId: strin
     currency: settlement.currency,
     reference,
     callbackUrl: `${origin}/t/${encodeURIComponent(String((team as { username?: string }).username || team.id))}?team_reference=${reference}`,
-    metadata: { uid: actor.uid, teamId: team.id, packId: pack.id, credits: pack.credits, kind: "team_credits" },
+    metadata: {
+      reference,
+      orderReference: reference,
+      uid: actor.uid,
+      teamId: team.id,
+      packId: pack.id,
+      credits: pack.credits,
+      kind: "team_credits",
+    },
   });
   return { checkoutUrl: init.authorization_url, reference };
 }

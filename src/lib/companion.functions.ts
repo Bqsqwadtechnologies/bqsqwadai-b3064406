@@ -103,10 +103,23 @@ export const sendCompanionMessage = createServerFn({ method: "POST" })
 
       workerResult = (await response.json().catch(() => ({}))) as any;
       if (!response.ok) {
+        if (
+          response.status === 402 ||
+          workerResult?.code === "COMPANION_LIMIT_REACHED" ||
+          workerResult?.safeError === "insufficient_credits" ||
+          workerResult?.safeError === "limit_reached"
+        ) {
+          throw new Error(workerResult?.message || "Free Companion chat limit reached. Please upgrade your plan to continue.");
+        }
         if (workerResult?.safeError === "card_verification_required") {
           throw new Error(workerResult.message || "A card verification is required to unlock free-tier features.");
         }
-        workerFailed = true;
+        // Only retry on transient 500 server crashes
+        if (response.status >= 500) {
+          workerFailed = true;
+        } else {
+          throw new Error(workerResult?.message || workerResult?.error || "Companion request could not be completed.");
+        }
       } else {
         return {
           ok: true,
@@ -118,7 +131,13 @@ export const sendCompanionMessage = createServerFn({ method: "POST" })
         };
       }
     } catch (err) {
-      if (err instanceof Error && err.message.includes("card verification")) {
+      if (err instanceof Error && (
+        err.message.includes("card verification") ||
+        err.message.includes("limit") ||
+        err.message.includes("upgrade") ||
+        err.message.includes("credits") ||
+        err.message.includes("could not be completed")
+      )) {
         throw err;
       }
       workerFailed = true;

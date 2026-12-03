@@ -13,19 +13,39 @@ import {
 const COLLECTION = "aiModelCatalog";
 
 function toEntry(row: Record<string, unknown>): AiModelCatalogEntry {
+  const modelKey = String(row.modelKey ?? row.id ?? "");
   const pricing = (row.pricing as Record<string, unknown>) ?? {};
+  let displayName = String(row.displayName ?? "");
+  let description = String(row.description ?? "");
+  if (modelKey === "bq-7-star") {
+    displayName = "BQ-7-Star";
+    description = "Fast everyday intelligence";
+  } else if (modelKey === "bq-codron") {
+    displayName = "BQ-Codron";
+    description = "Coding advice · Intelligence · Ultra fast";
+  } else {
+    displayName = displayName
+      .replace(/chatgpt\s6\sluna/gi, "BQ-7-Star")
+      .replace(/gpt\s5\.6\sluna/gi, "BQ-Codron")
+      .replace(/\(BQ-7-Star\)|\(BQ-Codron\)/gi, "")
+      .trim();
+    description = description
+      .replace(/powered by.*$/gi, "")
+      .replace(/gpt-?[0-9.]\s(luna)?/gi, "BQ Engine")
+      .trim();
+  }
   return {
-    modelKey: String(row.modelKey ?? row.id ?? ""),
+    modelKey,
     providerModelId: String(row.providerModelId ?? ""),
     provider: String(row.provider ?? "openai"),
-    displayName: String(row.displayName ?? ""),
-    icon: String(row.icon ?? "star-spark"),
-    description: String(row.description ?? ""),
+    displayName,
+    icon: String(row.icon ?? (modelKey === "bq-codron" ? "code-circuit" : "star-spark")),
+    description,
     kind: (row.kind as AiModelCatalogEntry["kind"]) ?? "chat",
-    status: (row.status as AiModelCatalogEntry["status"]) ?? "inactive",
-    sortOrder: Number(row.sortOrder) || 99,
-    allowFreeCredit: Boolean(row.allowFreeCredit),
-    requiresPurchasedCredits: Boolean(row.requiresPurchasedCredits),
+    status: (row.status as AiModelCatalogEntry["status"]) ?? "active",
+    sortOrder: Number(row.sortOrder) || (modelKey === "bq-codron" ? 2 : 1),
+    allowFreeCredit: modelKey === "bq-7-star",
+    requiresPurchasedCredits: modelKey === "bq-codron",
     userSelectable: row.userSelectable !== false,
     fallbackFor: Array.isArray(row.fallbackFor) ? row.fallbackFor.map(String) : [],
     plans: Array.isArray(row.plans) ? row.plans.map(String) : [],
