@@ -20,22 +20,6 @@ async function requireUser(token: string) {
   }
 }
 
-function safeOrigin(origin: string): string {
-  try {
-    const url = new URL(origin);
-    const localDevelopment =
-      (url.hostname === "localhost" || url.hostname === "127.0.0.1") &&
-      (url.protocol === "http:" || url.protocol === "https:");
-    const firstParty =
-      url.protocol === "https:" &&
-      (url.hostname === "bqsqwadai.com" || url.hostname === "www.bqsqwadai.com");
-    if (!localDevelopment && !firstParty) return "";
-    return url.origin;
-  } catch {
-    return "";
-  }
-}
-
 /** Plan, allowance and recent history for the signed-in user. */
 export const getSolutionHome = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
@@ -55,37 +39,111 @@ export const getSolutionHome = createServerFn({ method: "POST" })
     return { signedIn: true as const, entitlement, checks };
   });
 
-/** Run a TruthGuard AI fact check. Allowance is consumed server-side only. */
+/**
+ * Run a TruthGuard AI fact check. TruthGuard is billed from shared credits:
+ * measured provider tokens × the server-selected mode multiplier (Deep
+ * Evidence Sweep = admin "deep" multiplier, default 3×) plus the web-search
+ * rate per unique returned website (default 0.6). Historical paid TruthGuard
+ * subscribers stay covered by their plan until it ends. The browser only sends
+ * the claim and whether Deep Evidence is on — never a price.
+ */
 export const runTruthCheck = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
-    z.object({ idToken, claim: z.string().trim().min(8).max(4000) }).parse(data),
+    z.object({ idToken, claim: z.string().trim().min(8).max(4000), deep: z.boolean().optional() }).parse(data),
   )
   .handler(async ({ data }) => {
     const user = await requireUser(data.idToken);
-    const [solutions, truthguard, guard] = await Promise.all([
+    const [solutions, truthguard, guard, credits] = await Promise.all([
       import("./solutions.server"),
       import("./truthguard.server"),
       import("./guard.server"),
+      import("./credits.server"),
     ]);
 
     // Abuse guard: evidence sweeps hit paid search APIs.
     await guard.enforceRateLimit("truthguard-check", user.uid, 20, 60_000);
 
-    const entitlement = await solutions.consumeCheck(user.uid, "truthguard", user.isAdmin);
+    const deep = data.deep === true;
+    const current = await solutions.getEntitlement(user.uid, "truthguard", user.isAdmin);
+    const legacyCovered = user.isAdmin || (current.active && current.planId !== "free");
+    // Historical subscribers keep the allowance they paid for; everyone else uses credits.
+    const entitlement = legacyCovered ? await solutions.consumeCheck(user.uid, "truthguard", user.isAdmin) : current;
+
+    if (!legacyCovered) {
+      const balance = await credits.getBalance(user.uid);
+      if (!(balance.total > 0)) throw new Error(credits.INSUFFICIENT_CREDITS_MESSAGE);
+    }
+
+    const meter = { inputTokens: 0, outputTokens: 0, model: "", provider: "", uniqueSites: 0 };
+    let result;
     try {
-      const deep =
-        user.isAdmin || entitlement.planId === "pro" || entitlement.planId === "team";
-      const result = await truthguard.factCheck({
-        claim: data.claim,
-        depth: deep ? "deep" : "standard",
-      });
-      const saved = await truthguard.saveCheck(user.uid, result);
-      return { check: saved, entitlement };
+      result = await truthguard.factCheck({ claim: data.claim, depth: deep ? "deep" : "standard", meter });
     } catch (error) {
-      // Nothing was produced — give the allowance back.
-      if (!user.isAdmin) await solutions.refundCheck(user.uid, "truthguard");
+      // Nothing was produced — give the allowance back and charge nothing.
+      if (legacyCovered && !user.isAdmin) await solutions.refundCheck(user.uid, "truthguard");
       throw error;
     }
+
+    let creditsCharged = 0;
+    let pricingMode: "standard" | "deep" = deep ? "deep" : "standard";
+    let modeMultiplier = 1;
+    if (!legacyCovered) {
+      const requestId = `truthguard_${user.uid}_${Date.now().toString(36)}`;
+      let tokenCredits = 0;
+      let searchCredits = 0;
+      let ruleVersion = "unreported";
+      try {
+        if (meter.inputTokens > 0 || meter.outputTokens > 0) {
+          const { priceProviderTokens } = await import("./usage-billing.server");
+          const priceFor = (feature: string) => priceProviderTokens({
+            model: meter.model, provider: meter.provider, feature, customerClass: "paid",
+            inputTokens: meter.inputTokens, outputTokens: meter.outputTokens,
+            consumerFeature: "truth_guard", pricingMode,
+          });
+          const priced = await priceFor("truthguard").catch(() => priceFor("chat"));
+          tokenCredits = priced.credits;
+          modeMultiplier = priced.modeMultiplier;
+          ruleVersion = priced.ruleVersion;
+        }
+        if (meter.uniqueSites > 0) {
+          const { chargeForGeneration } = await import("./token-pricing.server");
+          const { WEB_SEARCH_OPERATION } = await import("./search.server");
+          searchCredits = (await chargeForGeneration(WEB_SEARCH_OPERATION, meter.uniqueSites)).credits;
+        }
+      } catch (error) {
+        console.error("[truthguard] pricing failed; check not charged", error);
+      }
+      const total = Math.max(0, tokenCredits + searchCredits);
+      if (total > 0) {
+        const balance = await credits.getBalance(user.uid);
+        // Never take more than the account holds for an answer already produced.
+        const charge = Math.min(total, Math.max(0, balance.total));
+        if (charge > 0) {
+          await credits.spendCredits({
+            uid: user.uid,
+            feature: "truthguard",
+            credits: charge,
+            type: "usage",
+            note: deep ? "TruthGuard Deep Evidence Sweep" : "TruthGuard check",
+            metadata: {
+              inputTokens: meter.inputTokens, outputTokens: meter.outputTokens, model: meter.model,
+              uniqueSites: meter.uniqueSites, tokenCredits, searchCredits, pricingMode, modeMultiplier, rule: ruleVersion,
+            },
+            requestId,
+          });
+          creditsCharged = charge;
+        }
+      }
+    } else {
+      pricingMode = deep ? "deep" : "standard";
+    }
+
+    const saved = await truthguard.saveCheck(user.uid, result);
+    return {
+      check: saved,
+      entitlement,
+      billing: { legacyCovered, creditsCharged, pricingMode, modeMultiplier, uniqueSites: meter.uniqueSites },
+    };
   });
 
 /** Free tier / cancel: switching to the free plan needs no payment. */
@@ -117,88 +175,11 @@ export const startSolutionCheckout = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const user = await requireUser(data.idToken);
-    const origin = safeOrigin(data.origin);
-    if (!origin) throw new Error("Invalid return address.");
-
-    const catalog = await import("./solutions-catalog");
-    const product = catalog.productById(data.productId);
-    const plan = catalog.planById(data.productId, data.planId);
-    if (!product || !plan) throw new Error("That plan is no longer available.");
-    if (plan.monthly <= 0) throw new Error("The free plan does not need a payment.");
-
-    const [credits, paystack, currency] = await Promise.all([
-      import("./credits.server"),
-      import("./paystack.server"),
-      import("./currency"),
-    ]);
-    const pricing = await credits.getPricing();
-    const price = catalog.priceFor(plan, data.period);
-
-    let preferred = data.currency ?? null;
-    if (!preferred) {
-      try {
-        const { callerCountry } = await import("./learning-guard.server");
-        preferred = currency.currencyForCountry(await callerCountry());
-      } catch {
-        preferred = null;
-      }
-    }
-    const settlement = paystack.settlementAmount(price, pricing.currency, preferred);
-
-    const reference = `BQ${Date.now().toString(36).toUpperCase()}${Math.random()
-      .toString(36)
-      .slice(2, 8)
-      .toUpperCase()}`;
-    const receiptNo = `BQ-${Date.now().toString(36).toUpperCase()}-${Math.random()
-      .toString(36)
-      .slice(2, 6)
-      .toUpperCase()}`;
-
-    await credits.recordPurchase(
-      {
-        uid: user.uid,
-        email: user.email ?? "",
-        kind: "product",
-        planId: data.planId,
-        planName: `${product.name} — ${plan.name} (${data.period})`,
-        credits: 0,
-        amount: settlement.amount,
-        currency: settlement.currency,
-        status: "pending",
-        provider: "paystack",
-        receiptNo,
-        reference,
-        productId: data.productId,
-        productPeriod: data.period,
-        autoRenew: true,
-      },
-      reference,
-    );
-
-    const init = await paystack.initializeTransaction({
-      email: user.email ?? `${user.uid}@bqsqwad.ai`,
-      amount: settlement.amount,
-      currency: settlement.currency,
-      reference,
-      callbackUrl: `${origin}${product.path ?? "/"}?reference=${reference}`,
-      metadata: {
-        uid: user.uid,
-        planId: data.planId,
-        kind: "product",
-        productId: data.productId,
-        receiptNo,
-      },
-    });
-
-    return {
-      checkoutUrl: init.authorization_url,
-      reference,
-      receiptNo,
-      amount: settlement.amount,
-      currency: settlement.currency,
-      planName: plan.name,
-    };
+    // TruthGuard and Life Mathis moved to shared credits: there are no new
+    // consumer plan sales. Existing subscriptions keep their coverage and
+    // confirmSolutionPayment still verifies payments already in flight.
+    await requireUser(data.idToken);
+    throw new Error("TruthGuard and Life Mathis now use your shared credits. Top up credits to keep going.");
   });
 
 /** Verify a returning Paystack reference and activate the plan exactly once. */

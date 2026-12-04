@@ -240,6 +240,16 @@ export const Route = createFileRoute("/api/chat")({
           const dedicatedFeatureModes = new Set(["learning", "companion", "truthguard", "frontier", "lifematters", "live-voice", "live-camera"]);
           const requestedFeatureMode = String(mode ?? body.persona ?? "").trim().toLowerCase();
           const isDedicatedFeatureMode = dedicatedFeatureModes.has(requestedFeatureMode);
+          // Server-selected consumer pricing mode. The browser only says whether
+          // deep mode is on; the multiplier itself comes from the admin config.
+          const consumerFeature = ({
+            learning: "learning_studio", companion: "companion", truthguard: "truth_guard",
+            frontier: "frontier_lab", lifematters: "life_matters",
+          } as Record<string, string>)[requestedFeatureMode] ?? "chat";
+          const consumerPricingMode = deep !== true ? "standard" : ({
+            chat: "deep", truth_guard: "deep", life_matters: "deep",
+            frontier_lab: "research", learning_studio: "advanced", companion: "standard",
+          } as Record<string, string>)[consumerFeature] ?? "standard";
           const fileGenerationIntent = /\b(?:create|generate|make|write|export|download|prepare|build)\b[\s\S]{0,120}\b(?:pdf|word|docx|excel|xlsx|csv|text file|txt|markdown|md|html|json|xml|yaml|code file|file)\b/i.test(routingText);
           const rawKey = String(body.modelKey ?? "bq-7-star").trim().toLowerCase();
           const normalizedKey = (rawKey === "gpt-6-luna" || rawKey === "luna" || rawKey === "chatgpt-6-luna")
@@ -494,6 +504,12 @@ export const Route = createFileRoute("/api/chat")({
                 expectedOutputTokens: isCompanion ? 1000 : aiModelConfig.metering.maxOutputTokens,
               });
               estimatedCost = Math.max(estimatedCost, fallbackCost.credits);
+            }
+            if (consumerPricingMode !== "standard") {
+              const { modeMultiplierFor } = await import("@/lib/pricing-modes.server");
+              const { applyModeMultiplier } = await import("@/lib/pricing-modes");
+              const resolved = await modeMultiplierFor(consumerFeature, consumerPricingMode);
+              estimatedCost = applyModeMultiplier(estimatedCost, resolved.multiplier);
             }
             const userAgent = request.headers.get("user-agent") ?? "";
             const clientHint = (request.headers.get("x-bq-client") ?? "").toLowerCase();
@@ -930,7 +946,9 @@ PDF: You have a real tool called generate_pdf. Whenever the user asks to create,
                             model: usedModel.modelId,
                             provider: usedModel.provider,
                             requestId: ctx.requestId,
-                            status: "completed"
+                            status: "completed",
+                            consumerFeature,
+                            pricingMode: consumerPricingMode,
                           });
                         } catch (settlementError) {
                           // If actual usage cannot be priced, release the estimate

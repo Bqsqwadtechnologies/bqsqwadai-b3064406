@@ -302,6 +302,11 @@ export type LearningEntitlement = {
   expiresAt: string;
 };
 
+/** Learner profiles available to every account under shared-credit billing. */
+export const CONSUMER_LEARNER_SEATS = 10;
+/** Largest classroom any account can create (classroom tools are no longer plan-gated). */
+export const CONSUMER_CLASS_SIZE = 60;
+
 export async function getEntitlement(uid: string, isAdmin = false): Promise<LearningEntitlement> {
   const sub = await getLearningSubscription(uid);
   const active = isAdmin || sub.status === "active";
@@ -324,7 +329,9 @@ export async function getEntitlement(uid: string, isAdmin = false): Promise<Lear
     planId: plan.id,
     planName: plan.name,
     active,
-    seats: plan.seats,
+    // Learning is billed from shared credits; learner profiles are no longer a
+    // paid-plan perk. Historical plans that included more seats keep them.
+    seats: Math.max(plan.seats, CONSUMER_LEARNER_SEATS),
     lessonsPerDay: plan.lessonsPerDay,
     liveTeacherMinutes: plan.liveTeacherMinutes,
     minutesRemaining: Math.max(0, plan.liveTeacherMinutes - (isAdmin ? 0 : sub.minutesUsed)),
@@ -778,6 +785,9 @@ export async function generateLesson(input: {
             customerClass: "paid",
             inputTokens: quota.billableInputTokens,
             outputTokens: quota.billableOutputTokens,
+            // Exam sessions use the admin-set exam multiplier (default 3×).
+            consumerFeature: "learning_studio",
+            pricingMode: input.mode === "exam" ? "exam" : "standard",
           });
         const priced = await priceFor("learning").catch(() => priceFor("chat"));
         if (priced.credits > 0) {
@@ -793,6 +803,8 @@ export async function generateLesson(input: {
               outputTokens: quota.billableOutputTokens,
               model: usageRun.model,
               rule: priced.ruleVersion,
+              pricingMode: priced.pricingMode,
+              modeMultiplier: priced.modeMultiplier,
             },
           });
           creditsCharged = priced.credits;
@@ -1689,15 +1701,8 @@ export type LearningAssignment = {
   updatedAt: string;
 };
 
-async function requireSchoolPlan(uid: string, isAdmin = false): Promise<void> {
-  const entitlement = await getEntitlement(uid, isAdmin);
-  if (!isAdmin && (!entitlement.active || entitlement.planId !== "school")) {
-    throw new LearningError("School & Tutor access is required for classroom tools.", "plan_required");
-  }
-}
 
 export async function listSchoolClasses(ownerUid: string, isAdmin = false): Promise<LearningClass[]> {
-  await requireSchoolPlan(ownerUid, isAdmin);
   const rows = await adminQuery({
     from: [{ collectionId: "learningClasses" }],
     where: { fieldFilter: { field: { fieldPath: "ownerUid" }, op: "EQUAL", value: { stringValue: ownerUid } } },
@@ -1719,12 +1724,11 @@ export async function listSchoolClasses(ownerUid: string, isAdmin = false): Prom
 export async function createSchoolClass(input: {
   ownerUid: string; isAdmin?: boolean; name: string; subject: string; level: string; curriculumId: string; learnerIds: string[];
 }): Promise<LearningClass> {
-  await requireSchoolPlan(input.ownerUid, input.isAdmin);
   const learners = await listLearners(input.ownerUid);
   const allowed = new Set(learners.map((learner) => learner.id));
   const learnerIds = [...new Set(input.learnerIds)].filter((id) => allowed.has(id)).slice(0, 60);
   const entitlement = await getEntitlement(input.ownerUid, input.isAdmin);
-  if (learnerIds.length > entitlement.seats) throw new LearningError("This class exceeds the learner seats on your plan.", "seat_limit");
+  if (learnerIds.length > Math.max(entitlement.seats, CONSUMER_CLASS_SIZE)) throw new LearningError("This class has too many learners.", "seat_limit");
   const id = newId();
   const now = new Date().toISOString();
   const record: LearningClass = {
@@ -1737,7 +1741,6 @@ export async function createSchoolClass(input: {
 }
 
 export async function listSchoolAssignments(ownerUid: string, isAdmin = false): Promise<LearningAssignment[]> {
-  await requireSchoolPlan(ownerUid, isAdmin);
   const rows = await adminQuery({
     from: [{ collectionId: "learningAssignments" }],
     where: { fieldFilter: { field: { fieldPath: "ownerUid" }, op: "EQUAL", value: { stringValue: ownerUid } } },
@@ -1754,7 +1757,6 @@ export async function listSchoolAssignments(ownerUid: string, isAdmin = false): 
 export async function createSchoolAssignment(input: {
   ownerUid: string; isAdmin?: boolean; classId: string; title: string; instructions: string; dueAt: string; publish: boolean;
 }): Promise<LearningAssignment> {
-  await requireSchoolPlan(input.ownerUid, input.isAdmin);
   const classes = await listSchoolClasses(input.ownerUid, input.isAdmin);
   if (!classes.some((item) => item.id === input.classId)) throw new LearningError("Select a classroom belonging to your account.", "class_not_found");
   const id = newId();
@@ -1777,7 +1779,6 @@ export type SchoolSafeguardingEntry = {
 };
 
 export async function listSchoolSafeguarding(ownerUid: string, isAdmin = false): Promise<SchoolSafeguardingEntry[]> {
-  await requireSchoolPlan(ownerUid, isAdmin);
   const rows = await adminQuery({
     from: [{ collectionId: "schoolSafeguarding" }],
     where: { fieldFilter: { field: { fieldPath: "ownerUid" }, op: "EQUAL", value: { stringValue: ownerUid } } },
@@ -1796,7 +1797,6 @@ export async function createSchoolSafeguardingEntry(input: {
   ownerUid: string; isAdmin?: boolean; learnerId: string; category: SchoolSafeguardingEntry["category"];
   summary: string; actionTaken: string;
 }): Promise<SchoolSafeguardingEntry> {
-  await requireSchoolPlan(input.ownerUid, input.isAdmin);
   await requireOwnedLearner(input.learnerId, input.ownerUid);
   const now = new Date().toISOString();
   const entry: SchoolSafeguardingEntry = {
@@ -1809,7 +1809,6 @@ export async function createSchoolSafeguardingEntry(input: {
 }
 
 export async function getSchoolCoverageReport(ownerUid: string, isAdmin = false) {
-  await requireSchoolPlan(ownerUid, isAdmin);
   const [learners, classes, assignments, safeguarding] = await Promise.all([
     listLearners(ownerUid), listSchoolClasses(ownerUid, isAdmin),
     listSchoolAssignments(ownerUid, isAdmin), listSchoolSafeguarding(ownerUid, isAdmin),
@@ -1841,7 +1840,6 @@ export async function getSchoolCoverageReport(ownerUid: string, isAdmin = false)
  * it deliberately excludes learner names, IDs, safeguarding narratives and contact data.
  * Consent evidence is reported as not tracked here rather than inferred. */
 export async function getSchoolDataProtectionReport(ownerUid: string, isAdmin = false) {
-  await requireSchoolPlan(ownerUid, isAdmin);
   const [learners, classes, assignments, safeguarding] = await Promise.all([
     listLearners(ownerUid), listSchoolClasses(ownerUid, isAdmin),
     listSchoolAssignments(ownerUid, isAdmin), listSchoolSafeguarding(ownerUid, isAdmin),

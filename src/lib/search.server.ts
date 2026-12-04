@@ -244,7 +244,7 @@ export async function searchWebCharged(input: {
   const res = await searchWeb(input.query, input.limit ?? 5, input.deep === true);
 
   // Bill unique returned websites, not the number of Tavily API requests or
-  // duplicate URLs from the same hostname. The admin rule is 0.2 credits/site.
+  // duplicate URLs from the same hostname. Default 0.6 credits per unique site; administrators can change it.
   const uniqueSites = new Set<string>();
   for (const result of res.results) {
     try {

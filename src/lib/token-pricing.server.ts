@@ -308,7 +308,7 @@ const DEFAULT_GENERATION_RULES: Array<{
     "operation": "web.search",
     "label": "Tavily web search · per returned website",
     "credits": 0,
-    "creditsPerUnit": 0.2,
+    "creditsPerUnit": 0.6,
     "unit": "page"
   },
   {

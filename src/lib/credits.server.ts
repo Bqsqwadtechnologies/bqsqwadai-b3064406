@@ -1676,6 +1676,8 @@ export async function releaseChatReservation(id: string): Promise<CreditBalance 
 export async function settleChatReservation(id: string, _actualCost: number, usage: {
   inputTokens?: number; outputTokens?: number; cachedInputTokens?: number; model?: string; provider?: string;
   estimatedApiCostUsd?: number; requestId?: string; status?: "completed" | "failed";
+  /** Server-selected consumer feature and pricing mode; never taken from the browser. */
+  consumerFeature?: string; pricingMode?: string;
 }): Promise<CreditBalance> {
   const reservation = await getChatReservation(id);
   if (!reservation) throw new Error("Chat reservation not found.");
@@ -1694,6 +1696,8 @@ export async function settleChatReservation(id: string, _actualCost: number, usa
         outputTokens: usage.outputTokens ?? 0,
         cachedInputTokens: usage.cachedInputTokens ?? 0,
         customerClass: reservation.paidEligible ? "paid" : "free",
+        consumerFeature: usage.consumerFeature,
+        pricingMode: usage.pricingMode,
       });
     } catch (error) {
       // Admin-bypassed requests still need a usage record even if a price rule
@@ -1710,9 +1714,13 @@ export async function settleChatReservation(id: string, _actualCost: number, usa
     }
   }
   // No invented flat fee if provider usage is absent.
-  return finishChatReservation(id, measured?.credits ?? 0, "settled", { ...usage,
+  const { consumerFeature: _feature, pricingMode: _mode, ...usageRecord } = usage;
+  return finishChatReservation(id, measured?.credits ?? 0, "settled", { ...usageRecord,
     estimatedApiCostUsd: measured?.providerCostUsd ?? 0, billingPolicyVersion: 0,
-    providerRateVersion: measured?.ruleVersion ?? "unreported" });
+    providerRateVersion: measured?.ruleVersion ?? "unreported",
+    ...(measured && measured.modeMultiplier !== 1
+      ? { pricingMode: measured.pricingMode, modeMultiplier: measured.modeMultiplier, modeConfigVersion: measured.modeConfigVersion, baseCredits: measured.baseCredits }
+      : {}) });
 }
 
 export type ProviderUsageRecord = {

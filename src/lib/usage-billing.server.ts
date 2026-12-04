@@ -28,6 +28,8 @@ type TokenUsageInput = {
   cachedInputTokens?: number; inputImageTokens?: number; cachedInputImageTokens?: number;
   outputImageTokens?: number; audioInputTokens?: number; cachedInputAudioTokens?: number;
   audioOutputTokens?: number; reasoningTokens?: number;
+  /** Consumer feature + server-selected pricing mode (standard 1×, advanced modes admin-set, default 3×). */
+  consumerFeature?: string; pricingMode?: string;
 };
 
 export async function priceProviderTokens(input: TokenUsageInput) {
@@ -79,8 +81,23 @@ export async function priceProviderTokens(input: TokenUsageInput) {
     outputImageTokens * Number(rule.outputImageCreditsPerToken || 0);
   // Normalize floating-point noise without truncating the configured tiny
   // per-token rates (15 significant digits preserves their useful precision).
-  const credits = rawCredits > 0 ? Number(rawCredits.toPrecision(15)) : 0;
-  return { credits, providerCostUsd: 0, ruleVersion: `${rule.id}:v${rule.version}` };
+  const baseCredits = rawCredits > 0 ? Number(rawCredits.toPrecision(15)) : 0;
+  let modeMultiplier = 1;
+  let pricingMode = "standard";
+  let modeConfigVersion = 0;
+  if (input.consumerFeature && input.pricingMode && input.pricingMode !== "standard") {
+    const { modeMultiplierFor } = await import("@/lib/pricing-modes.server");
+    const resolved = await modeMultiplierFor(input.consumerFeature, input.pricingMode);
+    modeMultiplier = resolved.multiplier;
+    pricingMode = resolved.mode;
+    modeConfigVersion = resolved.version;
+  }
+  const { applyModeMultiplier } = await import("@/lib/pricing-modes");
+  const credits = applyModeMultiplier(baseCredits, modeMultiplier);
+  return {
+    credits, baseCredits, modeMultiplier, pricingMode, modeConfigVersion,
+    providerCostUsd: 0, ruleVersion: `${rule.id}:v${rule.version}`,
+  };
 }
 
 export async function priceProviderDuration(operation: "live.voice" | "live.camera" | "speech.transcribe" | "speech.synthesize", seconds: number) {

@@ -137,11 +137,35 @@ Reply with ONLY minified JSON, no prose and no code fences, in this exact shape:
 "signals" lists up to 4 manipulation or bias warning signs you noticed (emotional language, missing source, old story recycled, satire, AI-generated imagery claim, etc.) — use an empty array when there are none.
 "cited" lists the evidence numbers you actually relied on.`;
 
+export type TruthGuardUsageMeter = {
+  inputTokens: number;
+  outputTokens: number;
+  model: string;
+  provider: string;
+  /** Unique returned hostnames — the web-search billing unit. */
+  uniqueSites: number;
+};
+
+export function countUniqueSites(results: Array<{ url: string }>): number {
+  const sites = new Set<string>();
+  for (const result of results) {
+    try {
+      const host = new URL(result.url).hostname.toLowerCase().replace(/^www\./, "");
+      if (host) sites.add(host);
+    } catch {
+      // Not a billable website.
+    }
+  }
+  return sites.size;
+}
+
 /** Run one fact check. Never throws for "no evidence" — returns unverified. */
 export async function factCheck(input: {
   claim: string;
-  /** Pro/Team plans sweep more sources. */
+  /** Deep Evidence Sweep reads more sources; open to everyone, billed at the deep multiplier. */
   depth: "standard" | "deep";
+  /** Filled with measured provider usage so the caller can bill real tokens and sites. */
+  meter?: TruthGuardUsageMeter;
 }): Promise<Omit<TruthCheck, "id" | "uid" | "createdAt">> {
   const claim = sanitiseClaim(input.claim);
   if (claim.length < 8) throw new Error("Please paste a longer claim so it can be checked.");
@@ -151,6 +175,7 @@ export async function factCheck(input: {
   try {
     const search = await searchWeb(claim, limit);
     results = search.results.slice(0, limit);
+    if (input.meter) input.meter.uniqueSites = countUniqueSites(results);
   } catch (error) {
     console.error("[truthguard] evidence search failed");
   }
@@ -170,6 +195,12 @@ export async function factCheck(input: {
         temperature: 0.2,
       });
       raw = out.text ?? "";
+      if (input.meter) {
+        input.meter.inputTokens += Number(out.inputTokens) || 0;
+        input.meter.outputTokens += Number(out.outputTokens) || 0;
+        input.meter.model = out.model || input.meter.model;
+        input.meter.provider = String(out.provider || input.meter.provider);
+      }
       if (raw.includes("{")) break;
     } catch (error) {
       console.error(`[truthguard] model attempt ${attempt + 1} failed`, error);
