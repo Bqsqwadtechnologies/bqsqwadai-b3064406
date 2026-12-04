@@ -319,24 +319,49 @@ const MONTHLY_PLANS: PlanSeed[] = [
   },
 ];
 
-/** Yearly plans are recurring annual subscriptions and start at 500 credits. */
+/**
+ * Yearly plans are recurring annual subscriptions.
+ *
+ * Pricing rule (same as Google Play): yearly price = monthly price x 12 x 0.83,
+ * rounded to the cent. The yearly allowance is 12x the matching monthly
+ * allowance, granted on every yearly renewal.
+ */
 const YEARLY_PLANS: PlanSeed[] = [
+  {
+    tier: "year-100",
+    name: "Yearly 100",
+    credits: 1200,
+    price: 119.42,
+    description: "100 credits a month: 1,200 credits a year, billed yearly.",
+  },
+  {
+    tier: "year-250",
+    name: "Yearly 250",
+    credits: 3000,
+    price: 248.9,
+    featured: true,
+    description: "250 credits a month: 3,000 credits a year, billed yearly.",
+  },
   {
     tier: "year-500",
     name: "Yearly 500",
-    credits: 500,
-    price: 59.99,
-    description: "500 credits on a yearly subscription.",
+    credits: 6000,
+    price: 448.1,
+    description: "500 credits a month: 6,000 credits a year, billed yearly.",
   },
   {
     tier: "year-1000",
     name: "Yearly 1,000",
-    credits: 1000,
-    price: 119.99,
-    featured: true,
-    description: "1,000 credits on a yearly subscription.",
+    credits: 12000,
+    price: 796.7,
+    description: "1,000 credits a month: 12,000 credits a year, billed yearly.",
   },
 ];
+
+/** Yearly price for a monthly price: monthly x 12 x 0.83, rounded to the cent. */
+export function yearlyPriceFromMonthly(monthly: number): number {
+  return Math.round(monthly * 12 * 0.83 * 100) / 100;
+}
 
 function seedPlans(period: SubscriptionPeriod, seeds: PlanSeed[]): SubscriptionPlan[] {
   return seeds.map((seed) => ({
