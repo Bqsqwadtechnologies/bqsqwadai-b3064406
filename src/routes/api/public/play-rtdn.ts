@@ -11,7 +11,8 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
  *   PLAY_RTDN_PUSH_SA_EMAIL    service account email configured on the push subscription
  *
  * Notifications are only hints: state is always re-read from the Play Developer API.
- * Renewals grant the plan's credits once per billing cycle (keyed on order ID).
+ * Renewals grant credit-plan credits once per billing cycle (keyed on order ID) and keep
+ * every Google Play subscription's entitlement in sync.
  */
 const PACKAGE_NAME = "com.bqsqwad.ai.app";
 const GOOGLE_JWKS = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
@@ -77,7 +78,7 @@ export const Route = createFileRoute("/api/public/play-rtdn")({
 
         const sub = notification.subscriptionNotification;
         if (!sub?.purchaseToken) {
-          // One-time products are credited when the app verifies them; voided purchases are logged only.
+          // One-time products are credited when the app verifies them; voided one-time purchases are logged only.
           if (notification.voidedPurchaseNotification) {
             console.warn("play_rtdn_voided_purchase", notification.voidedPurchaseNotification.orderId);
           }
@@ -85,10 +86,8 @@ export const Route = createFileRoute("/api/public/play-rtdn")({
         }
 
         try {
-          const [{ adminGetDoc }, { sha256Hex, getPlaySubscription, syncPlaySubscription }] = await Promise.all([
-            import("@/lib/firebase-admin.server"),
-            import("@/lib/google-play.server"),
-          ]);
+          const [{ adminGetDoc }, { sha256Hex, getPlaySubscription, syncPlaySubscription, PlayConfigError }] =
+            await Promise.all([import("@/lib/firebase-admin.server"), import("@/lib/google-play.server")]);
           let record = await adminGetDoc(`playPurchases/${await sha256Hex(sub.purchaseToken)}`);
 
           // After an upgrade/downgrade Play issues a new token that links back to the old one.
@@ -103,18 +102,34 @@ export const Route = createFileRoute("/api/public/play-rtdn")({
             return ack({ ignored: "unknown_token", notificationType: sub.notificationType });
           }
 
-          const result = await syncPlaySubscription({
-            uid: String(record.uid),
-            productId: String(sub.subscriptionId || record.productId || ""),
-            purchaseToken: sub.purchaseToken,
-          });
-          return ack({
-            notificationType: sub.notificationType,
-            state: result.state,
-            creditsGranted: result.creditsGranted,
-          });
+          try {
+            // Every subscription (credits, Business, Companion, Learning, TruthGuard,
+            // Life Mathis and Business add-ons) renews, expires and recovers here.
+            const result = await syncPlaySubscription({
+              uid: String(record.uid),
+              productId: String(sub.subscriptionId || record.productId || ""),
+              purchaseToken: sub.purchaseToken,
+            });
+            return ack({
+              notificationType: sub.notificationType,
+              state: result.state,
+              creditsGranted: result.creditsGranted,
+            });
+          } catch (error: unknown) {
+            if (error instanceof PlayConfigError) {
+              // Not a product sold through the app; retrying can never succeed.
+              console.warn("play_rtdn_unconfigured_product", error.message);
+              return ack({ ignored: "unconfigured_product", notificationType: sub.notificationType });
+            }
+            throw error;
+          }
         } catch (error: unknown) {
-          console.error("play_rtdn_failed", error instanceof Error ? error.message : String(error));
+          const message = error instanceof Error ? error.message : String(error);
+          if (/google_play_http_(404|410)/.test(message)) {
+            // Purchase no longer exists or expired too long ago to query; nothing left to sync.
+            return ack({ ignored: "purchase_gone", notificationType: sub.notificationType });
+          }
+          console.error("play_rtdn_failed", message);
           // Transient failure: a non-2xx makes Pub/Sub redeliver.
           return new Response("Retry", { status: 500 });
         }

@@ -77,6 +77,8 @@ import { Route as VerifyTokenRouteImport } from './routes/verify.$token'
 import { Route as WatchOrgIdRouteImport } from './routes/watch.$orgId'
 import { Route as ApiFileSplatRouteImport } from './routes/api/file/$'
 import { Route as ApiNativeBillingRouteImport } from './routes/api/native/billing'
+import { Route as ApiNativePlayCatalogRouteImport } from './routes/api/native/play-catalog'
+import { Route as ApiNativePlaySubscriptionRouteImport } from './routes/api/native/play-subscription'
 import { Route as ApiNativeBusinessRouteImport } from './routes/api/native/business'
 import { Route as ApiNativeBusinessPlaybooksRouteImport } from './routes/api/native/business-playbooks'
 import { Route as ApiNativeChatsRouteImport } from './routes/api/native/chats'
@@ -459,6 +461,16 @@ const ApiNativeBillingRoute = ApiNativeBillingRouteImport.update({
   path: '/api/native/billing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNativePlayCatalogRoute = ApiNativePlayCatalogRouteImport.update({
+  id: '/api/native/play-catalog',
+  path: '/api/native/play-catalog',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNativePlaySubscriptionRoute = ApiNativePlaySubscriptionRouteImport.update({
+  id: '/api/native/play-subscription',
+  path: '/api/native/play-subscription',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiNativeBusinessRoute = ApiNativeBusinessRouteImport.update({
   id: '/api/native/business',
   path: '/api/native/business',
@@ -738,6 +750,8 @@ export interface FileRoutesByFullPath {
   '/learn/': typeof LearnIndexRoute
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/native/billing': typeof ApiNativeBillingRoute
+  '/api/native/play-catalog': typeof ApiNativePlayCatalogRoute
+  '/api/native/play-subscription': typeof ApiNativePlaySubscriptionRoute
   '/api/native/business': typeof ApiNativeBusinessRoute
   '/api/native/business-playbooks': typeof ApiNativeBusinessPlaybooksRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
@@ -847,6 +861,8 @@ export interface FileRoutesByTo {
   '/learn': typeof LearnIndexRoute
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/native/billing': typeof ApiNativeBillingRoute
+  '/api/native/play-catalog': typeof ApiNativePlayCatalogRoute
+  '/api/native/play-subscription': typeof ApiNativePlaySubscriptionRoute
   '/api/native/business': typeof ApiNativeBusinessRoute
   '/api/native/business-playbooks': typeof ApiNativeBusinessPlaybooksRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
@@ -958,6 +974,8 @@ export interface FileRoutesById {
   '/learn/': typeof LearnIndexRoute
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/native/billing': typeof ApiNativeBillingRoute
+  '/api/native/play-catalog': typeof ApiNativePlayCatalogRoute
+  '/api/native/play-subscription': typeof ApiNativePlaySubscriptionRoute
   '/api/native/business': typeof ApiNativeBusinessRoute
   '/api/native/business-playbooks': typeof ApiNativeBusinessPlaybooksRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
@@ -1070,6 +1088,8 @@ export interface FileRouteTypes {
     | '/learn/'
     | '/api/file/$'
     | '/api/native/billing'
+    | '/api/native/play-catalog'
+    | '/api/native/play-subscription'
     | '/api/native/business'
     | '/api/native/business-playbooks'
     | '/api/native/chats'
@@ -1179,6 +1199,8 @@ export interface FileRouteTypes {
     | '/learn'
     | '/api/file/$'
     | '/api/native/billing'
+    | '/api/native/play-catalog'
+    | '/api/native/play-subscription'
     | '/api/native/business'
     | '/api/native/business-playbooks'
     | '/api/native/chats'
@@ -1289,6 +1311,8 @@ export interface FileRouteTypes {
     | '/learn/'
     | '/api/file/$'
     | '/api/native/billing'
+    | '/api/native/play-catalog'
+    | '/api/native/play-subscription'
     | '/api/native/business'
     | '/api/native/business-playbooks'
     | '/api/native/chats'
@@ -1395,6 +1419,8 @@ export interface RootRouteChildren {
   LearnIndexRoute: typeof LearnIndexRoute
   ApiFileSplatRoute: typeof ApiFileSplatRoute
   ApiNativeBillingRoute: typeof ApiNativeBillingRoute
+  ApiNativePlayCatalogRoute: typeof ApiNativePlayCatalogRoute
+  ApiNativePlaySubscriptionRoute: typeof ApiNativePlaySubscriptionRoute
   ApiNativeBusinessRoute: typeof ApiNativeBusinessRoute
   ApiNativeBusinessPlaybooksRoute: typeof ApiNativeBusinessPlaybooksRoute
   ApiNativeChatsRoute: typeof ApiNativeChatsRoute
@@ -1915,6 +1941,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNativeBillingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/native/play-catalog': {
+      id: '/api/native/play-catalog'
+      path: '/api/native/play-catalog'
+      fullPath: '/api/native/play-catalog'
+      preLoaderRoute: typeof ApiNativePlayCatalogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/native/play-subscription': {
+      id: '/api/native/play-subscription'
+      path: '/api/native/play-subscription'
+      fullPath: '/api/native/play-subscription'
+      preLoaderRoute: typeof ApiNativePlaySubscriptionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/native/business': {
       id: '/api/native/business'
       path: '/api/native/business'
@@ -2301,6 +2341,8 @@ const rootRouteChildren: RootRouteChildren = {
   LearnIndexRoute: LearnIndexRoute,
   ApiFileSplatRoute: ApiFileSplatRoute,
   ApiNativeBillingRoute: ApiNativeBillingRoute,
+  ApiNativePlayCatalogRoute: ApiNativePlayCatalogRoute,
+  ApiNativePlaySubscriptionRoute: ApiNativePlaySubscriptionRoute,
   ApiNativeBusinessRoute: ApiNativeBusinessRoute,
   ApiNativeBusinessPlaybooksRoute: ApiNativeBusinessPlaybooksRoute,
   ApiNativeChatsRoute: ApiNativeChatsRoute,
