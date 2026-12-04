@@ -86,9 +86,25 @@ export function BusinessAddonsPanel({ onChanged }: { onChanged?: () => void }) {
     );
   }
   if (!state) return null;
+  const planActive = state.access.active === true;
 
   return (
     <div className="space-y-5">
+      {!planActive && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-4"
+        >
+          <p className="flex items-center gap-2 text-sm">
+            <Lock className="size-4 shrink-0" />
+            An active Business subscription is required before adding workspace add-ons. Choose a
+            Business plan first.
+          </p>
+          <Button asChild size="sm">
+            <a href="/subscribe">Choose a Business plan</a>
+          </Button>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-card/50 p-4">
         <div>
           <h3 className="text-sm font-semibold">Advanced add-ons</h3>
@@ -169,7 +185,7 @@ export function BusinessAddonsPanel({ onChanged }: { onChanged?: () => void }) {
                     size="sm"
                     variant="hero"
                     className="flex-1"
-                    disabled={busy !== null}
+                    disabled={busy !== null || !planActive}
                     onClick={() => void buy(item.id, item.perUnit)}
                   >
                     {busy === item.id ? (
@@ -187,7 +203,7 @@ export function BusinessAddonsPanel({ onChanged }: { onChanged?: () => void }) {
                     <Button
                       size="sm"
                       variant="silver"
-                      disabled={busy !== null}
+                      disabled={busy !== null || !planActive}
                       onClick={() => void buy(item.id, true)}
                     >
                       Add another unit

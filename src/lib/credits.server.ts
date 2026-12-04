@@ -1577,7 +1577,12 @@ export async function reserveChatCredits(input: {
       hasFreeMonthlyQuota = await hasRemainingFreeMonthlyQuota(input.uid, input.feature as "lifematters" | "learning");
     } catch {}
   }
-  const cost = admin || planIncluded || hasFreeMonthlyQuota ? 0 : Math.max(0, roundCredits(input.estimatedCost));
+  // Free monthly quota no longer zeroes the hold: a turn can run past the
+  // remaining allowance. The estimate is held (capped at the spendable balance
+  // while free tokens remain, so a zero-balance user can still use them) and
+  // settlement charges only the billable overage and refunds the rest.
+  const estimate = admin || planIncluded ? 0 : Math.max(0, roundCredits(input.estimatedCost));
+  let cost = estimate;
 
   await adminAtomicDocuments([userPath, path, ledger], docs => {
     const current = docs[userPath];
@@ -1587,6 +1592,7 @@ export async function reserveChatCredits(input: {
     const paidCredits = balance.subscription + balance.permanent;
     const paidEligible = balance.hasPurchasedCredits || Boolean(balance.subscriptionExpiresAt) || planIncluded;
     const spendable = paidCredits;
+    if (hasFreeMonthlyQuota) cost = roundCredits(Math.max(0, Math.min(estimate, spendable)));
     if (!admin && spendable < cost) {
       const reason = !isFreeModel && !paidEligible
         ? "BQ-Codron requires purchased or active subscription credits. One-time welcome credits are available for BQ-7-Star."

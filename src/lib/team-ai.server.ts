@@ -7,6 +7,7 @@
  * Credits are taken only from the team pool for actual AI work.
  */
 import { generateText } from "ai";
+import type { TeamMessage } from "@/lib/teams";
 import { adminDeleteDoc, type VerifiedUser } from "@/lib/firebase-admin.server";
 import { getMainChatModel } from "@/lib/main-chat.server";
 import {
@@ -50,11 +51,13 @@ export async function postTeamMemberMessage(
   projectId: string,
   text: string,
   creditsCharged = 0,
+  attachments: TeamMessage["attachments"] = [],
 ) {
   await requireTeamMember(user, teamId, "member");
-  // Member chat never invokes AI. Its platform-configured message price is
-  // recorded separately from team-pool AI usage.
-  return postMessage(user, teamId, projectId, { text, creditsCharged });
+  // Member chat never invokes AI. It is billed at the exact Team Chat rates
+  // (per line / per voice-note length / per attachment), recorded separately
+  // from team-pool AI usage.
+  return postMessage(user, teamId, projectId, { text, creditsCharged, attachments });
 }
 
 /**

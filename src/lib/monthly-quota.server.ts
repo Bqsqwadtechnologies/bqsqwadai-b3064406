@@ -1,4 +1,4 @@
-import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
+import { adminAtomicDocuments, adminGetDoc } from "@/lib/firebase-admin.server";
 import {
   calculateQuotaApplication,
   getQuotaMonthKey,
@@ -112,37 +112,41 @@ export async function applyMonthlyQuotaUsage(params: {
   const monthKey = getQuotaMonthKey(date);
   const path = getQuotaDocPath(uid, date);
 
-  const existing = await getUserMonthlyQuota(uid, date);
-  const currentUsage = existing?.[feature];
-  const currentFreeInputUsed = Number(currentUsage?.freeInputTokensUsed ?? 0);
-  const currentFreeOutputUsed = Number(currentUsage?.freeOutputTokensUsed ?? 0);
-  const totalInputUsed = Number(currentUsage?.usedInputTokens ?? 0);
-  const totalOutputUsed = Number(currentUsage?.usedOutputTokens ?? 0);
-
-  const calc = calculateQuotaApplication({
-    feature,
-    inputTokens,
-    outputTokens,
-    currentFreeInputUsed,
-    currentFreeOutputUsed,
+  // Read-modify-write inside a Firestore compare-and-set commit so two
+  // concurrent turns can never both spend the same free allowance.
+  const calc = await adminAtomicDocuments([path], (docs) => {
+    const existing = docs[path] as UserMonthlyQuotaDoc | null;
+    const currentUsage = existing?.[feature];
+    const currentFreeInputUsed = Number(currentUsage?.freeInputTokensUsed ?? 0);
+    const currentFreeOutputUsed = Number(currentUsage?.freeOutputTokensUsed ?? 0);
+    const totalInputUsed = Number(currentUsage?.usedInputTokens ?? 0);
+    const totalOutputUsed = Number(currentUsage?.usedOutputTokens ?? 0);
+    const result = calculateQuotaApplication({
+      feature,
+      inputTokens,
+      outputTokens,
+      currentFreeInputUsed,
+      currentFreeOutputUsed,
+    });
+    const now = new Date().toISOString();
+    return {
+      patches: {
+        [path]: {
+          uid,
+          month: monthKey,
+          updatedAt: now,
+          [feature]: {
+            usedInputTokens: totalInputUsed + inputTokens,
+            usedOutputTokens: totalOutputUsed + outputTokens,
+            freeInputTokensUsed: result.newFreeInputUsed,
+            freeOutputTokensUsed: result.newFreeOutputUsed,
+            updatedAt: now,
+          },
+        },
+      },
+      result,
+    };
   });
-
-  const now = new Date().toISOString();
-  const updatedDoc: Record<string, unknown> = {
-    ...(existing || {}),
-    uid,
-    month: monthKey,
-    updatedAt: now,
-    [feature]: {
-      usedInputTokens: totalInputUsed + inputTokens,
-      usedOutputTokens: totalOutputUsed + outputTokens,
-      freeInputTokensUsed: calc.newFreeInputUsed,
-      freeOutputTokensUsed: calc.newFreeOutputUsed,
-      updatedAt: now,
-    },
-  };
-
-  await adminSetDoc(path, updatedDoc);
 
   return {
     freeInputTokens: calc.freeInputTokens,
@@ -166,22 +170,25 @@ export async function recordCompanionTurnUsage(params: {
   const monthKey = getQuotaMonthKey(date);
   const path = getQuotaDocPath(uid, date);
 
-  const existing = await getUserMonthlyQuota(uid, date);
-  const compUsage = existing?.companion;
-  const now = new Date().toISOString();
-
-  const updatedDoc: Record<string, unknown> = {
-    ...(existing || {}),
-    uid,
-    month: monthKey,
-    updatedAt: now,
-    companion: {
-      usedInputTokens: Number(compUsage?.usedInputTokens ?? 0) + inputTokens,
-      usedOutputTokens: Number(compUsage?.usedOutputTokens ?? 0) + outputTokens,
-      turnsCount: Number(compUsage?.turnsCount ?? 0) + 1,
-      updatedAt: now,
-    },
-  };
-
-  await adminSetDoc(path, updatedDoc);
+  await adminAtomicDocuments([path], (docs) => {
+    const existing = docs[path] as UserMonthlyQuotaDoc | null;
+    const compUsage = existing?.companion;
+    const now = new Date().toISOString();
+    return {
+      patches: {
+        [path]: {
+          uid,
+          month: monthKey,
+          updatedAt: now,
+          companion: {
+            usedInputTokens: Number(compUsage?.usedInputTokens ?? 0) + inputTokens,
+            usedOutputTokens: Number(compUsage?.usedOutputTokens ?? 0) + outputTokens,
+            turnsCount: Number(compUsage?.turnsCount ?? 0) + 1,
+            updatedAt: now,
+          },
+        },
+      },
+      result: undefined,
+    };
+  });
 }

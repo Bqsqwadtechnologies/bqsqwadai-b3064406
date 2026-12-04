@@ -121,6 +121,7 @@ function toMessage(row: Row, teamId: string, projectId: string, id: string): Tea
           mimeType: str(a.mimeType),
           url: str(a.url),
           size: a.size !== undefined ? num(a.size) : undefined,
+          ...(a.durationSec !== undefined ? { durationSec: num(a.durationSec) } : {}),
         }))
       : [],
     createdAt: str(row.createdAt),

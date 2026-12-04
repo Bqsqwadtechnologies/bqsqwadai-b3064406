@@ -82,6 +82,7 @@ export type TeamMessage = {
     mimeType: string;
     url: string;
     size?: number;
+    durationSec?: number;
   }>;
   createdAt: string;
   tokenUsage?: {

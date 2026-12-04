@@ -4,9 +4,9 @@
  * Ask AI / @ai only invokes the model.
  * Team admins cannot set prices — only members opt in to personal credits.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, CheckCircle2, ChevronRight, Code2, Cpu, CreditCard, FileText, ListTodo, Loader2, LogOut, Play, Plus, RefreshCw, Send, ShieldAlert, Sparkles, Terminal, Users, Wrench } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronRight, Code2, Cpu, CreditCard, FileText, ListTodo, Loader2, LogOut, Mic, Play, Plus, RefreshCw, Send, ShieldAlert, Sparkles, Square, Terminal, Trash2, Users, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { RequireAuth } from "@/components/RequireAuth";
 import { BqLoader } from "@/components/BqLoader";
@@ -14,7 +14,9 @@ import { useElapsed } from "@/hooks/useElapsed";
 import { CreditReloadBanner } from "@/components/CreditReloadBanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { getFirebaseAuth } from "@/lib/firebase";
+import { getDownloadURL, ref as storageRef, uploadBytes } from "firebase/storage";
+import { getBucket, getFirebaseAuth } from "@/lib/firebase";
+import { calculateTeamMessagePrice } from "@/lib/team-message-pricing";
 import {
   teamAskAi,
   teamApproveMember,
@@ -362,6 +364,140 @@ function TeamWorkspace() {
     }
   };
 
+  // ---- Voice notes -------------------------------------------------------
+  const MAX_VOICE_SECONDS = 5 * 60;
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [pendingVoice, setPendingVoice] = useState<{ blob: Blob; seconds: number; url: string } | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const startedAtRef = useRef(0);
+  const discardRef = useRef(false);
+
+  const releaseMic = () => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+  };
+
+  useEffect(() => {
+    if (!recording) return;
+    const timer = window.setInterval(() => {
+      const elapsed = (Date.now() - startedAtRef.current) / 1000;
+      setRecordSeconds(elapsed);
+      if (elapsed >= MAX_VOICE_SECONDS) recorderRef.current?.stop();
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [recording]);
+
+  useEffect(
+    () => () => {
+      discardRef.current = true;
+      if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
+      releaseMic();
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const url = pendingVoice?.url;
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [pendingVoice]);
+
+  const startRecording = async () => {
+    if (recording || pendingVoice) return;
+    if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      toast.error("Voice notes aren't supported in this browser.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find((t) =>
+        MediaRecorder.isTypeSupported(t),
+      );
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      chunksRef.current = [];
+      discardRef.current = false;
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+      recorder.onstop = () => {
+        setRecording(false);
+        releaseMic();
+        const seconds = Math.min(MAX_VOICE_SECONDS, (Date.now() - startedAtRef.current) / 1000);
+        if (discardRef.current) return;
+        const blob = new Blob(chunksRef.current, { type: (recorder.mimeType || "audio/webm").split(";")[0] });
+        if (blob.size === 0 || seconds < 0.5) {
+          toast.error("That voice note was too short.");
+          return;
+        }
+        setPendingVoice({ blob, seconds, url: URL.createObjectURL(blob) });
+      };
+      recorderRef.current = recorder;
+      startedAtRef.current = Date.now();
+      setRecordSeconds(0);
+      recorder.start();
+      setRecording(true);
+    } catch {
+      releaseMic();
+      toast.error("Microphone access is needed to record a voice note.");
+    }
+  };
+
+  const stopRecording = (discard = false) => {
+    discardRef.current = discard;
+    if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
+  };
+
+  const sendVoice = async () => {
+    const user = getFirebaseAuth().currentUser;
+    if (!team || !projectId || !pendingVoice || !user) return;
+    setBusy(true);
+    try {
+      const mimeType = pendingVoice.blob.type || "audio/webm";
+      const ext = mimeType.includes("mp4") ? "m4a" : mimeType.includes("ogg") ? "ogg" : "webm";
+      const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+      const safeTeam = team.id.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) || "team";
+      const objectRef = storageRef(getBucket(), `users/${user.uid}/uploads/team-audio/${safeTeam}/${id}.${ext}`);
+      await uploadBytes(objectRef, pendingVoice.blob, { contentType: mimeType });
+      const url = await getDownloadURL(objectRef);
+      const token = await idToken();
+      const result = await teamPostMessage({
+        data: {
+          idToken: token,
+          teamId: team.id,
+          projectId,
+          text: "",
+          attachments: [
+            {
+              id,
+              name: "Voice Note",
+              mimeType,
+              url,
+              size: pendingVoice.blob.size,
+              durationSec: Math.round(pendingVoice.seconds * 10) / 10,
+            },
+          ],
+        },
+      });
+      setPendingVoice(null);
+      if (result.kind === "member") setMessages((prev) => [...prev, result.message]);
+      else await refreshMessages(team.id, projectId);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not send the voice note.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const formatSeconds = (value: number) => {
+    const total = Math.max(0, Math.floor(value));
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+  };
+
   const send = async () => {
     if (!team || !projectId || !text.trim()) return;
     setBusy(true);
@@ -376,7 +512,7 @@ function TeamWorkspace() {
       } else {
         await refreshMessages(team.id, projectId);
         if (result.creditsCharged > 0) {
-          toast.message(`${result.creditsCharged.toFixed(4)} credits used`);
+          toast.message(`${result.creditsCharged.toFixed(5)} credits used`);
         }
       }
     } catch (e) {
@@ -614,7 +750,7 @@ function TeamWorkspace() {
       setText("");
       await refreshMessages(team.id, projectId);
       if (result.creditsCharged > 0) {
-        toast.message(`${result.creditsCharged.toFixed(4)} credits used`);
+        toast.message(`${result.creditsCharged.toFixed(5)} credits used`);
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "AI could not reply.");
@@ -935,12 +1071,28 @@ function TeamWorkspace() {
                             })}
                           </span>
                         </p>
-                        <p className="mt-0.5 whitespace-pre-wrap text-sm">{m.text}</p>
-                        {m.credits !== undefined && m.credits > 0 && (
-                          <p className="mt-1 text-[10px] text-muted-foreground">
-                            {m.credits.toFixed(4)} credits
-                          </p>
+                        {m.text && <p className="mt-0.5 whitespace-pre-wrap text-sm">{m.text}</p>}
+                        {m.attachments?.map((a) =>
+                          a.mimeType.startsWith("audio/") ? (
+                            <div key={a.id} className="mt-1.5 flex max-w-xs items-center gap-2 rounded-xl border border-border/60 bg-muted/40 px-2 py-1.5">
+                              <Mic className="size-4 shrink-0 text-muted-foreground" />
+                              <audio controls preload="none" src={a.url} className="h-8 w-full min-w-0" aria-label="Voice note" />
+                              {a.durationSec ? (
+                                <span className="shrink-0 text-[10px] text-muted-foreground">{formatSeconds(a.durationSec)}</span>
+                              ) : null}
+                            </div>
+                          ) : (
+                            <a key={a.id} href={a.url} target="_blank" rel="noopener noreferrer" className="mt-1 block truncate text-xs text-primary underline">
+                              {a.name}
+                            </a>
+                          ),
                         )}
+                        {(() => {
+                          const charged = m.credits ?? m.creditsCharged;
+                          return charged !== undefined && charged > 0 ? (
+                            <p className="mt-1 text-[10px] text-muted-foreground">{charged.toFixed(5)} credits</p>
+                          ) : null;
+                        })()}
                       </div>
                     </div>
                   ))}
@@ -960,6 +1112,31 @@ function TeamWorkspace() {
                       <option value="team">Team credit pool</option>
                     </select>
                   </div>
+                  {recording && (
+                    <div className="mb-2 flex items-center gap-2 rounded-lg border border-border/60 bg-card/60 px-3 py-2 text-sm">
+                      <span className="size-2.5 animate-pulse rounded-full bg-destructive" />
+                      <span className="flex-1">Recording {formatSeconds(recordSeconds)}</span>
+                      <Button size="sm" variant="ghost" onClick={() => stopRecording(true)}>Cancel</Button>
+                      <Button size="sm" variant="secondary" className="gap-1" onClick={() => stopRecording(false)}>
+                        <Square className="size-3.5" /> Stop
+                      </Button>
+                    </div>
+                  )}
+                  {pendingVoice && (
+                    <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-card/60 px-3 py-2 text-sm">
+                      <audio controls src={pendingVoice.url} className="h-8 min-w-0 flex-1" aria-label="Voice note preview" />
+                      <span className="whitespace-nowrap text-xs text-muted-foreground">
+                        {formatSeconds(pendingVoice.seconds)} ·{" "}
+                        {calculateTeamMessagePrice({ attachments: [{ mimeType: "audio/webm", durationSec: pendingVoice.seconds }] }).toFixed(5)} credits
+                      </span>
+                      <Button size="sm" variant="ghost" disabled={busy} onClick={() => setPendingVoice(null)} title="Discard voice note">
+                        <Trash2 className="size-4" />
+                      </Button>
+                      <Button size="sm" disabled={busy} onClick={() => void sendVoice()} className="gap-1">
+                        {busy ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} Send
+                      </Button>
+                    </div>
+                  )}
                   <div className="flex flex-wrap gap-2">
                     <Input
                       value={text}
@@ -975,6 +1152,15 @@ function TeamWorkspace() {
                       title="Send to team members only"
                     >
                       {busy ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={busy || aiBusy || recording || !!pendingVoice}
+                      onClick={() => void startRecording()}
+                      title="Record a voice note"
+                      aria-label="Record a voice note"
+                    >
+                      <Mic className="size-4" />
                     </Button>
                     <Button
                       disabled={busy || aiBusy || !text.trim()}

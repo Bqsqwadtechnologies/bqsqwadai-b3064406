@@ -647,7 +647,11 @@ export const startAddonCheckout = createServerFn({ method: "POST" })
     if (!addon) throw new Error("That add-on is not available.");
 
     const access = await business.getAccess(user.uid);
-    if (!access.active) throw new Error("An active Business Plan is required to buy add-ons.");
+    if (!access.active) {
+      throw new Error(
+        "An active Business subscription is required before adding workspace add-ons. Choose a Business plan first.",
+      );
+    }
     if (!addon.availableIn.includes(access.tierId ?? "")) {
       throw new Error("This add-on is not available on your current plan — upgrade first.");
     }

@@ -1,5 +1,5 @@
 import { spendCredits } from "./credits.server";
-import { featurePrice } from "./feature-pricing.server";
+import { TEAM_MESSAGE_RATES } from "./team-message-pricing";
 import { newId } from "./business.server";
 /**
  * Team workspace — TanStack server functions (authenticated).
@@ -112,7 +112,8 @@ export const teamGet = createServerFn({ method: "POST" }).inputValidator((data: 
   if (!team) throw new Error("Team not found.");
   const member = await teams.getMember(team.id, user.uid);
   const balance = await teams.getTeamCreditBalance(team.id);
-  const memberMessagePriceCredits = await featurePrice("team_member_message");
+  // Per-line Team Chat text rate; voice notes and attachments are priced separately.
+  const memberMessagePriceCredits = TEAM_MESSAGE_RATES.textLine;
   return { team, member, balance, memberMessagePriceCredits };
 });
 
@@ -163,11 +164,15 @@ export const teamPostMessage = createServerFn({ method: "POST" }).inputValidator
   teamId: string;
   projectId: string;
   text: string;
+  attachments?: unknown;
 }) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
-  const text = data.text.trim();
+  const text = String(data.text ?? "").trim().slice(0, 20_000);
+  const { calculateTeamMessagePrice, sanitizeTeamAttachments } = await import("./team-message-pricing");
+  const attachments = sanitizeTeamAttachments(data.attachments, user.uid);
+  if (!text && attachments.length === 0) throw new Error("Message cannot be empty.");
   // If the user @mentioned the AI, escalate to an AI turn instead.
-  if (messageInvokesAi(text)) {
+  if (attachments.length === 0 && messageInvokesAi(text)) {
     const result = await runTeamAiTurn({
       user,
       teamId: data.teamId,
@@ -177,9 +182,9 @@ export const teamPostMessage = createServerFn({ method: "POST" }).inputValidator
     });
     return { kind: "ai" as const, userText: text, ai: result.aiMsg, creditsCharged: result.creditsCharged };
   }
-  const price = await featurePrice("team_member_message");
+  const price = calculateTeamMessagePrice({ text, attachments });
   const requestId = newId();
-  const msg = await postTeamMemberMessage(user, data.teamId, data.projectId, text, price);
+  const msg = await postTeamMemberMessage(user, data.teamId, data.projectId, text, price, attachments);
   try {
     if (price > 0) {
       await spendCredits({
