@@ -29,6 +29,7 @@ import {
 import { toast } from "sonner";
 import { Layout } from "@/components/Layout";
 import { QuotaBadge } from "@/components/quota/QuotaBadge";
+import { CreditBalancePill } from "@/components/credits/FeatureCreditBar";
 import { PublicOverview } from "@/components/PublicOverview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -357,6 +358,7 @@ function CompanionPage() {
                   ⚡ Smart Token Cache Enabled
                 </Badge>
                 <QuotaBadge feature="companion" />
+                <CreditBalancePill featureName="AI Companion" />
               </div>
               <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
                 AI Companion Dashboard & Tool Guide

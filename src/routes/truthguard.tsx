@@ -4,6 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangle, Check, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Layout, PageHeader } from "@/components/Layout";
+import { FeatureCreditBar } from "@/components/credits/FeatureCreditBar";
 import { Section } from "@/components/sections/Section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -332,6 +333,9 @@ function TruthGuardPage() {
         title="Know what is true, in seconds"
         description={PRODUCT.description}
       />
+      <div className="mx-auto w-full max-w-6xl px-4 pb-3">
+        <FeatureCreditBar featureName="TruthGuard" />
+      </div>
       <Section className="pt-0">
         <div className="bq-premium-workspace relative isolate mx-auto max-w-6xl overflow-hidden rounded-[2rem] border border-cyan-300/20 bg-slate-950 px-6 py-8 shadow-[0_24px_90px_-45px_rgba(34,211,238,0.55)] sm:px-10 sm:py-11">
           <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-28 -z-10 size-80 rounded-full bg-cyan-400/20 blur-3xl" />

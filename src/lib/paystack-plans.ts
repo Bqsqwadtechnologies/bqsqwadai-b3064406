@@ -332,34 +332,69 @@ export const COMPANION_SUBSCRIPTION_PLANS: BqPlan[] = [
     moduleCycle: "monthly", description: "Everything, always available." }),
 ];
 
-/** The complete mapping. Free plans are absent on purpose: a zero never goes to Paystack. */
-export const BQ_PLANS: BqPlan[] = [
+/**
+ * Every Paystack plan ever sold, including retired consumer subscriptions.
+ * Used only to resolve historical orders, renewals and webhooks so existing
+ * subscribers keep the access they paid for. Never use this list to offer a
+ * plan for sale.
+ */
+export const ALL_HISTORICAL_PLANS: BqPlan[] = [
   ...CREDIT_PLANS,
   ...BUSINESS_PLANS,
   ...LEARNING_SUBSCRIPTION_PLANS,
   ...COMPANION_SUBSCRIPTION_PLANS,
 ];
 
+/** Modules that are no longer sold as subscriptions; usage is billed in credits. */
+export const RETIRED_CONSUMER_MODULES: ReadonlySet<PlanModule> = new Set<PlanModule>([
+  "education",
+  "companion",
+] as PlanModule[]);
+
+/**
+ * Plans currently offered for new purchase: credit subscriptions and Business
+ * tiers only. Consumer feature plans (Learning, Companion, TruthGuard, Life
+ * Mathis, Frontier) were retired in favour of the shared credit balance.
+ * Free plans are absent on purpose: a zero never goes to Paystack.
+ */
+export const BQ_PLANS: BqPlan[] = [...CREDIT_PLANS, ...BUSINESS_PLANS];
+
+/**
+ * Resolves any plan, including retired ones, for fulfilment of an existing
+ * order, renewal or webhook. Do not use for new checkout.
+ */
 export function planById(planId: string, overrides: BqPlan[] = []): BqPlan | null {
-  const base = BQ_PLANS.find((p) => p.planId === planId && p.active) ?? null;
+  const base = ALL_HISTORICAL_PLANS.find((p) => p.planId === planId && p.active) ?? null;
   const override = overrides.find(o => o.planId === planId);
   return override ? { ...base, ...override } : base;
 }
 
+/** Resolves a plan that can be bought today. Returns null for retired plans. */
+export function sellablePlanById(planId: string): BqPlan | null {
+  return BQ_PLANS.find((p) => p.planId === planId && p.active) ?? null;
+}
+
+export function isRetiredConsumerModule(module: string): boolean {
+  return RETIRED_CONSUMER_MODULES.has(module as PlanModule);
+}
 
 export function planByPaystackCode(code: string): BqPlan | null {
   const wanted = code.trim();
-  return BQ_PLANS.find((p) => p.paystackPlanCode === wanted) ?? null;
+  return ALL_HISTORICAL_PLANS.find((p) => p.paystackPlanCode === wanted) ?? null;
 }
 
-/** Finds the mapped plan for a premium module plan + cycle, if one exists. */
+/**
+ * Finds the mapped plan for a premium module plan + cycle, if one exists.
+ * Includes retired modules so renewals of existing subscriptions still map;
+ * checkout callers must reject retired modules before calling this.
+ */
 export function planForModule(
   module: Exclude<PlanModule, "credits">,
   modulePlanId: string,
   cycle: ModuleCycle,
 ): BqPlan | null {
   return (
-    BQ_PLANS.find(
+    ALL_HISTORICAL_PLANS.find(
       (p) =>
         p.module === module &&
         p.modulePlanId === modulePlanId &&

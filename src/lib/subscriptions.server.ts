@@ -31,6 +31,7 @@ import {
   koboToNaira,
   planById,
   planByPaystackCode,
+  sellablePlanById,
   type BqPlan,
   type PaystackInterval,
 } from "./paystack-plans";
@@ -145,8 +146,10 @@ export async function startRecurringCheckout(input: {
   interval: PaystackInterval;
   credits: number;
 }> {
-  const plan = planById(input.planId);
-  if (!plan) throw new Error("That plan is not available.");
+  // New checkout only: retired consumer plans stay resolvable for renewals
+  // and webhooks through planById, but can no longer be bought.
+  const plan = sellablePlanById(input.planId);
+  if (!plan) throw new Error("That plan is no longer offered. Top up credits to keep using every feature.");
 
   const origin = safeOrigin(input.origin);
   if (!origin) throw new Error("Invalid return address.");

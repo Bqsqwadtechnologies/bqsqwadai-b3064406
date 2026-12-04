@@ -127,7 +127,7 @@ export const saveLearnerProfile = createServerFn({ method: "POST" })
       const existing = await learning.listLearners(user.uid);
       if (existing.length >= entitlement.seats) {
         throw new Error(
-          `Your ${entitlement.planName} plan includes ${entitlement.seats} learner seat${entitlement.seats === 1 ? "" : "s"}. Upgrade to add more.`,
+          `Your account can hold ${entitlement.seats} learner profile${entitlement.seats === 1 ? "" : "s"}. Remove one to add another.`,
         );
       }
     }
@@ -177,7 +177,12 @@ export const deleteLearnerProfile = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Generate one AI lesson, enforcing the plan's daily limit and safety mode. */
+/**
+ * Generate one AI lesson. Learning no longer needs a subscription: each month
+ * includes a free token allowance, then lessons are billed from the shared
+ * credit balance by measured token usage. Safety mode, consent, subject scope
+ * and progress tracking are always enforced server-side.
+ */
 export const createLesson = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => lessonInput.parse(data))
   .handler(async ({ data }) => {
@@ -188,28 +193,24 @@ export const createLesson = createServerFn({ method: "POST" })
       learning.requireOwnedLearner(data.learnerId, user.uid),
       learning.getEntitlement(user.uid, user.isAdmin),
     ]);
-    if (entitlement.lessonsPerDay >= 0) {
-      const used = await learning.lessonsToday(user.uid);
-      if (used >= entitlement.lessonsPerDay) {
-        throw new Error(
-          `Your ${entitlement.planName} plan includes ${entitlement.lessonsPerDay} lessons a day. Upgrade for unlimited lessons.`,
-        );
-      }
-    }
     // Subject-lock: block questions outside the learner's enrolled scope.
     // Server-side, not prompt-only — the request never reaches the AI.
     if (!learning.isTopicInScope(learner, data.subjectId)) {
       throw new Error(learning.OFF_TOPIC_MESSAGE);
     }
-    // Advanced-model requests require the caller's premium tier to include
-    // the "advanced_models" capability. Verified server-side, never trusted
-    // from the client toggle.
-    if (data.useAdvancedModel) {
-      const allowed = await learning.hasCapability(user.uid, user.isAdmin, "advanced_models");
-      if (!allowed) {
-        throw new Error(
-          "Advanced AI models are a Plus feature or above. Upgrade your premium tier to use them.",
-        );
+    // Existing Learning subscribers keep what they paid for until it ends.
+    const legacyCovered = user.isAdmin || entitlement.planId !== "explorer";
+    if (!legacyCovered) {
+      const { hasRemainingFreeMonthlyQuota } = await import("./monthly-quota.server");
+      const freeLeft = await hasRemainingFreeMonthlyQuota(user.uid, "learning").catch(() => false);
+      if (!freeLeft) {
+        const { getBalance } = await import("./credits.server");
+        const balance = await getBalance(user.uid);
+        if (!(balance.total > 0)) {
+          throw new Error(
+            "out_of_credits: You've used this month's free Learning allowance. Top up credits to keep learning.",
+          );
+        }
       }
     }
     return learning.generateLesson({
@@ -221,6 +222,7 @@ export const createLesson = createServerFn({ method: "POST" })
       difficulty: data.difficulty,
       explanationStyle: data.explanationStyle,
       mode: data.mode,
+      billing: legacyCovered ? "covered" : "metered",
     });
   });
 

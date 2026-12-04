@@ -30,6 +30,8 @@ import { FeatureMenu } from "@/components/chat/FeatureMenu";
 import { AI_MODES, type AiMode } from "@/lib/modes";
 import { LogoMark } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
+import { QuotaBadge } from "@/components/quota/QuotaBadge";
+import { CreditBalancePill } from "@/components/credits/FeatureCreditBar";
 import { DictationBar } from "@/components/chat/DictationBar";
 import { VoiceVisualizer } from "@/components/chat/VoiceVisualizer";
 import { useDictation } from "@/hooks/use-dictation";
@@ -330,7 +332,8 @@ export function PersonaChat({
                 <p className="truncate text-[0.65rem] font-black uppercase tracking-[0.2em] text-white/70">
                   {subtitle}
                 </p>
-                <QuotaBadge feature={persona as any} />
+                {persona === "lifematters" && <QuotaBadge feature="lifematters" />}
+                <CreditBalancePill featureName={subtitle} />
               </div>
             </div>
           </div>

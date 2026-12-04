@@ -676,7 +676,9 @@ export async function generateLesson(input: {
   difficulty?: string;
   explanationStyle?: "quick" | "detailed";
   mode?: string;
-}): Promise<Lesson> {
+  /** "metered" charges tokens beyond the monthly free allowance to credits. */
+  billing?: "covered" | "metered";
+}): Promise<Lesson & { creditsCharged?: number }> {
   const existingLessons = await adminQuery({
     from: [{ collectionId: "learningLessons" }],
     where: {
@@ -717,6 +719,7 @@ export async function generateLesson(input: {
   // selected subject passed as context — no per-subject AI backend.
   const { runAssistant } = await import("@/lib/assistant.server");
   let text: string;
+  let usageRun: { inputTokens: number; outputTokens: number; model: string; provider: string } | null = null;
   try {
     const history = await listLessons(input.learner.id, 5);
     const run = await runAssistant({
@@ -735,17 +738,7 @@ export async function generateLesson(input: {
       ),
     });
     text = run.text;
-    if (input.ownerUid && input.ownerUid !== "GUEST") {
-      try {
-        const { applyMonthlyQuotaUsage } = await import("@/lib/monthly-quota.server");
-        await applyMonthlyQuotaUsage({
-          uid: input.ownerUid,
-          feature: "learning",
-          inputTokens: run.inputTokens,
-          outputTokens: run.outputTokens,
-        });
-      } catch {}
-    }
+    usageRun = run;
   } catch {
     throw new LearningError("The AI teacher is not available right now.", "unavailable");
   }
@@ -760,6 +753,54 @@ export async function generateLesson(input: {
       side: "ai",
     });
     throw new LearningError("Let's try a different way into that topic.", "blocked");
+  }
+
+  // Apply the monthly free allowance first, then bill any remaining tokens
+  // from the shared credit balance. Never charge for a failed or blocked generation.
+  let creditsCharged = 0;
+  if (usageRun && input.ownerUid && input.ownerUid !== "GUEST") {
+    try {
+      const { applyMonthlyQuotaUsage } = await import("@/lib/monthly-quota.server");
+      const quota = await applyMonthlyQuotaUsage({
+        uid: input.ownerUid,
+        feature: "learning",
+        inputTokens: usageRun.inputTokens,
+        outputTokens: usageRun.outputTokens,
+      });
+      const billable = quota.billableInputTokens + quota.billableOutputTokens;
+      if (input.billing === "metered" && billable > 0) {
+        const { priceProviderTokens } = await import("@/lib/usage-billing.server");
+        const priceFor = (feature: string) =>
+          priceProviderTokens({
+            model: usageRun!.model,
+            provider: usageRun!.provider,
+            feature,
+            customerClass: "paid",
+            inputTokens: quota.billableInputTokens,
+            outputTokens: quota.billableOutputTokens,
+          });
+        const priced = await priceFor("learning").catch(() => priceFor("chat"));
+        if (priced.credits > 0) {
+          const { spendCredits } = await import("@/lib/credits.server");
+          await spendCredits({
+            uid: input.ownerUid,
+            feature: "learning",
+            credits: priced.credits,
+            type: "usage",
+            note: "Learning Studio lesson",
+            metadata: {
+              inputTokens: quota.billableInputTokens,
+              outputTokens: quota.billableOutputTokens,
+              model: usageRun.model,
+              rule: priced.ruleVersion,
+            },
+          });
+          creditsCharged = priced.credits;
+        }
+      }
+    } catch (error) {
+      console.error("learning lesson billing failed", error);
+    }
   }
 
   let parsed;
@@ -797,7 +838,7 @@ export async function generateLesson(input: {
     flashcards: (lesson as any).flashcards || [],
     createdAt: lesson.createdAt,
   } as never);
-  return lesson;
+  return { ...lesson, creditsCharged };
 }
 
 export async function listLessons(learnerId: string, limit = 30): Promise<Lesson[]> {

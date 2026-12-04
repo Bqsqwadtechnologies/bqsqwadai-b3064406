@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { PlanWorkspaceHero } from "@/components/workspaces/PlanWorkspaceHero";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   Award,
@@ -14,9 +13,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Layout, PageHeader } from "@/components/Layout";
-import { QuotaBadge } from "@/components/quota/QuotaBadge";
-import { CapabilityLock } from "@/components/learning/CapabilityLock";
-import { PremiumUpgrades } from "@/components/learning/PremiumUpgrades";
+import { FeatureCreditBar } from "@/components/credits/FeatureCreditBar";
+import { useCredits } from "@/lib/credits-context";
 import { Section } from "@/components/sections/Section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,7 +22,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/auth-context";
 import { getFirebaseAuth } from "@/lib/firebase";
-import { startPremiumCheckout } from "@/lib/billing.functions";
 import {
   createLesson,
   createSchoolAssignment,
@@ -73,94 +70,11 @@ type Home = Awaited<ReturnType<typeof getLearningHome>>;
 type Lesson = Awaited<ReturnType<typeof createLesson>>;
 type LessonsData = Awaited<ReturnType<typeof getLearnerLessons>>;
 
-const money = (value: number) => (value === 0 ? "Free" : `$${value.toFixed(2)}`);
-
-function PlanCard({
-  plan,
-  period,
-}: {
-  plan: NonNullable<Home>["plans"][number];
-  period: "monthly" | "termly" | "yearly";
-}) {
-  const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
-
-  const subscribe = async () => {
-    const current = getFirebaseAuth().currentUser;
-    if (!current) {
-      void navigate({ to: "/login" });
-      return;
-    }
-    setBusy(true);
-    const unstick = window.setTimeout(() => setBusy(false), 20000);
-    try {
-      const result = await startPremiumCheckout({
-        data: {
-          idToken: await current.getIdToken(),
-          module: "education",
-          planId: plan.id,
-          cycle: plan.price[period] ? period : "monthly",
-          trial: true,
-          origin: window.location.origin,
-        },
-      });
-      if (result.checkoutUrl) {
-        window.location.href = result.checkoutUrl;
-        return;
-      }
-      // Card already on file — the trial starts without charging again.
-      toast.success(`Your ${result.planName} trial is active.`);
-      setBusy(false);
-      window.location.reload();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not start checkout.");
-      setBusy(false);
-    } finally {
-      window.clearTimeout(unstick);
-    }
-  };
-
-  return (
-    <div className={`panel flex flex-col p-6 ${plan.highlight ? "ring-1 ring-neon/40" : ""}`}>
-      <h3 className="font-display text-lg font-bold">{plan.name}</h3>
-      <p className="mt-1 text-xs text-muted-foreground">{plan.tagline}</p>
-      <p className="mt-4 font-display text-2xl font-bold">{money(plan.price[period])}</p>
-      <p className="text-xs text-muted-foreground">
-        {plan.price[period] === 0 ? "no card needed" : `per ${period.replace("ly", "")}`}
-      </p>
-      <ul className="mt-4 flex-1 space-y-2 text-xs">
-        {plan.features.map((f) => (
-          <li key={f} className="flex gap-2">
-            <Check className="mt-0.5 size-3.5 shrink-0 text-neon" />
-            <span>{f}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-4 flex flex-col items-stretch gap-2">
-        <Badge variant="secondary" className="mx-auto w-fit">
-          3-Day Free Trial
-        </Badge>
-        <Button
-          variant={plan.highlight ? "hero" : "silver"}
-          size="sm"
-          className="w-full"
-          onClick={() => void subscribe()}
-          disabled={busy}
-        >
-          {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
-          Subscribe
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 function LearningPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [home, setHome] = useState<Home | null>(null);
   const [loading, setLoading] = useState(true);
-  const [period, setPeriod] = useState<"monthly" | "termly" | "yearly">("monthly");
 
   const load = async () => {
     setLoading(true);
@@ -179,29 +93,11 @@ function LearningPage() {
     void load();
   }, [user?.uid]);
 
-  // Premium-only: without a verified subscription we redirect to the
-  // Subscription & Pricing page instead of rendering any learning content.
-  const entitled = home?.entitlement?.active === true;
+  // Learning is open to every signed-in user: a free monthly allowance first,
+  // then shared credits. Guests are sent to log in.
   useEffect(() => {
-    if (loading) return;
-    if (!user) {
-      void navigate({ to: "/login", replace: true });
-      return;
-    }
-    if (!entitled) void navigate({ to: "/subscribe", replace: true });
-  }, [entitled, loading, navigate, user]);
-
-  if (!loading && (!user || !entitled)) {
-    return (
-      <Layout>
-        <Section className="py-16">
-          <div className="panel p-6 text-sm text-muted-foreground">
-            BQ Sqwad Learning is a premium module. Taking you to Subscription &amp; Pricing…
-          </div>
-        </Section>
-      </Layout>
-    );
-  }
+    if (!loading && !user) void navigate({ to: "/login", replace: true });
+  }, [loading, navigate, user]);
 
   return (
     <Layout>
@@ -211,9 +107,11 @@ function LearningPage() {
         description="Pick a curriculum, choose a subject, and learn with a patient AI teacher. Child-safe mode, parent consent and progress tracking are built in."
       />
       <div className="mx-auto w-full max-w-5xl px-4 pb-2">
-        <QuotaBadge feature="learning" />
+        <FeatureCreditBar quotaFeature="learning" featureName="Learning Studio" refreshTrigger={home?.lessonsToday} />
+        <p className="mt-2 text-xs text-muted-foreground">
+          Each month includes a free lesson allowance. After that, lessons use your shared BQ Sqwad AI credits based on lesson length.
+        </p>
       </div>
-      <Section className="pt-0"><PlanWorkspaceHero workspace="learning" planName={home?.entitlement?.planName} planFeatures={(home?.capabilities ?? []).map((capability) => capability.name)} planStatus={home?.entitlement?.active ? "Active" : user ? "Not active" : undefined} /></Section>
 
       {user ? (
         <LearnerWorkspace home={home} loading={loading} reload={load} />
@@ -221,8 +119,8 @@ function LearningPage() {
         <Section className="py-10">
           <div className="panel flex flex-col items-start gap-4 p-6">
             <p className="text-sm text-muted-foreground">
-              Create a free account to add learners and start lessons. The Explorer plan includes
-              three AI lessons a day, forever.
+              Create a free account to add learners and start lessons. Every account gets a free
+              monthly lesson allowance, then lessons use shared credits.
             </p>
             <div className="flex gap-3">
               <Button asChild variant="hero" size="sm">
@@ -233,37 +131,6 @@ function LearningPage() {
               </Button>
             </div>
           </div>
-        </Section>
-      )}
-
-      <Section className="py-12">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-lg font-semibold">Learning plans</h2>
-          <div className="flex gap-1 rounded-xl border border-border/60 p-1">
-            {(["monthly", "termly", "yearly"] as const).map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setPeriod(p)}
-                className={`rounded-lg px-3 py-1.5 text-xs capitalize transition-colors ${
-                  period === p ? "bg-neon/20 text-foreground" : "text-muted-foreground"
-                }`}
-              >
-                {p}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {(home?.plans ?? []).map((plan) => (
-            <PlanCard key={plan.id} plan={plan} period={period} />
-          ))}
-        </div>
-      </Section>
-
-      {user && entitled && (
-        <Section className="pb-4">
-          <PremiumUpgrades home={home} period={period} reload={load} />
         </Section>
       )}
 
@@ -296,6 +163,7 @@ function LearnerWorkspace({
   const [selected, setSelected] = useState<string | null>(null);
   const learners = home?.learners ?? [];
   const entitlement = home?.entitlement;
+  const credits = useCredits();
 
   useEffect(() => {
     if (!selected && learners[0]) setSelected(learners[0].id);
@@ -311,22 +179,20 @@ function LearnerWorkspace({
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="panel p-6">
           <GraduationCap className="mb-3 size-5 text-neon" />
-          <p className="font-display text-xl font-bold">{entitlement?.planName ?? "Explorer"}</p>
-          <p className="mt-1 text-xs text-muted-foreground uppercase">Current plan</p>
+          <p className="font-display text-xl font-bold">{credits.total === null ? "…" : credits.total.toLocaleString(undefined, { maximumFractionDigits: 2 })}</p>
+          <p className="mt-1 text-xs text-muted-foreground uppercase">Credit balance</p>
         </div>
         <div className="panel p-6">
           <BookOpen className="mb-3 size-5 text-neon" />
-          <p className="font-display text-xl font-bold">
-            {entitlement?.lessonsPerDay === -1
-              ? "Unlimited"
-              : `${home?.lessonsToday ?? 0}/${entitlement?.lessonsPerDay ?? 3}`}
-          </p>
+          <p className="font-display text-xl font-bold">{home?.lessonsToday ?? 0}</p>
           <p className="mt-1 text-xs text-muted-foreground uppercase">Lessons today</p>
         </div>
-        <div className="panel p-6">
+        <div className="panel flex flex-col items-start p-6">
           <Sparkles className="mb-3 size-5 text-neon" />
-          <p className="font-display text-xl font-bold">{entitlement?.minutesRemaining ?? 0}</p>
-          <p className="mt-1 text-xs text-muted-foreground uppercase">Live teacher minutes</p>
+          <Button type="button" variant="silver" size="sm" onClick={() => credits.openUpgrade("Add credits to keep learning.")}>
+            Top up credits
+          </Button>
+          <p className="mt-2 text-xs text-muted-foreground uppercase">Stay in your lesson</p>
         </div>
         <div className="panel p-6">
           <UserPlus className="mb-3 size-5 text-neon" />
@@ -337,26 +203,6 @@ function LearnerWorkspace({
         </div>
       </div>
 
-      <div className="panel mb-6 p-6">
-        <h3 className="mb-3 text-sm font-semibold">AI capabilities on your tier</h3>
-        <div className="flex flex-wrap gap-2">
-          {(home?.capabilities ?? []).map((cap) => {
-            const tier = (home?.premiumTiers ?? []).find((t) => t.id === home?.premiumTierId);
-            const unlocked = tier ? tier.capabilities.includes(cap.id) : false;
-            return unlocked ? (
-              <span
-                key={cap.id}
-                className="inline-flex items-center gap-1.5 rounded-full border border-neon/40 bg-neon/10 px-2.5 py-1 text-[11px] text-foreground"
-              >
-                <Check className="size-3 text-neon" />
-                {cap.name}
-              </span>
-            ) : (
-              <CapabilityLock key={cap.id} label={cap.name} />
-            );
-          })}
-        </div>
-      </div>
 
       {entitlement?.planName === "School & Tutor" && (
         <SchoolOperations learners={learners} />
@@ -742,11 +588,7 @@ function LearnerPanel({
   const [topic, setTopic] = useState("");
   const [minutes, setMinutes] = useState<5 | 10 | 20>(10);
   const [mode, setMode] = useState<string>("teach");
-  const [useAdvancedModel, setUseAdvancedModel] = useState(false);
-  const advancedModelsUnlocked = useMemo(() => {
-    const tier = (home?.premiumTiers ?? []).find((t) => t.id === home?.premiumTierId);
-    return tier ? tier.capabilities.includes("advanced_models") : false;
-  }, [home?.premiumTierId, home?.premiumTiers]);
+  const credits = useCredits();
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [busy, setBusy] = useState(false);
@@ -794,13 +636,18 @@ function LearnerPanel({
           topic: topic.trim(),
           minutes,
           mode,
-          useAdvancedModel: advancedModelsUnlocked ? useAdvancedModel : undefined,
         },
       });
       setLesson(result);
+      void credits.refresh();
       await reload();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "The lesson could not be created");
+      const message = error instanceof Error ? error.message : "The lesson could not be created";
+      if (message.includes("out_of_credits")) {
+        credits.openUpgrade(message.replace(/^.*out_of_credits:\s*/, ""));
+      } else {
+        toast.error(message);
+      }
     } finally {
       setBusy(false);
     }
@@ -941,18 +788,6 @@ function LearnerPanel({
           maxLength={200}
           required
         />
-        {advancedModelsUnlocked ? (
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <input
-              type="checkbox"
-              checked={useAdvancedModel}
-              onChange={(e) => setUseAdvancedModel(e.target.checked)}
-            />
-            Use advanced AI model for this lesson
-          </label>
-        ) : (
-          <CapabilityLock label="Advanced AI Models" />
-        )}
         <Button type="submit" variant="hero" size="sm" disabled={busy}>
           {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
           Teach me

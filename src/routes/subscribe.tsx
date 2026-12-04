@@ -20,10 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { confirmPremiumCheckout } from "@/lib/billing.functions";
 import { usePremiumCatalog, type ModuleId } from "@/components/premium/usePremiumCatalog";
-import { ModuleSelector } from "@/components/premium/ModuleSelector";
 import { BusinessPlansPanel } from "@/components/premium/BusinessPlansPanel";
-import { LearningPlansPanel } from "@/components/premium/LearningPlansPanel";
-import { CompanionPlansPanel } from "@/components/premium/CompanionPlansPanel";
 import { TrialDialog } from "@/components/premium/TrialDialog";
 import { PaymentNoticeDialog } from "@/components/premium/PaymentNoticeDialog";
 
@@ -31,13 +28,13 @@ export const Route = createFileRoute("/subscribe")({
   head: () => ({
     meta: [
       { name: "robots", content: "noindex, nofollow" },
-      { title: "Subscribe — Business or BQ Sqwad Learning" },
+      { title: "Subscribe — BQ Sqwad AI Business" },
       {
         name: "description",
         content:
           "Choose your premium module: the Business Plan for company AI assistants, or BQ Sqwad Learning for AI teachers. 3-day free trial with a verified payment method.",
       },
-      { property: "og:title", content: "Subscribe — Business or BQ Sqwad Learning" },
+      { property: "og:title", content: "Subscribe — BQ Sqwad AI Business" },
       {
         property: "og:description",
         content:
@@ -136,16 +133,14 @@ function SubscribePage() {
   }, [authLoading, user, navigate]);
 
   const businessPlans = plansFor("business");
-  const educationPlans = plansFor("education");
-  const companionPlans = plansFor("companion");
   const trialDays = data?.trialDays ?? 3;
 
   return (
     <Layout>
       <PageHeader
         eyebrow="Subscription & Pricing"
-        title="Pick your premium module"
-        description="Business and BQ Sqwad Learning are separate, premium-only modules. Choose one below, add a payment method securely, and your 3-day free trial starts immediately — with no charge during the trial."
+        title="Business AI plans"
+        description="Choose a Business AI tier, add a payment method securely, and your 3-day free trial starts immediately with no charge during the trial."
       />
 
       <Section className="pt-8">
@@ -183,41 +178,34 @@ function SubscribePage() {
         </Section>
       ) : (
         <Section className="pt-6 space-y-8">
-          <ModuleSelector active={module} onSelect={setModule} activeModules={activeModules} />
-
-          {module === "business" && businessPlans.length > 0 ? (
+          {activeModules.has("business") ? (
+            <div className="rounded-2xl border border-border/60 bg-card/50 p-5">
+              <h3 className="text-base font-semibold">Your Business AI plan is active</h3>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Add channels, storage, messages and support from the Add-ons tab inside your Business AI workspace.
+              </p>
+              <Link
+                to="/business"
+                search={{ tab: "addons" }}
+                className="mt-3 inline-flex text-sm font-medium text-neon underline-offset-2 hover:underline"
+              >
+                Open Business AI add-ons
+              </Link>
+            </div>
+          ) : businessPlans.length > 0 ? (
             <BusinessPlansPanel
               plans={businessPlans}
               trialDays={trialDays}
               busyKey={busy}
               disabled={busy !== null}
               onSubscribe={(plan, cycle) => onSubscribeClick(plan, cycle)}
-              active={activeModules.has("business")}
+              active={false}
             />
           ) : null}
-
-          {module === "education" && educationPlans.length > 0 ? (
-            <LearningPlansPanel
-              plans={educationPlans}
-              trialDays={trialDays}
-              busyKey={busy}
-              disabled={busy !== null}
-              onSubscribe={(plan, cycle) => onSubscribeClick(plan, cycle)}
-              active={activeModules.has("education")}
-            />
-          ) : null}
-
-          {module === "companion" ? (
-            <CompanionPlansPanel
-              plans={companionPlans}
-              busyKey={busy}
-              disabled={busy !== null}
-              onSubscribe={(plan, cycle) => onSubscribeClick(plan, cycle)}
-              onStartFree={() => void startCompanionFree()}
-              freeBusy={freeBusy}
-              active={activeModules.has("companion")}
-            />
-          ) : null}
+          <p className="text-xs text-muted-foreground">
+            Learning Studio, AI Companion, TruthGuard, Life Mathis and Frontier Lab no longer need a
+            separate plan. They run on your BQ Sqwad AI credit balance, with a monthly free allowance where offered.
+          </p>
         </Section>
       )}
 

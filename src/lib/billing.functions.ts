@@ -99,6 +99,9 @@ export const getPaymentPreview = createServerFn({ method: "POST" })
     const billing = await import("./billing.server");
     const paystack = await import("./paystack.server");
     const { currencyForCountry } = await import("./currency");
+    if (data.module !== "business") {
+      throw new Error("This plan is no longer offered. Learning, Companion and other consumer features now use your shared credit balance.");
+    }
 
     const user = await guard.requireUser(data.idToken);
     const country = await guard.callerCountry();
@@ -109,7 +112,7 @@ export const getPaymentPreview = createServerFn({ method: "POST" })
       country,
     );
 
-    const trial = data.module === "companion" ? false : data.trial;
+    const trial = data.trial;
     const saved = await billing.getPaymentMethod(user.uid);
     const reuse = Boolean(saved?.reusable && saved.authorizationCode);
     const chargeAmount = trial ? billing.VERIFICATION_AMOUNT : amount;
@@ -227,9 +230,10 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
       throw new Error(`Your ${moduleLabel} plan is already active. You can manage it in Settings or purchase available add-ons; a second plan is not available while this one is active.`);
     }
 
-    // Loneliness AI has a permanently free tier instead of a trial, so its paid
-    // plans always start as a real subscription.
-    const trial = data.module === "companion" ? false : data.trial;
+    if (data.module !== "business") {
+      throw new Error("This plan is no longer offered. Learning, Companion and other consumer features now use your shared credit balance.");
+    }
+    const trial = data.trial;
 
     const country = await guard.callerCountry();
     const { plan, amount } = await billing.resolvePlan(

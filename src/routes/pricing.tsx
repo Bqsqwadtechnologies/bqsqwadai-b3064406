@@ -18,10 +18,10 @@ export const Route = createFileRoute("/pricing")({
       {
         name: "description",
         content:
-          "Compare BQ Sqwad AI plans and credits: start free, upgrade for advanced memory and live vision, or choose a business or education plan. Cancel anytime.",
+          "Compare BQ Sqwad AI credits and Business AI plans. Every feature runs on one shared credit balance. Cancel anytime.",
       },
       { property: "og:title", content: "BQ Sqwad AI Pricing — AI Plans & Credits" },
-      { property: "og:description", content: "Free, Premium and Business plans. Cancel anytime." },
+      { property: "og:description", content: "Credits and Business AI plans. Cancel anytime." },
       { property: "og:url", content: "https://bqsqwadai.com/pricing" },
     ],
     links: [{ rel: "canonical", href: "https://bqsqwadai.com/pricing" }],
@@ -41,7 +41,7 @@ function Pricing() {
       <Section>
         <PricingGrid />
       </Section>
-      <Section title="Business & Educational subscriptions" className="pt-0">
+      <Section title="Business AI subscriptions" className="pt-0">
         <PremiumPlansGrid />
       </Section>
       <Section title="Questions about plans" className="pt-0">

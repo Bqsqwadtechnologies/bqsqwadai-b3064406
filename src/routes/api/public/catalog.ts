@@ -8,7 +8,7 @@
  * hardcoded anywhere else.
  *
  *   GET /api/public/catalog
- *     → { pricing, business, organizationPlans, paymentPlans, integrations }
+ *     → { pricing, business (tiers only), organizationPlans, paymentPlans, integrations }
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { BQ_PLANS, INTERVAL_LABEL } from "@/lib/paystack-plans";
@@ -57,10 +57,21 @@ export const Route = createFileRoute("/api/public/catalog")({
           return Response.json(
             {
               pricing,
-              business: businessPricing,
+              // Business add-ons are sold only inside the Business AI workspace,
+              // never in the main public catalogue.
+              business: {
+                currency: businessPricing.currency,
+                trialDays: businessPricing.trialDays,
+                trialDaysYearly: businessPricing.trialDaysYearly,
+                tiersVersion: businessPricing.tiersVersion,
+                tiers: businessPricing.tiers,
+                updatedAt: businessPricing.updatedAt,
+              },
               organizationPlans,
               teamCreditPackages: TEAM_CREDIT_PACKAGES,
-              paymentPlans: BQ_PLANS.map((plan) => ({
+              // Credit subscriptions and Business tiers only; retired consumer
+              // plans stay resolvable server-side for existing subscribers.
+              paymentPlans: BQ_PLANS.filter((plan) => plan.active).map((plan) => ({
                 ...plan,
                 intervalLabel: INTERVAL_LABEL[plan.billingInterval],
               })),
