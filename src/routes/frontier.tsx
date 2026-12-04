@@ -52,7 +52,7 @@ function FrontierPage() {
                 Experimental
               </span>
               <span>
-                Depth scales with your plan — business and organisation-wide research live in{" "}
+                Runs on your credits. Business and organisation-wide research live in{" "}
                 <Link to="/business" className="text-neon underline-offset-2 hover:underline">
                   Business
                 </Link>

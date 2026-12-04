@@ -31,7 +31,8 @@ export function RequestRouteCard({ route }: { route: RequestRoute }) {
   const needed = ROUTE_MIN_CREDITS[route.kind];
   const shortOnCredits = typeof needed === "number" && total !== null && total < needed;
   const companionTier = entitlements?.companion ?? "free";
-  const companionIsFree = route.kind === "companion" && companionTier === "free";
+  // AI Companion has no plans any more: everything runs on credits.
+  const companionIsFree = false && route.kind === "companion" && companionTier === "free";
 
   return (
     <div className="rounded-xl border border-neon/30 bg-neon/5 p-4 text-sm">
@@ -53,7 +54,7 @@ export function RequestRouteCard({ route }: { route: RequestRoute }) {
         <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
           <Coins className="mt-0.5 size-3.5 shrink-0" />
           {shortOnCredits
-            ? `This usually costs around ${needed} credits and you have ${total}. A companion or Learning plan does not cover generation — it is always paid from your main credits.`
+            ? `This usually costs around ${needed} credits and you have ${total}. Every feature is paid from your main credits.`
             : `Paid from your main credits (about ${needed}+ credits, depending on length and quality).`}
         </p>
       )}

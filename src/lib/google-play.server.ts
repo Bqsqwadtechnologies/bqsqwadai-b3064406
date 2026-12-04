@@ -49,6 +49,18 @@ export async function loadPlayMappings(): Promise<PlayMapping[]> {
     extras = products
       .filter((p) => p && typeof p === "object" && p.enabled === true)
       .filter((p) => !known.has(String(p.productId || "")))
+      // Only Business AI (monthly/yearly), Business add-ons and monthly credit
+      // products may be sold. Retired consumer subscriptions (Companion,
+      // Learning, TruthGuard, Life Mathis, Frontier) and yearly credit plans can
+      // never be reintroduced through admin overrides.
+      .filter((p) => {
+        const module = String(p.module || p.product || "");
+        const period = String(p.billingPeriod || p.basePlanId || "");
+        if (module === "business") return true;
+        if (module === "business-addons") return !/year|annual/i.test(period);
+        if (module === "credits" || module === "general") return !/year|annual/i.test(period);
+        return false;
+      })
       .filter((p) => /^[a-z0-9_.-]+$/.test(String(p.productId || "")))
       .filter((p) => p.productType === "subs" || p.productType === "inapp")
       .map((p) => {
@@ -569,7 +581,7 @@ export type PlaySubscriptionSyncResult = {
 /**
  * Reads the authoritative subscription state from Google Play, records it, updates the
  * user's entitlement (or Business add-on), and grants credit-plan credits once per paid
- * billing cycle. Yearly credit plans grant 12x the monthly credits per yearly cycle.
+ * billing cycle. Credit subscriptions are monthly only; there are no yearly credit plans.
  *
  * Cycles are keyed on the Play order ID (each renewal gets a new one), so the app's
  * verify call and renewal notifications can both run without double-crediting.

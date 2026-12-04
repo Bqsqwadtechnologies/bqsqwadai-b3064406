@@ -147,8 +147,9 @@ function CompanionPage() {
     return companionPlanById(activePlanId);
   }, [activePlanId]);
 
-  const isFreePlan = activePlanId === "companionfree" || activePlanId === "companion_free" || entitlements?.companion === "free";
-  const hasPaidPlan = !isFreePlan || adminTestMode;
+  // AI Companion no longer has plans: every tool is available and usage is
+  // billed from the shared credit balance.
+  const hasPaidPlan = true;
 
   const handleSendMessage = async (textToSend?: string) => {
     const text = (textToSend ?? inputMessage).trim();
@@ -368,33 +369,20 @@ function CompanionPage() {
               </p>
             </div>
 
-            {/* Plan Badge & Expiring/Free Upgrade Button */}
+            {/* Credits: AI Companion runs on the shared credit balance */}
             <div className="flex flex-col items-end gap-2">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-400">Current Plan:</span>
+                <span className="text-xs font-semibold text-slate-400">Billing:</span>
                 <Badge className="bg-sky-600/30 text-sky-200 border-sky-400/40 text-xs py-1">
-                  {currentPlan.name}
+                  Uses your credits
                 </Badge>
               </div>
-
-              {/* Blinking Upgrade Button when Expiring or Free */}
-              {(isFreePlan || isExpiring) ? (
-                <Link to="/pricing">
-                  <Button
-                    size="sm"
-                    className="relative overflow-hidden bg-gradient-to-r from-amber-500 via-rose-500 to-amber-500 text-white font-bold shadow-lg shadow-amber-500/25 animate-pulse transition hover:scale-105"
-                  >
-                    <Sparkles className="mr-1.5 size-4" />
-                    {isExpiring ? "Plan Expiring • Upgrade Now" : "Upgrade Plan"}
-                  </Button>
-                </Link>
-              ) : (
-                <Link to="/pricing">
-                  <Button variant="outline" size="sm" className="border-white/20 text-slate-200 hover:bg-white/10">
-                    Manage Plan
-                  </Button>
-                </Link>
-              )}
+              <Link to="/credits">
+                <Button variant="outline" size="sm" className="border-white/20 text-slate-200 hover:bg-white/10">
+                  <Sparkles className="mr-1.5 size-4" />
+                  Get credits
+                </Button>
+              </Link>
             </div>
           </div>
 
@@ -432,7 +420,7 @@ function CompanionPage() {
             </TabsTrigger>
             <TabsTrigger value="sync" className="rounded-xl data-[state=active]:bg-sky-600 data-[state=active]:text-white flex items-center justify-center gap-2">
               <Database className="size-4" />
-              <span>Plan & Storage Status</span>
+              <span>Credits & Sync</span>
             </TabsTrigger>
           </TabsList>
 
@@ -669,13 +657,13 @@ function CompanionPage() {
                     variant="outline"
                     className={hasPaidPlan ? "text-purple-300 border-purple-400/30 text-xs" : "text-amber-300 border-amber-400/30 text-xs"}
                   >
-                    {hasPaidPlan ? "Unlocked" : "Locked (Free)"}
+                    {hasPaidPlan ? "Available" : "Locked"}
                   </Badge>
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
                   {hasPaidPlan
                     ? "Goodshina remembers key preferences, goals, and conversations you share to maintain deep continuity across every visit."
-                    : "Conversation memory is reserved for Companion Basic and higher tiers. Free mode conducts focused stateless sessions."}
+                    : "Conversation memory uses your credits."}
                 </p>
                 <div className="flex items-center justify-between pt-2">
                   {hasPaidPlan ? (
@@ -833,52 +821,17 @@ function CompanionPage() {
                 </div>
               </div>
 
-              {/* Plans Table */}
-              <div className="space-y-3">
-                <h4 className="text-sm font-bold text-white uppercase tracking-wider text-slate-300">
-                  Available Companion Plans
-                </h4>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {COMPANION_PLANS.filter((p) => p.enabled).map((plan) => {
-                    const isCurrent = plan.id === currentPlan.id;
-                    return (
-                      <div
-                        key={plan.id}
-                        className={`rounded-2xl border p-4 space-y-3 transition ${
-                          isCurrent
-                            ? "border-sky-500 bg-sky-500/10 shadow-lg shadow-sky-500/10"
-                            : "border-white/10 bg-white/5"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <h5 className="font-bold text-white text-sm">{plan.name}</h5>
-                          {isCurrent && (
-                            <Badge className="bg-sky-500 text-white text-[10px]">Active</Badge>
-                          )}
-                        </div>
-                        <p className="text-xs text-slate-400">{plan.tagline}</p>
-                        <p className="text-base font-bold text-sky-300">
-                          {plan.monthly === 0 ? "Free" : `$${plan.monthly}/mo`}
-                        </p>
-                        <ul className="text-xs text-slate-300 space-y-1">
-                          {plan.features.map((f) => (
-                            <li key={f} className="flex items-center gap-1.5">
-                              <Check className="size-3 text-sky-400 shrink-0" />
-                              <span>{f}</span>
-                            </li>
-                          ))}
-                        </ul>
-                        {!isCurrent && (
-                          <Link to="/pricing" className="block pt-2">
-                            <Button size="sm" className="w-full text-xs rounded-xl bg-sky-600 hover:bg-sky-500">
-                              Subscribe
-                            </Button>
-                          </Link>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+              {/* Credits */}
+              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-2">
+                <h4 className="text-sm font-bold uppercase tracking-wider text-slate-300">How AI Companion is billed</h4>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  AI Companion has no separate plan. Conversations, check-ins, memory and voice use your
+                  shared BQ Sqwad AI credits, the same balance every feature uses. Repeat answers served from
+                  cache cost 0 credits.
+                </p>
+                <Link to="/credits" className="inline-block pt-1">
+                  <Button size="sm" className="text-xs rounded-xl bg-sky-600 hover:bg-sky-500">Get credits</Button>
+                </Link>
               </div>
             </Card>
           </TabsContent>

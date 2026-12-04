@@ -81,10 +81,10 @@ function CreditsPage() {
           <PublicOverview
             eyebrow="Credit pricing"
             title="AI credits and subscriptions"
-            description="Credits power image generation, live camera, AI tools and heavier requests. Choose a daily, weekly, monthly or yearly credit subscription."
+            description="Credits power image generation, live camera, AI tools and heavier requests. Choose a daily, weekly or monthly credit subscription. Every plan auto-renews and can be cancelled any time."
             items={[
               { h: "100, 250, 500 or 1,000 credits", p: "Pick the credit allowance that matches how much you generate each cycle." },
-              { h: "Daily, weekly, monthly, yearly", p: "Four renewal cycles, priced in USD and converted to your local currency at checkout." },
+              { h: "Daily, weekly, monthly", p: "Three auto-renewing cycles, priced in USD and converted to your local currency at checkout." },
               { h: "Usage-based metering", p: "Requests are charged from actual usage, so light conversations cost a fraction of a credit." },
             ]}
             note="Sign in to see your balance, buy credits and view your transaction history. Balances, receipts and payment details are private to your account."
@@ -208,7 +208,7 @@ function CreditStore() {
     setNoticePlan(plan.planId);
     setNotice({
       planName: `${plan.name} · ${plan.credits.toLocaleString()} credits`,
-      cycle: plan.billingInterval === "annually" ? "yearly" : "monthly",
+      cycle: "monthly",
       trial: false,
       noChargeNow: false,
       chargeAmount: plan.priceNaira,

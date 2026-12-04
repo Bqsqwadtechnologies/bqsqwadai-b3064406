@@ -101,7 +101,8 @@ export const getCreditPaymentPreview = createServerFn({ method: "POST" })
 
     return {
       planName: `${plan.name} — ${plan.period}`,
-      cycle: (plan.period === "yearly" ? "yearly" : "monthly") as "monthly" | "yearly",
+      // Credit subscriptions are never yearly.
+      cycle: "monthly" as "monthly" | "yearly",
       trial: false,
       noChargeNow: false,
       chargeAmount: settlement.amount,

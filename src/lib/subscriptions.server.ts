@@ -282,7 +282,9 @@ async function resolve(event: {
 /* -------------------------------------------------------------------------- */
 
 function periodFor(interval: PaystackInterval): { period: SubscriptionPeriod; days: number } {
-  if (interval === "annually") return { period: "yearly", days: INTERVAL_DAYS.annually };
+  // Credit subscriptions are daily, weekly or monthly only. Annual/quarterly
+  // intervals exist only on Business AI plans, which use `days` alone.
+  if (interval === "annually") return { period: "monthly", days: INTERVAL_DAYS.annually };
   if (interval === "quarterly") return { period: "monthly", days: INTERVAL_DAYS.quarterly };
   return { period: interval, days: INTERVAL_DAYS[interval] };
 }

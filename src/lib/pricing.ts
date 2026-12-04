@@ -177,29 +177,27 @@ export const DEFAULT_PACKAGES: CreditPackage[] = [
   { id: "addon-credits-500", name: "500 Credit Offer", credits: 500, price: 43, enabled: true, validityDays: 0 },
 ];
 
-export type SubscriptionPeriod = "daily" | "weekly" | "monthly" | "yearly";
+/** Credit subscription cycles. Credit subscriptions are never yearly. */
+export type SubscriptionPeriod = "daily" | "weekly" | "monthly";
 
-export const SUBSCRIPTION_PERIODS: SubscriptionPeriod[] = ["daily", "weekly", "monthly", "yearly"];
+export const SUBSCRIPTION_PERIODS: SubscriptionPeriod[] = ["daily", "weekly", "monthly"];
 
 export const PERIOD_DAYS: Record<SubscriptionPeriod, number> = {
   daily: 1,
   weekly: 7,
   monthly: 30,
-  yearly: 365,
 };
 
 export const PERIOD_LABEL: Record<SubscriptionPeriod, string> = {
   daily: "Daily",
   weekly: "Weekly",
   monthly: "Monthly",
-  yearly: "Yearly",
 };
 
 export const PERIOD_SHORT: Record<SubscriptionPeriod, string> = {
   daily: "/day",
   weekly: "/week",
   monthly: "/month",
-  yearly: "/year",
 };
 
 /** Plain-language renewal sentence shown on every plan card. */
@@ -207,7 +205,6 @@ export const PERIOD_RENEWAL: Record<SubscriptionPeriod, string> = {
   daily: "Billed every 24 hours. The credit allowance is refreshed on each renewal.",
   weekly: "Billed every 7 days. The credit allowance is refreshed on each renewal.",
   monthly: "Billed every 30 days. The credit allowance is refreshed on each renewal.",
-  yearly: "Billed once a year. The full annual credit allowance is available across the year.",
 };
 
 export type SubscriptionPlan = {
@@ -228,12 +225,11 @@ export type SubscriptionPlan = {
 };
 
 /**
- * Subscription catalogue — DAILY, WEEKLY, MONTHLY and YEARLY only.
+ * Credit subscription catalogue — DAILY, WEEKLY and MONTHLY only, all
+ * auto-renewing. There is no yearly credit subscription.
  *
  * A plan's stated allowance is exactly what the account receives: no bonus
- * credits, no inflated counts, no fake discounts. Yearly plans carry a real
- * annual allowance (12x the matching monthly allowance) at a genuine annual
- * price.
+ * credits, no inflated counts, no fake discounts.
  */
 type PlanSeed = {
   tier: string;
@@ -319,50 +315,6 @@ const MONTHLY_PLANS: PlanSeed[] = [
   },
 ];
 
-/**
- * Yearly plans are recurring annual subscriptions.
- *
- * Pricing rule (same as Google Play): yearly price = monthly price x 12 x 0.83,
- * rounded to the cent. The yearly allowance is 12x the matching monthly
- * allowance, granted on every yearly renewal.
- */
-const YEARLY_PLANS: PlanSeed[] = [
-  {
-    tier: "year-100",
-    name: "Yearly 100",
-    credits: 1200,
-    price: 119.42,
-    description: "100 credits a month: 1,200 credits a year, billed yearly.",
-  },
-  {
-    tier: "year-250",
-    name: "Yearly 250",
-    credits: 3000,
-    price: 248.9,
-    featured: true,
-    description: "250 credits a month: 3,000 credits a year, billed yearly.",
-  },
-  {
-    tier: "year-500",
-    name: "Yearly 500",
-    credits: 6000,
-    price: 448.1,
-    description: "500 credits a month: 6,000 credits a year, billed yearly.",
-  },
-  {
-    tier: "year-1000",
-    name: "Yearly 1,000",
-    credits: 12000,
-    price: 796.7,
-    description: "1,000 credits a month: 12,000 credits a year, billed yearly.",
-  },
-];
-
-/** Yearly price for a monthly price: monthly x 12 x 0.83, rounded to the cent. */
-export function yearlyPriceFromMonthly(monthly: number): number {
-  return Math.round(monthly * 12 * 0.83 * 100) / 100;
-}
-
 function seedPlans(period: SubscriptionPeriod, seeds: PlanSeed[]): SubscriptionPlan[] {
   return seeds.map((seed) => ({
     id: `sub-${seed.tier}-${period}`,
@@ -381,7 +333,6 @@ export const DEFAULT_SUBSCRIPTIONS: SubscriptionPlan[] = [
   ...seedPlans("daily", DAILY_PLANS),
   ...seedPlans("weekly", WEEKLY_PLANS),
   ...seedPlans("monthly", MONTHLY_PLANS),
-  ...seedPlans("yearly", YEARLY_PLANS),
 ];
 
 /** Advertising is shown to free accounts only. */

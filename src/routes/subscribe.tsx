@@ -32,13 +32,13 @@ export const Route = createFileRoute("/subscribe")({
       {
         name: "description",
         content:
-          "Choose your premium module: the Business Plan for company AI assistants, or BQ Sqwad Learning for AI teachers. 3-day free trial with a verified payment method.",
+          "Choose a Business AI plan, monthly or yearly. 3-day free trial with a verified payment method. Every other feature runs on credits.",
       },
       { property: "og:title", content: "Subscribe — BQ Sqwad AI Business" },
       {
         property: "og:description",
         content:
-          "Business and BQ Sqwad Learning are separate premium modules, each with its own plans and billing cycles. Start a 3-day free trial.",
+          "Business AI plans, monthly or yearly, with a 3-day free trial. Every other feature runs on credits.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

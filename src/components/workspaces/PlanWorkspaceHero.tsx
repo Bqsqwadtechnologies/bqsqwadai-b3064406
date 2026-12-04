@@ -231,7 +231,7 @@ const THEMES: Record<Workspace, WorkspaceTheme> = {
     ],
   },
   companion: {
-    eyebrow: "AI COMPANION PLAN",
+    eyebrow: "AI COMPANION · USES CREDITS",
     title: "Personal Companion Workspace",
     description:
       "A private, calm space for conversation, check-ins, preferences and continuity with clear memory controls.",
@@ -283,7 +283,7 @@ const THEMES: Record<Workspace, WorkspaceTheme> = {
     ],
   },
   lifematters: {
-    eyebrow: "LIFE MATHIS PLAN",
+    eyebrow: "LIFE MATHIS · USES CREDITS",
     title: "Life Planning Workspace",
     description:
       "Organize personal goals, decisions, routines and next steps in a thoughtful, focused environment.",

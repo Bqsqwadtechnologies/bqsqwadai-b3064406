@@ -286,7 +286,7 @@ export function PremiumUpgrades({
         <h2 className="text-lg font-semibold">Premium Upgrades</h2>
       </div>
       <p className="mb-6 max-w-2xl text-sm text-muted-foreground">
-        Add-on tiers unlock extra AI capabilities on top of your learning plan. Every capability is
+        Add-on tiers unlock extra AI capabilities in Learning Studio, paid from your credits. Every capability is
         enforced on our servers, not just hidden in the UI — locked features stay locked even if the
         client is tampered with.
       </p>

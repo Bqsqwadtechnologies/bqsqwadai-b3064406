@@ -286,38 +286,9 @@ export async function premiumCatalog(country: string | null): Promise<PremiumPla
       currency: pricing.currency,
     }));
 
-  const { pricedPlans } = await import("./learning-guard.server");
-  const learning = await pricedPlans(country);
-  const educationPlans: PremiumPlan[] = learning
-    .filter((plan) => plan.price.monthly > 0)
-    .map((plan) => ({
-      module: "education" as const,
-      id: plan.id,
-      name: plan.name,
-      tagline: plan.tagline,
-      features: plan.features,
-      highlight: plan.highlight === true,
-      prices: {
-        monthly: plan.price.monthly,
-        termly: plan.price.termly,
-        yearly: plan.price.yearly,
-      },
-      currency: "USD",
-    }));
-
-  const { COMPANION_PAID_PLANS } = await import("./companion-catalog");
-  const companionPlans: PremiumPlan[] = COMPANION_PAID_PLANS.map((plan) => ({
-    module: "companion" as const,
-    id: plan.id,
-    name: plan.name,
-    tagline: plan.tagline,
-    features: plan.features,
-    highlight: plan.highlight === true,
-    prices: { monthly: plan.monthly, yearly: plan.yearly },
-    currency: "USD",
-  }));
-
-  return [...businessPlans, ...educationPlans, ...companionPlans];
+  // Business AI is the only feature sold as a subscription plan. Learning,
+  // Companion and every other feature run on the shared credit balance.
+  return businessPlans;
 }
 
 export async function resolvePlan(

@@ -45,7 +45,7 @@ export const Route = createFileRoute("/products")({
       {
         name: "description",
         content:
-          "Explore every BQ Sqwad AI product: General AI, Business, Learning AI, Loneliness AI and Frontier Lab — each with its own workspace and plans.",
+          "Explore every BQ Sqwad AI product: General AI, Business, Learning AI, Loneliness AI and Frontier Lab. Every product runs on one shared credit balance; only Business AI has its own plans.",
       },
       { property: "og:title", content: "BQ Sqwad AI Products — AI Agent, Business & Learning AI" },
       {
@@ -68,7 +68,7 @@ function ProductHub() {
       <PageHeader
         eyebrow="Product Hub"
         title="Everything BQ Sqwad AI can be"
-        description="Five products share one account, one credit balance and one login. Open a workspace, or see what each plan unlocks."
+        description="Five products share one account, one credit balance and one login. Every product runs on your credits; only Business AI has its own monthly and yearly plans."
       />
 
       <Section>
@@ -99,7 +99,7 @@ function ProductHub() {
                     <Link to={product.to}>Open {product.name}</Link>
                   </Button>
                   <Button asChild variant="silver" size="sm" className="h-11">
-                    <Link to={product.id === "general" ? "/pricing" : "/subscribe"}>See plans</Link>
+                    <Link to={product.id === "business" ? "/subscribe" : "/credits"}>{product.id === "business" ? "See plans" : "Get credits"}</Link>
                   </Button>
                 </div>
               </article>
