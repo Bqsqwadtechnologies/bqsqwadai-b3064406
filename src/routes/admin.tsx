@@ -166,6 +166,9 @@ const AdminGuidedSupport = lazy(() =>
 const AdminTokenPricing = lazy(() =>
   import("@/components/admin/AdminTokenPricing").then((m) => ({ default: m.AdminTokenPricing })),
 );
+const AdminModeMultipliers = lazy(() =>
+  import("@/components/admin/AdminModeMultipliers").then((m) => ({ default: m.AdminModeMultipliers })),
+);
 const BqLiveCreditPricing = lazy(() =>
   import("@/components/admin/BqLiveCreditPricing").then((m) => ({ default: m.BqLiveCreditPricing })),
 );
@@ -267,6 +270,13 @@ const CATEGORIES: Category[] = [
     icon: Coins,
     keywords: ["credits", "pricing", "tokens", "generation", "models", "features", "billing"],
     render: () => <BqLiveCreditPricing />,
+  },
+  {
+    id: "pricing-mode-multipliers",
+    label: "Pricing-mode multipliers",
+    icon: Coins,
+    keywords: ["multiplier", "advanced mode", "deep", "exam", "research", "simulation", "3x", "pricing"],
+    render: () => <AdminModeMultipliers />,
   },
   {
     id: "credit-management",

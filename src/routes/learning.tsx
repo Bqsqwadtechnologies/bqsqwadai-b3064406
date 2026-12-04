@@ -204,9 +204,7 @@ function LearnerWorkspace({
       </div>
 
 
-      {entitlement?.planName === "School & Tutor" && (
-        <SchoolOperations learners={learners} />
-      )}
+      <SchoolOperations learners={learners} />
 
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -377,7 +375,7 @@ function SchoolOperations({ learners }: { learners: NonNullable<Home>["learners"
     <div className="panel mb-6 space-y-6 border border-emerald-400/25 p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-500">School & Tutor · connected tools</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-500">Classroom tools · billed from your credits</p>
           <h3 className="mt-1 text-lg font-semibold">Classroom & assignment operations</h3>
           <p className="mt-1 text-sm text-muted-foreground">Create classrooms and publish assignments to classes owned by this account.</p>
         </div>

@@ -13,13 +13,9 @@ import { useAuth } from "@/lib/auth-context";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { getLifeMattersHome, sendLifeMattersFeedback } from "@/lib/lifematters.functions";
 import { LIFE_MATTERS_SUGGESTIONS } from "@/lib/lifematters-catalog";
-import { confirmSolutionPayment, startSolutionCheckout } from "@/lib/solutions.functions";
-import {
-  priceFor,
-  productById,
-  type SolutionPeriod,
-  type SolutionPlan,
-} from "@/lib/solutions-catalog";
+import { confirmSolutionPayment } from "@/lib/solutions.functions";
+import { productById } from "@/lib/solutions-catalog";
+import { getConsumerModePricing } from "@/lib/pricing-modes.functions";
 
 export const Route = createFileRoute("/lifematters")({
   head: () => ({
@@ -46,66 +42,8 @@ export const Route = createFileRoute("/lifematters")({
 });
 
 const PRODUCT = productById("lifematters")!;
-const money = (value: number) => (value <= 0 ? "Free" : `$${value.toFixed(2)}`);
 
 type Home = Awaited<ReturnType<typeof getLifeMattersHome>>;
-
-function PlanCard({
-  plan,
-  period,
-  currentPlanId,
-  onSubscribe,
-  busy,
-}: {
-  plan: SolutionPlan;
-  period: SolutionPeriod;
-  currentPlanId: string | null;
-  onSubscribe: (plan: SolutionPlan) => void;
-  busy: boolean;
-}) {
-  const price = priceFor(plan, period);
-  const current = currentPlanId === plan.id;
-  return (
-    <div
-      className={`flex flex-col rounded-2xl border p-5 transition ${
-        plan.highlight
-          ? "border-primary/50 bg-primary/5 shadow-[0_0_40px_-20px_hsl(var(--primary))]"
-          : "border-border/60 bg-card/60"
-      }`}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-base font-semibold">{plan.name}</h3>
-        {plan.highlight && <Badge>Most popular</Badge>}
-        {current && !plan.highlight && <Badge variant="secondary">Your plan</Badge>}
-      </div>
-      <p className="mt-1 text-xs text-muted-foreground">{plan.tagline}</p>
-      <p className="mt-4 text-2xl font-semibold">
-        {money(price)}
-        {price > 0 && (
-          <span className="text-xs font-normal text-muted-foreground">
-            {period === "yearly" ? " / year" : " / month"}
-          </span>
-        )}
-      </p>
-      <ul className="mt-4 flex-1 space-y-2">
-        {plan.features.map((feature) => (
-          <li key={feature} className="flex gap-2 text-xs text-muted-foreground">
-            <Check className="mt-0.5 size-3.5 shrink-0 text-primary" />
-            <span>{feature}</span>
-          </li>
-        ))}
-      </ul>
-      <Button
-        className="mt-5"
-        variant={plan.highlight ? "default" : "outline"}
-        disabled={busy || plan.monthly <= 0 || current}
-        onClick={() => onSubscribe(plan)}
-      >
-        {current ? "Current plan" : plan.monthly <= 0 ? "Included free" : "Subscribe"}
-      </Button>
-    </div>
-  );
-}
 
 function AnswerFeedback({ answer }: { answer: string }) {
   const [sent, setSent] = useState<"" | "helpful" | "not_helpful">("");
@@ -154,10 +92,14 @@ function AnswerFeedback({ answer }: { answer: string }) {
 function LifeMattersPage() {
   const { user } = useAuth();
   const [home, setHome] = useState<Home | null>(null);
-  const [period, setPeriod] = useState<SolutionPeriod>("monthly");
-  const [busyPlan, setBusyPlan] = useState(false);
   const [deep, setDeep] = useState(false);
-  const [showPlans, setShowPlans] = useState(false);
+  const [deepMultiplier, setDeepMultiplier] = useState(3);
+
+  useEffect(() => {
+    void getConsumerModePricing({ data: { feature: "life_matters" } })
+      .then((pricing) => setDeepMultiplier(pricing.multipliers.deep ?? 3))
+      .catch(() => undefined);
+  }, []);
 
   const token = useCallback(async () => {
     const current = getFirebaseAuth().currentUser;
@@ -185,7 +127,7 @@ function LifeMattersPage() {
         if (!idToken) return;
         const result = await confirmSolutionPayment({ data: { idToken, reference } });
         if (result.status === "completed") {
-          toast.success("Your Life Mathis plan is active.");
+          toast.success("Your Life Mathis payment is confirmed.");
           await load();
         } else {
           toast.error("That payment did not complete.");
@@ -198,65 +140,17 @@ function LifeMattersPage() {
     })();
   }, [user, token, load]);
 
-  const subscribe = async (plan: SolutionPlan) => {
-    const idToken = await token();
-    if (!idToken) {
-      toast.error("Please sign in to subscribe.");
-      return;
-    }
-    setBusyPlan(true);
-    try {
-      const result = await startSolutionCheckout({
-        data: {
-          idToken,
-          productId: "lifematters",
-          planId: plan.id,
-          period,
-          origin: window.location.origin,
-        },
-      });
-      window.location.href = result.checkoutUrl;
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Checkout could not be started.");
-    } finally {
-      setBusyPlan(false);
-    }
-  };
-
   const entitlement = home?.entitlement ?? null;
+  const legacyPlan = entitlement?.active && entitlement.planId !== "free" ? entitlement : null;
   const allowance = useMemo(() => {
-    if (!entitlement) return "Sign in for your free Life Mathis conversations.";
-    if (entitlement.checksPerMonth < 0) return `${entitlement.planName} · unlimited`;
-    return `${entitlement.planName} · ${entitlement.remaining} left this month`;
-  }, [entitlement]);
+    if (!user) return "Sign in for your free monthly Life Mathis allowance.";
+    if (legacyPlan) return `${legacyPlan.planName} · covered until your plan ends`;
+    return "Free monthly allowance, then shared credits";
+  }, [user, legacyPlan]);
 
-  const plansSection = (
-    <Section title="Life Mathis plans" className="pt-0">
-      <div className="mb-6 flex justify-center gap-2">
-        {(["monthly", "yearly"] as SolutionPeriod[]).map((value) => (
-          <Button
-            key={value}
-            size="sm"
-            variant={period === value ? "default" : "outline"}
-            onClick={() => setPeriod(value)}
-          >
-            {value === "yearly" ? "Yearly · save 17%" : "Monthly"}
-          </Button>
-        ))}
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {PRODUCT.plans.map((plan) => (
-          <PlanCard
-            key={plan.id}
-            plan={plan}
-            period={period}
-            currentPlanId={entitlement?.planId ?? null}
-            onSubscribe={subscribe}
-            busy={busyPlan}
-          />
-        ))}
-      </div>
-      <p className="mt-6 text-center text-xs text-muted-foreground">
+  const footer = (
+    <Section className="pt-0">
+      <p className="mx-auto max-w-3xl text-center text-xs text-muted-foreground">
         Life Mathis is guidance for thinking clearly — not medical, legal or crisis care. In an
         emergency, contact local emergency services. Questions?{" "}
         <a href="mailto:hello@bqsqwadai.com" className="text-primary hover:underline">
@@ -267,13 +161,13 @@ function LifeMattersPage() {
   );
 
   // Signed in and the product is live: the full-screen Life Mathis workspace.
-  if (user && home && home.enabled !== false && !showPlans) {
+  if (user && home && home.enabled !== false) {
     return (
       <Layout bare>
         <h1 className="sr-only">AI Life Mathis</h1>
         <PersonaChat
           persona="lifematters"
-          workspaceHero={<PlanWorkspaceHero workspace="lifematters" planName={entitlement?.planName} planStatus={entitlement ? "Active" : user ? "Free access" : undefined} />}
+          workspaceHero={<PlanWorkspaceHero workspace="lifematters" planName={legacyPlan?.planName ?? "Shared credits"} planStatus={legacyPlan ? "Active" : "Free monthly allowance"} />}
           voice
           title="AI Life Mathis"
           subtitle={allowance}
@@ -293,16 +187,9 @@ function LifeMattersPage() {
                     ? "border-primary/50 bg-primary/10 text-foreground"
                     : "border-border/60 text-muted-foreground"
                 }`}
-                title="Deep Life Analysis explores consequences, values and long-term outcomes in more depth."
+                title={`Deep Life Analysis explores consequences, values and long-term outcomes in more depth. Billed at ${deepMultiplier}× the standard token rate.`}
               >
-                Deep {deep ? "on" : "off"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowPlans(true)}
-                className="rounded-full border border-border/60 px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
-              >
-                Plans
+                Deep {deep ? `on · ${deepMultiplier}×` : "off"}
               </button>
             </>
           }
@@ -339,7 +226,7 @@ function LifeMattersPage() {
           )}
           <div className="mt-4 flex flex-wrap justify-center gap-3">
             {user ? (
-              <Button onClick={() => setShowPlans(false)}>Open Life Mathis</Button>
+              <Button onClick={() => void load()}>Open Life Mathis</Button>
             ) : (
               <>
                 <Button asChild>
@@ -353,7 +240,7 @@ function LifeMattersPage() {
           </div>
         </div>
       </Section>
-      {plansSection}
+      {footer}
     </Layout>
   );
 }
