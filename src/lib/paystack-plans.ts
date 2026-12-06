@@ -250,12 +250,62 @@ export const BUSINESS_PLANS: BqPlan[] = [
 export const UNMAPPED_MODULE_PLANS = ["business_super_premium", "business_enterprise"] as const;
 
 /**
- * Every Paystack plan that can still renew: credit subscriptions and Business
- * AI. Used to resolve orders, renewals and webhooks. Retired consumer
- * subscriptions (Learning, Companion) had no remaining subscribers and were
- * removed; those features run on the shared credit balance.
+ * RETIRED plans, never offered for new checkout. Kept only so existing
+ * subscribers on these Paystack plan codes still resolve, renew and receive
+ * exactly what they originally bought when Paystack webhooks arrive.
+ * Listed LAST in ALL_HISTORICAL_PLANS so module lookups always prefer the
+ * current plans above.
  */
-export const ALL_HISTORICAL_PLANS: BqPlan[] = [...CREDIT_PLANS, ...BUSINESS_PLANS];
+export const LEGACY_RENEWAL_PLANS: BqPlan[] = [
+  // Business AI yearly v1 (replaced by business_*_yearly_v2).
+  modulePlan({ planId: "business_starter_yearly", name: "Business Starter", module: "business",
+    category: "business-yearly", priceNaira: 408_604, billingInterval: "annually",
+    paystackPlanCode: "PLN_jzykbs80rkyfxz0", modulePlanId: "business_starter",
+    moduleCycle: "yearly", description: "One assistant, billed yearly." }),
+  modulePlan({ planId: "business_basic_yearly", name: "Business Basic", module: "business",
+    category: "business-yearly", priceNaira: 817_222, billingInterval: "annually",
+    paystackPlanCode: "PLN_3upengwixptu31u", modulePlanId: "business_basic",
+    moduleCycle: "yearly", description: "Growing teams, billed yearly." }),
+  modulePlan({ planId: "business_standard_yearly", name: "Business Standard", module: "business",
+    category: "business-yearly", priceNaira: 1_362_046, billingInterval: "annually",
+    paystackPlanCode: "PLN_cqb86cx2kgb4ior", modulePlanId: "business_standard",
+    moduleCycle: "yearly", description: "Multi-assistant deployments, billed yearly." }),
+  modulePlan({ planId: "business_professional_yearly", name: "Business Professional",
+    module: "business", category: "business-yearly", priceNaira: 2_451_694,
+    billingInterval: "annually", paystackPlanCode: "PLN_x1vyb3gg0gcuyqj",
+    modulePlanId: "business_professional", moduleCycle: "yearly",
+    description: "High volume support, billed yearly." }),
+  modulePlan({ planId: "business_premium_yearly", name: "Business", module: "business",
+    category: "business-yearly", priceNaira: 4_086_166, billingInterval: "annually",
+    paystackPlanCode: "PLN_wq4djvqnzvppsu1", modulePlanId: "business_premium",
+    moduleCycle: "yearly", description: "The full business platform, billed yearly." }),
+  // Yearly credit subscriptions (v1 and v2). Credits are no longer sold yearly.
+  credit("credit_yearly_500", "Yearly 500 (legacy)", 500, 81_710, "annually", "PLN_btlsg8o58lhcvzw",
+    "500 credits on a yearly subscription."),
+  credit("credit_yearly_1000", "Yearly 1,000 (legacy)", 1000, 163_434, "annually", "PLN_namy469jo1x57da",
+    "1,000 credits on a yearly subscription."),
+  credit("credit_yearly_100_v2", "Yearly 100", 1200, 162_657, "annually", "PLN_t2ld1olib6ayn65",
+    "100 credits a month: 1,200 credits a year, billed yearly."),
+  credit("credit_yearly_250_v2", "Yearly 250", 3000, 339_018, "annually", "PLN_yh6k7udm7hfodkk",
+    "250 credits a month: 3,000 credits a year, billed yearly."),
+  credit("credit_yearly_500_v2", "Yearly 500", 6000, 610_339, "annually", "PLN_6i7lom9xh9l4gdx",
+    "500 credits a month: 6,000 credits a year, billed yearly."),
+  credit("credit_yearly_1000_v2", "Yearly 1,000", 12000, 1_085_152, "annually", "PLN_zkec5eoq54f5uyo",
+    "1,000 credits a month: 12,000 credits a year, billed yearly."),
+];
+
+/**
+ * Every Paystack plan that can still renew: current credit subscriptions,
+ * Business AI, and retired plans that existing subscribers are still on.
+ * Used to resolve orders, renewals and webhooks. Never used for new checkout.
+ * Retired consumer subscriptions (Learning, Companion) had no remaining
+ * subscribers and were removed; those features run on the shared credit balance.
+ */
+export const ALL_HISTORICAL_PLANS: BqPlan[] = [
+  ...CREDIT_PLANS,
+  ...BUSINESS_PLANS,
+  ...LEGACY_RENEWAL_PLANS,
+];
 
 /** Modules that are no longer sold as subscriptions; usage is billed in credits. */
 export const RETIRED_CONSUMER_MODULES: ReadonlySet<PlanModule> = new Set<PlanModule>([

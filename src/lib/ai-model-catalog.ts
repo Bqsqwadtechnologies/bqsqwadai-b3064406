@@ -135,6 +135,49 @@ export function canUseModel(
   return { ok: true };
 }
 
+/** Fixed public names for the BQ launch models. */
+const BQ_MODEL_BRANDING: Record<string, { displayName: string; description: string }> = {
+  "bq-7-star": { displayName: "BQ-7-Star", description: "Fast everyday intelligence" },
+  "bq-codron": {
+    displayName: "BQ-Codron",
+    description: "Coding advice · Intelligence · Ultra fast",
+  },
+};
+
+const PROVIDER_MODEL_PATTERN =
+  /\b(?:chat\s*gpt|gpt)[\s-]*\d+(?:\.\d+)?(?:[\s-]*(?:luna|terra|sol|mini|nano|pro|turbo))*\b/gi;
+const PROVIDER_NAME_PATTERN = /\b(?:openai|anthropic|claude|gemini|google|lovable)\b/gi;
+
+function stripProviderNames(text: string): string {
+  return text
+    .replace(/\s*[-·,]?\s*powered by\b.*$/gi, "")
+    .replace(PROVIDER_MODEL_PATTERN, "")
+    .replace(PROVIDER_NAME_PATTERN, "")
+    .replace(/\(\s*\)/g, "")
+    .replace(/\(\s*([^()]*?)\s*\)/g, "$1")
+    .replace(/\s{2,}/g, " ")
+    .replace(/^[\s\-·,:]+|[\s\-·,:]+$/g, "")
+    .trim();
+}
+
+/**
+ * Final user-facing names. The two launch models are locked to their BQ
+ * names; any other row is cleaned of outside provider names so nothing like
+ * "ChatGPT 6 Luna" or "powered by GPT-6 Luna" ever reaches the browser.
+ */
+export function publicModelBranding(
+  modelKey: string,
+  displayName: string,
+  description: string,
+): { displayName: string; description: string } {
+  const fixed = BQ_MODEL_BRANDING[modelKey];
+  if (fixed) return fixed;
+  return {
+    displayName: stripProviderNames(displayName) || "BQ Model",
+    description: stripProviderNames(description),
+  };
+}
+
 /** Build the public projection for a signed-in user. */
 export function toPublicProjection(
   models: AiModelCatalogEntry[],
@@ -145,11 +188,12 @@ export function toPublicProjection(
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map((m) => {
       const result = canUseModel(user, m);
+      const brand = publicModelBranding(m.modelKey, m.displayName, m.description);
       return {
         modelKey: m.modelKey,
-        displayName: m.displayName,
+        displayName: brand.displayName,
         icon: m.icon,
-        description: m.description,
+        description: brand.description,
         sortOrder: m.sortOrder,
         locked: !result.ok,
         lockReason: result.ok ? null : result.reason,
