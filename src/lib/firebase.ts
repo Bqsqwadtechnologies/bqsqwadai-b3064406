@@ -2,6 +2,7 @@ import { initializeApp, getApps, getApp, type FirebaseApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider, type Auth, browserLocalPersistence, setPersistence } from "firebase/auth";
 import { getFirestore, type Firestore } from "firebase/firestore";
 import { getStorage, type FirebaseStorage } from "firebase/storage";
+import { PASSWORD_REQUIREMENTS_MESSAGE } from "./password-policy";
 
 // Publishable Firebase web config — safe to ship to the browser.
 export const firebaseConfig = {
@@ -47,13 +48,19 @@ export function firebaseAuthErrorMessage(error: unknown): string {
     typeof error === "object" && error !== null && "code" in error
       ? String((error as { code: unknown }).code)
       : "";
+  const rawMsg = error instanceof Error ? error.message : "";
+  if (
+    code === "auth/password-does-not-meet-requirements" ||
+    code === "auth/weak-password" ||
+    rawMsg.includes("PASSWORD_DOES_NOT_MEET_REQUIREMENTS")
+  ) {
+    return PASSWORD_REQUIREMENTS_MESSAGE;
+  }
   switch (code) {
     case "auth/invalid-email":
       return "That email address doesn't look valid.";
     case "auth/missing-password":
       return "Please enter your password.";
-    case "auth/weak-password":
-      return "Password is too weak — use at least 6 characters.";
     case "auth/email-already-in-use":
       return "An account already exists with this email. Try logging in.";
     case "auth/user-not-found":
@@ -65,7 +72,13 @@ export function firebaseAuthErrorMessage(error: unknown): string {
     case "auth/popup-closed-by-user":
       return "Google sign-in was cancelled.";
     case "auth/popup-blocked":
-      return "Your browser blocked the Google sign-in popup.";
+      return "Your browser blocked the Google sign-in popup. Please allow popups and try again.";
+    case "auth/cancelled-popup-request":
+      return "Google sign-in was cancelled.";
+    case "auth/user-disabled":
+      return "This account has been disabled. Contact support for help.";
+    case "auth/requires-recent-login":
+      return "For your security, please log out and log in again, then retry.";
     case "auth/account-exists-with-different-credential":
       return "This email is already registered with a different sign-in method.";
     case "auth/network-request-failed":
@@ -75,6 +88,6 @@ export function firebaseAuthErrorMessage(error: unknown): string {
     case "auth/operation-not-allowed":
       return "This sign-in method isn't enabled in your Firebase project yet.";
     default:
-      return error instanceof Error ? error.message : "Something went wrong. Please try again.";
+      return rawMsg.replace(/^Firebase:\s*/i, "") || "Something went wrong. Please try again.";
   }
 }

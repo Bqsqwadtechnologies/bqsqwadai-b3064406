@@ -3,10 +3,11 @@ import { Spinner } from "@/components/ui/spinner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   signInWithPopup,
   updateProfile,
 } from "firebase/auth";
-import { Mail, KeyRound, ArrowRight, RefreshCcw } from "lucide-react";
+import { Mail, ArrowRight, Check } from "lucide-react";
 import { trackEvent } from "@/lib/analytics";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,7 @@ import { AuthShell } from "@/components/AuthShell";
 import { GoogleButton } from "@/components/GoogleButton";
 import { firebaseAuthErrorMessage, getFirebaseAuth, googleProvider } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth-context";
-import { requestSignupOtp, validateSignupOtp } from "@/lib/otp/otp.functions";
+import { passwordRules, validatePassword } from "@/lib/password-policy";
 import { syncUserProfile } from "@/lib/account.functions";
 
 export const Route = createFileRoute("/signup")({
@@ -36,78 +37,46 @@ export const Route = createFileRoute("/signup")({
 function SignUp() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  
-  const [step, setStep] = useState<"details" | "otp">("details");
+
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [otp, setOtp] = useState("");
-  
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [cooldown, setCooldown] = useState(0);
+  // Prevents the "already signed in" redirect from racing the welcome-credit
+  // sync while an account is being created on this page.
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
-    if (user) void navigate({ to: "/chat", replace: true });
-  }, [user, navigate]);
+    if (user && !creating) void navigate({ to: "/chat", replace: true });
+  }, [user, creating, navigate]);
 
-  useEffect(() => {
-    if (cooldown > 0) {
-      const timer = setTimeout(() => setCooldown(cooldown - 1), 1000);
-      return () => clearTimeout(timer);
-    }
-  }, [cooldown]);
+  const rules = passwordRules(password);
 
-  const handleRequestOtp = async (event: React.FormEvent) => {
+  const handleSignUp = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy) return;
-    if (password.length < 8) {
-      toast.error("Use a password with at least 8 characters.");
-      return;
-    }
-    
-    setBusy(true);
-    try {
-      const res = await requestSignupOtp({ data: { email: email.trim() } });
-      if (res.success) {
-        toast.success(res.message);
-        setStep("otp");
-        if (res.cooldownSeconds) setCooldown(res.cooldownSeconds);
-        else setCooldown(60);
-      } else {
-        toast.error(res.message);
-      }
-    } catch (error) {
-      toast.error("Could not send verification code.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleVerifyAndSignUp = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (busy) return;
-    if (otp.length !== 6) {
-      toast.error("Enter the 6-digit code sent to your email.");
+    const pwError = validatePassword(password);
+    if (pwError) {
+      toast.error(pwError);
       return;
     }
 
     setBusy(true);
+    setCreating(true);
     try {
-      const verifyRes = await validateSignupOtp({ data: { email: email.trim(), otp } });
-      if (!verifyRes.success) {
-        toast.error(verifyRes.message);
-        setBusy(false);
-        return;
-      }
-
       const auth = getFirebaseAuth();
       const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-      
+
       if (fullName.trim()) {
         await updateProfile(cred.user, { displayName: fullName.trim() });
       }
-      // Do not rely only on the AuthProvider's background sync: finish the
-      // trusted profile + one-time welcome-credit grant before entering chat.
+      // Email confirmation is sent by the account service directly and never
+      // blocks registration.
+      void sendEmailVerification(cred.user).catch(() => undefined);
+
+      // Finish the trusted profile + one-time welcome-credit grant before
+      // entering chat instead of relying only on the background sync.
       const idToken = await cred.user.getIdToken(true);
       const syncedProfile = await syncUserProfile({
         data: { idToken, fullName: fullName.trim() || undefined },
@@ -119,11 +88,18 @@ function SignUp() {
           : "Welcome to BQ Sqwad AI!",
       );
       await navigate({ to: "/chat" });
-
     } catch (error) {
-      toast.error(firebaseAuthErrorMessage(error));
+      // If the account was created but profile sync failed, still let the
+      // user in; the app's auth provider retries the profile sync.
+      if (getFirebaseAuth().currentUser) {
+        toast.success("Account created. Finishing your setup…");
+        await navigate({ to: "/chat" });
+      } else {
+        toast.error(firebaseAuthErrorMessage(error));
+      }
     } finally {
       setBusy(false);
+      setCreating(false);
     }
   };
 
@@ -148,61 +124,6 @@ function SignUp() {
     }
   };
 
-  if (step === "otp") {
-    return (
-      <AuthShell variant="signup"
-        title="Verify your email"
-        subtitle={`We sent a code to ${email}`}
-        footer={
-          <button 
-            onClick={() => setStep("details")} 
-            className="text-xs text-muted-foreground hover:text-neon underline"
-          >
-            Change email address
-          </button>
-        }
-      >
-        <form className="space-y-5" onSubmit={handleVerifyAndSignUp}>
-          <div className="space-y-2">
-            <Label htmlFor="otp">Verification Code</Label>
-            <div className="relative">
-              <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-              <Input
-                id="otp"
-                placeholder="123456"
-                value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                className="pl-10 tracking-[0.5em] font-bold text-center text-lg"
-                required
-              />
-            </div>
-          </div>
-          
-          <Button type="submit" variant="hero" size="lg" className="w-full" disabled={busy}>
-            {busy ? <Spinner className="mr-2 size-4 animate-pulse" /> : <ArrowRight className="mr-2 size-4" />}
-            Verify & Create Account
-          </Button>
-
-          <Button 
-            type="button" 
-            variant="ghost" 
-            size="sm" 
-            className="w-full"
-            disabled={busy || cooldown > 0}
-            onClick={handleRequestOtp}
-          >
-            {cooldown > 0 ? `Resend in ${cooldown}s` : (
-              <span className="flex items-center gap-2">
-                <RefreshCcw className="size-3" />
-                Resend code
-              </span>
-            )}
-          </Button>
-        </form>
-      </AuthShell>
-    );
-  }
-
   return (
     <AuthShell variant="signup"
       title="Create your account"
@@ -220,7 +141,7 @@ function SignUp() {
       <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
         <span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" />
       </div>
-      <form className="space-y-5" onSubmit={handleRequestOtp}>
+      <form className="space-y-5" onSubmit={handleSignUp}>
         <div className="space-y-2">
           <Label htmlFor="name">Full name</Label>
           <Input
@@ -250,15 +171,38 @@ function SignUp() {
         </div>
         <div className="space-y-2">
           <Label htmlFor="password">Password</Label>
-          <Input
-            id="password"
-            type="password"
-            autoComplete="new-password"
-            placeholder="At least 8 characters"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
+          <div className="relative">
+            <Input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              placeholder="8+ characters, A-Z, a-z and 0-9"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="pr-16"
+              aria-describedby="password-rules"
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground hover:text-neon"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+            >
+              {showPassword ? "Hide" : "Show"}
+            </button>
+          </div>
+          <ul id="password-rules" className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+            {rules.map((rule) => (
+              <li
+                key={rule.label}
+                className={`flex items-center gap-1.5 ${rule.met ? "text-neon" : "text-muted-foreground"}`}
+              >
+                {rule.met ? <Check className="size-3" /> : <span className="inline-block size-3 text-center">•</span>}
+                {rule.label}
+              </li>
+            ))}
+          </ul>
         </div>
         <label className="flex items-start gap-3 text-xs text-muted-foreground">
           <input
@@ -280,8 +224,8 @@ function SignUp() {
           </span>
         </label>
         <Button type="submit" variant="hero" size="lg" className="w-full" disabled={busy}>
-          {busy && <Spinner className="mr-2 size-4 animate-pulse" />}
-          Continue
+          {busy ? <Spinner className="mr-2 size-4 animate-pulse" /> : <ArrowRight className="mr-2 size-4" />}
+          {busy ? "Creating account…" : "Create account"}
         </Button>
 
       </form>

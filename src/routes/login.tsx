@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { AuthShell } from "@/components/AuthShell";
 import { GoogleButton } from "@/components/GoogleButton";
 import { firebaseAuthErrorMessage, getFirebaseAuth, googleProvider } from "@/lib/firebase";
+import { PASSWORD_REQUIREMENTS_MESSAGE } from "@/lib/password-policy";
 import { useAuth } from "@/lib/auth-context";
 
 export const Route = createFileRoute("/login")({
@@ -52,7 +53,12 @@ function Login() {
       await navigate({ to: "/chat" });
 
     } catch (error) {
-      toast.error(firebaseAuthErrorMessage(error));
+      const message = firebaseAuthErrorMessage(error);
+      toast.error(
+        message === PASSWORD_REQUIREMENTS_MESSAGE
+          ? "Your password needs updating to meet the new requirements. Use \"Forgot password?\" to set a new one."
+          : message,
+      );
     } finally {
       setBusy(false);
     }
