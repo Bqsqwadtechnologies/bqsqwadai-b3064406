@@ -82,6 +82,7 @@ import { Route as ApiNativeBillingRouteImport } from './routes/api/native/billin
 import { Route as ApiNativeBusinessRouteImport } from './routes/api/native/business'
 import { Route as ApiNativeBusinessPlaybooksRouteImport } from './routes/api/native/business-playbooks'
 import { Route as ApiNativeChatsRouteImport } from './routes/api/native/chats'
+import { Route as ApiNativeCodronRouteImport } from './routes/api/native/codron'
 import { Route as ApiNativeConsentRouteImport } from './routes/api/native/consent'
 import { Route as ApiNativeContactSalesNotifyRouteImport } from './routes/api/native/contact-sales-notify'
 import { Route as ApiNativeDeviceCommandRouteImport } from './routes/api/native/device-command'
@@ -490,6 +491,11 @@ const ApiNativeChatsRoute = ApiNativeChatsRouteImport.update({
   path: '/api/native/chats',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNativeCodronRoute = ApiNativeCodronRouteImport.update({
+  id: '/api/native/codron',
+  path: '/api/native/codron',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiNativeConsentRoute = ApiNativeConsentRouteImport.update({
   id: '/api/native/consent',
   path: '/api/native/consent',
@@ -774,6 +780,7 @@ export interface FileRoutesByFullPath {
   '/api/native/business': typeof ApiNativeBusinessRoute
   '/api/native/business-playbooks': typeof ApiNativeBusinessPlaybooksRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
+  '/api/native/codron': typeof ApiNativeCodronRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
   '/api/native/contact-sales-notify': typeof ApiNativeContactSalesNotifyRoute
   '/api/native/device-command': typeof ApiNativeDeviceCommandRoute
@@ -888,6 +895,7 @@ export interface FileRoutesByTo {
   '/api/native/business': typeof ApiNativeBusinessRoute
   '/api/native/business-playbooks': typeof ApiNativeBusinessPlaybooksRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
+  '/api/native/codron': typeof ApiNativeCodronRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
   '/api/native/contact-sales-notify': typeof ApiNativeContactSalesNotifyRoute
   '/api/native/device-command': typeof ApiNativeDeviceCommandRoute
@@ -1004,6 +1012,7 @@ export interface FileRoutesById {
   '/api/native/business': typeof ApiNativeBusinessRoute
   '/api/native/business-playbooks': typeof ApiNativeBusinessPlaybooksRoute
   '/api/native/chats': typeof ApiNativeChatsRoute
+  '/api/native/codron': typeof ApiNativeCodronRoute
   '/api/native/consent': typeof ApiNativeConsentRoute
   '/api/native/contact-sales-notify': typeof ApiNativeContactSalesNotifyRoute
   '/api/native/device-command': typeof ApiNativeDeviceCommandRoute
@@ -1121,6 +1130,7 @@ export interface FileRouteTypes {
     | '/api/native/business'
     | '/api/native/business-playbooks'
     | '/api/native/chats'
+    | '/api/native/codron'
     | '/api/native/consent'
     | '/api/native/contact-sales-notify'
     | '/api/native/device-command'
@@ -1235,6 +1245,7 @@ export interface FileRouteTypes {
     | '/api/native/business'
     | '/api/native/business-playbooks'
     | '/api/native/chats'
+    | '/api/native/codron'
     | '/api/native/consent'
     | '/api/native/contact-sales-notify'
     | '/api/native/device-command'
@@ -1350,6 +1361,7 @@ export interface FileRouteTypes {
     | '/api/native/business'
     | '/api/native/business-playbooks'
     | '/api/native/chats'
+    | '/api/native/codron'
     | '/api/native/consent'
     | '/api/native/contact-sales-notify'
     | '/api/native/device-command'
@@ -1461,6 +1473,7 @@ export interface RootRouteChildren {
   ApiNativeBusinessRoute: typeof ApiNativeBusinessRoute
   ApiNativeBusinessPlaybooksRoute: typeof ApiNativeBusinessPlaybooksRoute
   ApiNativeChatsRoute: typeof ApiNativeChatsRoute
+  ApiNativeCodronRoute: typeof ApiNativeCodronRoute
   ApiNativeConsentRoute: typeof ApiNativeConsentRoute
   ApiNativeContactSalesNotifyRoute: typeof ApiNativeContactSalesNotifyRoute
   ApiNativeDeviceCommandRoute: typeof ApiNativeDeviceCommandRoute
@@ -2016,6 +2029,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNativeChatsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/native/codron': {
+      id: '/api/native/codron'
+      path: '/api/native/codron'
+      fullPath: '/api/native/codron'
+      preLoaderRoute: typeof ApiNativeCodronRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/native/consent': {
       id: '/api/native/consent'
       path: '/api/native/consent'
@@ -2407,6 +2427,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNativeBusinessRoute: ApiNativeBusinessRoute,
   ApiNativeBusinessPlaybooksRoute: ApiNativeBusinessPlaybooksRoute,
   ApiNativeChatsRoute: ApiNativeChatsRoute,
+  ApiNativeCodronRoute: ApiNativeCodronRoute,
   ApiNativeConsentRoute: ApiNativeConsentRoute,
   ApiNativeContactSalesNotifyRoute: ApiNativeContactSalesNotifyRoute,
   ApiNativeDeviceCommandRoute: ApiNativeDeviceCommandRoute,
