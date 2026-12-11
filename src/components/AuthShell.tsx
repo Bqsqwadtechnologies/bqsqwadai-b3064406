@@ -29,7 +29,10 @@ export function AuthShell({
     };
   }, []);
 
-  const [muted, setMuted] = useState(true);
+  // Sound is ON by default. A visitor's choice to mute is remembered on this device.
+  const MUTE_KEY = "bq-auth-video-muted";
+  const [muted, setMuted] = useState(false);
+  const userMutedRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const show =
     !!media?.enabled &&
@@ -38,27 +41,65 @@ export function AuthShell({
 
   const intro = show && !!media?.videoUrl;
 
-  // Try to play with sound; browsers that block audible autoplay get a muted
-  // start plus a clear "Tap for sound" button.
+  useEffect(() => {
+    try {
+      userMutedRef.current = window.localStorage.getItem(MUTE_KEY) === "1";
+    } catch {
+      userMutedRef.current = false;
+    }
+  }, []);
+
+  // Start with sound. Browsers that block audible autoplay start the video
+  // silently, then sound turns on at the visitor's first tap, click or key press
+  // (unless they chose to mute).
   useEffect(() => {
     const v = videoRef.current;
     if (!intro || !v) return;
-    v.muted = false;
+    let cancelled = false;
+    const wantSound = !userMutedRef.current;
+    const unlock = (event: Event) => {
+      if (cancelled || userMutedRef.current) return;
+      // The sound/pause buttons handle themselves.
+      const target = event.target as Element | null;
+      if (target?.closest?.("[data-auth-video-controls]")) return;
+      v.muted = false;
+      v.volume = 1;
+      setMuted(false);
+      void v.play().catch(() => {});
+      detach();
+    };
+    const events = ["pointerdown", "keydown", "touchstart"] as const;
+    const detach = () => events.forEach((e) => document.removeEventListener(e, unlock, true));
+    v.muted = !wantSound;
+    v.volume = 1;
+    setMuted(!wantSound);
     v.play()
-      .then(() => setMuted(false))
       .catch(() => {
+        if (cancelled) return;
         v.muted = true;
         setMuted(true);
         void v.play().catch(() => {});
+        if (wantSound) events.forEach((e) => document.addEventListener(e, unlock, { capture: true }));
       });
+    return () => {
+      cancelled = true;
+      detach();
+    };
   }, [intro]);
 
   const toggleSound = () => {
     const v = videoRef.current;
     if (!v) return;
-    v.muted = !v.muted;
-    setMuted(v.muted);
-    if (!v.muted) { void v.play().catch(() => {}); setPaused(false); }
+    const nextMuted = !v.muted;
+    v.muted = nextMuted;
+    userMutedRef.current = nextMuted;
+    try {
+      window.localStorage.setItem(MUTE_KEY, nextMuted ? "1" : "0");
+    } catch {
+      /* storage unavailable */
+    }
+    setMuted(nextMuted);
+    if (!nextMuted) { v.volume = 1; void v.play().catch(() => {}); setPaused(false); }
   };
 
   const [paused, setPaused] = useState(false);
@@ -86,10 +127,8 @@ export function AuthShell({
               src={media.videoUrl}
               poster={media.posterUrl || undefined}
               loop
-              autoPlay
-              muted
               playsInline
-              preload="metadata"
+              preload="auto"
               onError={() => setMediaFailed(true)}
             />
           ) : (
@@ -99,14 +138,14 @@ export function AuthShell({
         </div>
       ) : null}
       {intro && !mediaFailed ? (
-        <div className="fixed right-4 top-4 z-20 flex gap-2">
+        <div data-auth-video-controls className="fixed right-4 top-4 z-20 flex gap-2">
           <Button variant="outline" size="sm" onClick={togglePlay} className="gap-2 bg-background/60 backdrop-blur" aria-label={paused ? "Play background video" : "Pause background video"}>
             {paused ? <Play className="size-4" /> : <Pause className="size-4" />}
             {paused ? "Play" : "Pause"}
           </Button>
           <Button variant="outline" size="sm" onClick={toggleSound} className="gap-2 bg-background/60 backdrop-blur" aria-label={muted ? "Turn video sound on" : "Mute video"} aria-pressed={!muted}>
             {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
-            {muted ? "Tap for sound" : "Mute"}
+            {muted ? "Sound on" : "Mute"}
           </Button>
         </div>
       ) : null}
