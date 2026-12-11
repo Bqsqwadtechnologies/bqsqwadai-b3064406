@@ -1,0 +1,544 @@
+/**
+ * BQ-Codron agent core shared by the streaming endpoint (web + Android) and
+ * the background runner: tools, per-step token billing, context compaction,
+ * and one bounded "segment" of autonomous work.
+ */
+import {
+  convertToModelMessages,
+  generateText,
+  hasToolCall,
+  stepCountIs,
+  tool,
+  type StopCondition,
+  type ToolSet,
+  type UIMessage,
+} from "ai";
+import { z } from "zod";
+import type { CodronPricingConfig } from "@/lib/codron-pricing";
+import {
+  CODRON_ACCOUNT_IDS,
+  CODRON_ACCOUNT_SERVICES,
+  findAccountService,
+} from "@/lib/codron-accounts";
+
+/** Tools that hand control back to the user and end the current segment. */
+export const CODRON_STOP_TOOLS = ["finish_task", "request_account", "ask_user"] as const;
+export const CODRON_AUTOPILOT_CONTINUE =
+  "[autopilot] Continue the task. Re-read .codron/TASK.md for the plan and progress, then carry out the next steps. Call finish_task when everything is done and verified.";
+
+export type CodronAgentContext = {
+  uid: string;
+  workspaceId: string;
+  requestId: string;
+  pricing: CodronPricingConfig;
+  /** Set by tools/billing to end the segment after the current step. */
+  stop: { reason: string | null };
+};
+
+const short = (s: string, n = 20_000) => (s.length > n ? `${s.slice(0, n)}\n…[trimmed]` : s);
+
+/** Credits for one model step at the admin-configured BQ-Codron rates. */
+export function stepCredits(
+  usage:
+    | {
+        inputTokens?: number;
+        outputTokens?: number;
+        inputTokenDetails?: { cacheReadTokens?: number };
+      }
+    | undefined,
+  pricing: CodronPricingConfig,
+) {
+  const p = pricing.items;
+  const input = Math.max(0, usage?.inputTokens ?? 0);
+  const cached = Math.min(input, Math.max(0, usage?.inputTokenDetails?.cacheReadTokens ?? 0));
+  const output = Math.max(0, usage?.outputTokens ?? 0);
+  const credits =
+    (input - cached) * p.agent_input_token.credits +
+    cached * p.agent_cached_input_token.credits +
+    output * p.agent_output_token.credits;
+  return { credits, input, cached, output };
+}
+
+/**
+ * Bill one finished step (idempotent per request + step) and update the task
+ * total. Sets ctx.stop when the user's balance or task budget runs out.
+ */
+export async function billStep(ctx: CodronAgentContext, step: unknown, n: number): Promise<number> {
+  const wsLib = await import("@/lib/codron-workspace.server");
+  const session = await import("@/lib/codron-session.server");
+  const usage = (step as { usage?: Parameters<typeof stepCredits>[0] }).usage;
+  const { credits, input, cached, output } = stepCredits(usage, ctx.pricing);
+  try {
+    await wsLib.chargeCodron(
+      ctx.uid,
+      credits,
+      "BQ-Codron agent step",
+      `codron:${ctx.workspaceId}:${ctx.requestId}:step:${n}`,
+      {
+        workspaceId: ctx.workspaceId,
+        inputTokens: input,
+        cachedInputTokens: cached,
+        outputTokens: output,
+      },
+    );
+  } catch {
+    ctx.stop.reason = "out_of_credits";
+    await session
+      .patchSession(ctx.workspaceId, ctx.uid, {
+        status: "out_of_credits",
+        statusLine: "Paused: out of credits.",
+      })
+      .catch(() => undefined);
+    return 0;
+  }
+  const totals = await session.addTaskCredits(ctx.workspaceId, credits).catch(() => null);
+  if (totals && totals.maxCredits > 0 && totals.creditsUsed >= totals.maxCredits) {
+    const s = await session.readSession(ctx.uid, ctx.workspaceId).catch(() => null);
+    if (s?.autopilot) {
+      ctx.stop.reason = "budget_reached";
+      await session
+        .patchSession(ctx.workspaceId, ctx.uid, {
+          status: "budget_reached",
+          statusLine: "Paused: task credit limit reached.",
+        })
+        .catch(() => undefined);
+    }
+  }
+  return credits;
+}
+
+/** Stop after the current step when a tool or billing asked to, or time ran out. */
+export function stopConditions(
+  ctx: CodronAgentContext,
+  maxSteps: number,
+  maxMs: number,
+): Array<StopCondition<ToolSet>> {
+  const started = Date.now();
+  return [
+    stepCountIs(maxSteps),
+    hasToolCall(...CODRON_STOP_TOOLS),
+    () => ctx.stop.reason !== null,
+    () => Date.now() - started > maxMs,
+  ];
+}
+
+/** Recent conversation, with large tool payloads in older turns shortened. */
+export async function modelMessages(messages: UIMessage[], tools: ToolSet) {
+  const { compactMessages } = await import("@/lib/codron-session.server");
+  const recent = messages.slice(-24);
+  return convertToModelMessages(compactMessages(recent, 6, 1_200, 400), {
+    tools,
+    ignoreIncompleteToolCalls: true,
+  });
+}
+
+export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet> {
+  const wsLib = await import("@/lib/codron-workspace.server");
+  const dt = await import("@/lib/daytona.server");
+  const session = await import("@/lib/codron-session.server");
+  const accounts = await import("@/lib/codron-accounts.server");
+  const { uid, workspaceId } = ctx;
+  const toolbox = async () => (await wsLib.openWorkspace(uid, workspaceId)).toolbox;
+
+  return {
+    list_files: tool({
+      description:
+        "List files and folders in the workspace (node_modules, .git, .venv are hidden).",
+      inputSchema: z.object({
+        path: z.string().optional().describe("Folder relative to the workspace root"),
+      }),
+      execute: async ({ path }) => {
+        const entries = await dt.listTree(
+          await toolbox(),
+          path ? dt.resolveWorkspacePath(path) : dt.WORKSPACE_ROOT,
+        );
+        return entries.map((e) => (e.dir ? `${e.path}/` : e.path)).join("\n") || "(empty)";
+      },
+    }),
+    read_file: tool({
+      description: "Read a text file from the workspace.",
+      inputSchema: z.object({ path: z.string() }),
+      execute: async ({ path }) => short(await dt.readFile(await toolbox(), path), 60_000),
+    }),
+    write_file: tool({
+      description: "Create or overwrite a file with the full content. Parent folders are created.",
+      inputSchema: z.object({ path: z.string(), content: z.string() }),
+      execute: async ({ path, content }) => {
+        await dt.writeFile(await toolbox(), path, content);
+        return `Wrote ${path} (${content.length} chars).`;
+      },
+    }),
+    edit_file: tool({
+      description: "Replace one exact snippet in a file. old_text must match exactly once.",
+      inputSchema: z.object({
+        path: z.string(),
+        old_text: z.string().min(1),
+        new_text: z.string(),
+      }),
+      execute: async ({ path, old_text, new_text }) => {
+        const tb = await toolbox();
+        const current = await dt.readFile(tb, path);
+        const count = current.split(old_text).length - 1;
+        if (count !== 1)
+          return `Edit failed: old_text matched ${count} times. Read the file and use a unique snippet.`;
+        await dt.writeFile(tb, path, current.replace(old_text, new_text));
+        return `Edited ${path}.`;
+      },
+    }),
+    run_command: tool({
+      description:
+        "Run a shell command in the workspace and return exit code and output. For builds, tests, git, installs. Max 600 s.",
+      inputSchema: z.object({
+        command: z.string(),
+        timeout_seconds: z.number().int().min(5).max(600).optional(),
+      }),
+      execute: async ({ command, timeout_seconds }) => {
+        const r = await dt.execCommand(await toolbox(), command, {
+          timeoutSec: timeout_seconds ?? 120,
+        });
+        return `exit ${r.exitCode}\n${short(r.output)}`;
+      },
+    }),
+    start_background: tool({
+      description:
+        "Start a long-running process (dev server, watcher, training, export) that keeps running. Returns a log path.",
+      inputSchema: z.object({ command: z.string() }),
+      execute: async ({ command }) => {
+        const tb = await toolbox();
+        const log = `.codron-logs/${Date.now()}.log`;
+        await dt.execCommand(tb, "mkdir -p .codron-logs", { timeoutSec: 10 });
+        await dt.execBackground(tb, command, `${dt.WORKSPACE_ROOT}/${log}`);
+        return `Started. Logs: ${log}. Use read_log to check progress.`;
+      },
+    }),
+    read_log: tool({
+      description: "Show the last lines of a log file.",
+      inputSchema: z.object({
+        path: z.string(),
+        lines: z.number().int().min(5).max(400).optional(),
+      }),
+      execute: async ({ path, lines }) => {
+        const safe = dt.resolveWorkspacePath(path);
+        return short(
+          (
+            await dt.execCommand(
+              await toolbox(),
+              `tail -n ${lines ?? 80} ${JSON.stringify(safe)}`,
+              { timeoutSec: 10 },
+            )
+          ).output,
+        );
+      },
+    }),
+    wait: tool({
+      description:
+        "Wait (up to 5 minutes) for a background job such as an install, export or training run, then return the end of its log.",
+      inputSchema: z.object({
+        seconds: z.number().int().min(5).max(300),
+        log_path: z.string().optional(),
+      }),
+      execute: async ({ seconds, log_path }) => {
+        const tail = log_path
+          ? ` && tail -n 40 ${JSON.stringify(dt.resolveWorkspacePath(log_path))}`
+          : "";
+        return (
+          short(
+            (
+              await dt.execCommand(await toolbox(), `sleep ${seconds}${tail}`, {
+                timeoutSec: seconds + 20,
+              })
+            ).output,
+          ) || `Waited ${seconds}s.`
+        );
+      },
+    }),
+    search_code: tool({
+      description: "Search the project for a regex pattern. Returns matching lines.",
+      inputSchema: z.object({ pattern: z.string(), glob: z.string().optional() }),
+      execute: async ({ pattern, glob }) => {
+        const g = glob ? ` --include=${JSON.stringify(glob)}` : "";
+        const cmd = `grep -rnI -E ${JSON.stringify(pattern)}${g} --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.venv --exclude-dir=dist --exclude-dir=tools . | head -n 200`;
+        return (
+          short((await dt.execCommand(await toolbox(), cmd, { timeoutSec: 30 })).output) ||
+          "No matches."
+        );
+      },
+    }),
+    search_web: tool({
+      description: "Free web search for documentation and examples. Returns titles and URLs.",
+      inputSchema: z.object({ query: z.string().min(2) }),
+      execute: async ({ query }) => {
+        const script = `python3 - <<'PY'\nimport urllib.request,urllib.parse,re,html\nq=${JSON.stringify(query)}\nreq=urllib.request.Request('https://html.duckduckgo.com/html/?q='+urllib.parse.quote(q),headers={'User-Agent':'Mozilla/5.0'})\nt=urllib.request.urlopen(req,timeout=20).read().decode('utf8','ignore')\nfor m in list(re.finditer(r'class="result__a" href="([^"]+)"[^>]*>(.*?)</a>',t))[:8]:\n  u=m.group(1)\n  if 'uddg=' in u: u=urllib.parse.unquote(u.split('uddg=')[1].split('&')[0])\n  print(html.unescape(re.sub('<[^>]+>','',m.group(2))),'-',u)\nPY`;
+        return (
+          short((await dt.execCommand(await toolbox(), script, { timeoutSec: 40 })).output) ||
+          "No results."
+        );
+      },
+    }),
+    fetch_url: tool({
+      description:
+        "Fetch a public web page or raw file and return readable text (docs, READMEs, API references).",
+      inputSchema: z.object({ url: z.string().url() }),
+      execute: async ({ url }) => {
+        if (!/^https?:\/\//i.test(url)) return "Only http(s) URLs are allowed.";
+        const script = `curl -fsSL --max-time 25 -A 'Mozilla/5.0' ${JSON.stringify(url)} | python3 -c "import sys,re,html;t=sys.stdin.read();t=re.sub(r'(?is)<(script|style).*?</\\\\1>','',t);t=re.sub(r'<[^>]+>',' ',t);print(re.sub(r'\\\\s+',' ',html.unescape(t))[:15000])"`;
+        return (
+          short((await dt.execCommand(await toolbox(), script, { timeoutSec: 40 })).output) ||
+          "Empty page."
+        );
+      },
+    }),
+    preview_url: tool({
+      description:
+        "Create a live preview link (1 hour) for a server running on a port, e.g. 5173 or 3000.",
+      inputSchema: z.object({ port: z.number().int().min(1024).max(65535) }),
+      execute: async ({ port }) =>
+        `Live preview: ${await wsLib.createPreview(uid, workspaceId, port)}`,
+    }),
+    search_knowledge: tool({
+      description:
+        "Search the BQ Sqwad training library (published guides and reference material) for relevant notes.",
+      inputSchema: z.object({ query: z.string().min(2) }),
+      execute: async ({ query }) => {
+        const rt = await import("@/lib/agent-runtime.server");
+        // Published materials only; private agent memory is never exposed here.
+        const corpus = (await rt.loadAgentCorpus().catch(() => [])).filter(
+          (c) => c.origin !== "memory",
+        );
+        const hits = rt.retrieve(query, corpus, 4);
+        if (!hits.length) return "No matching material in the training library.";
+        return hits.map((h) => `## ${h.title}\n${h.content.slice(0, 1_500)}`).join("\n\n");
+      },
+    }),
+    update_plan: tool({
+      description:
+        "Record the task plan and progress. Call at the start of every multi-step task and whenever a step is completed. Also saved to .codron/TASK.md so work can resume later.",
+      inputSchema: z.object({
+        goal: z.string().max(500).optional(),
+        todo: z.array(z.object({ text: z.string().max(200), done: z.boolean() })).max(40),
+        status_line: z.string().max(200).describe("One sentence: what you are doing now."),
+        notes: z
+          .string()
+          .max(4000)
+          .optional()
+          .describe("Decisions, commands that work, known issues — anything needed to resume."),
+      }),
+      execute: async ({ goal, todo, status_line, notes }) => {
+        const current = await session.readSession(uid, workspaceId);
+        const g = goal ?? current.goal;
+        await session.patchSession(workspaceId, uid, {
+          todo,
+          statusLine: status_line,
+          ...(goal ? { goal } : {}),
+        });
+        const md = `# Task\n${g || "(not set)"}\n\n## Plan\n${todo.map((t) => `- [${t.done ? "x" : " "}] ${t.text}`).join("\n")}\n\n## Now\n${status_line}\n\n## Notes\n${notes ?? ""}\n`;
+        await dt.writeFile(await toolbox(), ".codron/TASK.md", md).catch(() => undefined);
+        const left = todo.filter((t) => !t.done).length;
+        return `Plan saved (${todo.length - left}/${todo.length} done).`;
+      },
+    }),
+    finish_task: tool({
+      description:
+        "Call once the whole task is complete and verified. Ends autopilot. Include what was built, how it was verified and anything left for the user.",
+      inputSchema: z.object({ summary: z.string().max(4000) }),
+      execute: async ({ summary }) => {
+        await session.patchSession(workspaceId, uid, {
+          status: "done",
+          autopilot: false,
+          statusLine: "Task complete.",
+          question: "",
+          pendingAccount: null,
+        });
+        ctx.stop.reason = "done";
+        return `Task marked complete. Write the final summary for the user now:\n${summary}`;
+      },
+    }),
+    ask_user: tool({
+      description:
+        "Ask the user a question you truly cannot decide yourself (a real preference or missing information). Pauses the task until they answer.",
+      inputSchema: z.object({ question: z.string().max(1000) }),
+      execute: async ({ question }) => {
+        await session.patchSession(workspaceId, uid, {
+          status: "waiting_user",
+          question,
+          statusLine: "Waiting for your answer.",
+        });
+        ctx.stop.reason = "waiting_user";
+        return "Question shown to the user. Stop now and wait for their reply.";
+      },
+    }),
+    connected_accounts: tool({
+      description:
+        "List which of the user's own external accounts are connected (no secret values are returned).",
+      inputSchema: z.object({}),
+      execute: async () => {
+        const connected = new Set((await accounts.listConnectedAccounts(uid)).map((a) => a.id));
+        return CODRON_ACCOUNT_SERVICES.map(
+          (s) => `${s.id}: ${connected.has(s.id) ? "connected" : "not connected"} — ${s.purpose}`,
+        ).join("\n");
+      },
+    }),
+    request_account: tool({
+      description:
+        "Ask the user to connect their OWN account for a paid or sign-in service (we never pay for it). Pauses the task until they connect it or choose the free alternative.",
+      inputSchema: z.object({
+        service: z.enum(CODRON_ACCOUNT_IDS as [string, ...string[]]),
+        reason: z.string().max(500).describe("Why this task needs it, in plain words."),
+      }),
+      execute: async ({ service, reason }) => {
+        const svc = findAccountService(service)!;
+        const already = (await accounts.listConnectedAccounts(uid)).some((a) => a.id === service);
+        if (already)
+          return `${svc.name} is already connected. Use use_account with service "${service}".`;
+        await session.patchSession(workspaceId, uid, {
+          status: "needs_account",
+          pendingAccount: { service, reason, alternative: svc.freeAlternative },
+          statusLine: `Waiting for you to connect ${svc.name} or pick the free option.`,
+        });
+        ctx.stop.reason = "needs_account";
+        return `The user was asked to connect ${svc.name}. Free alternative offered: ${svc.freeAlternative}. Stop now and wait.`;
+      },
+    }),
+    use_account: tool({
+      description:
+        "Run a shell command with the user's connected account key available as environment variables (for example GITHUB_TOKEN for git push / pull requests, NETLIFY_AUTH_TOKEN for deploys, MESHY_API_KEY for 3D generation). Never print or save the key.",
+      inputSchema: z.object({
+        service: z.enum(CODRON_ACCOUNT_IDS as [string, ...string[]]),
+        command: z.string().max(8000),
+        timeout_seconds: z.number().int().min(5).max(600).optional(),
+      }),
+      execute: async ({ service, command, timeout_seconds }) => {
+        const env = await accounts.accountEnv(uid, service);
+        if (!env)
+          return `${findAccountService(service)?.name ?? service} is not connected. Call request_account first, or use the free alternative.`;
+        const r = await dt.execCommand(await toolbox(), command, {
+          timeoutSec: timeout_seconds ?? 180,
+          env,
+        });
+        return `exit ${r.exitCode}\n${short(accounts.redactSecrets(r.output, env))}`;
+      },
+    }),
+  };
+}
+
+/** Convert generateText steps into a UI message so every client can render it. */
+export function stepsToUiMessage(
+  steps: Array<{ content: Array<Record<string, unknown>> }>,
+): UIMessage {
+  const parts: UIMessage["parts"] = [];
+  for (const step of steps) {
+    parts.push({ type: "step-start" } as UIMessage["parts"][number]);
+    for (const c of step.content) {
+      if (c.type === "text" && String(c.text ?? "").trim())
+        parts.push({ type: "text", text: String(c.text) });
+      if (c.type === "tool-result") {
+        parts.push({
+          type: `tool-${String(c.toolName)}`,
+          toolCallId: String(c.toolCallId),
+          state: "output-available",
+          input: c.input,
+          output: c.output,
+        } as never);
+      }
+      if (c.type === "tool-error") {
+        parts.push({
+          type: `tool-${String(c.toolName)}`,
+          toolCallId: String(c.toolCallId),
+          state: "output-error",
+          input: c.input,
+          errorText: String((c.error as Error)?.message ?? c.error ?? "Tool failed"),
+        } as never);
+      }
+    }
+  }
+  return { id: crypto.randomUUID(), role: "assistant", parts };
+}
+
+/**
+ * One bounded background segment for an autopilot task, used when no browser
+ * or app is driving it. Returns what happened for the runner log.
+ */
+export async function runBackgroundSegment(
+  uid: string,
+  workspaceId: string,
+  opts: { maxSteps?: number; maxMs?: number } = {},
+) {
+  const session = await import("@/lib/codron-session.server");
+  const { readCodronPricing } = await import("@/lib/codron-pricing.server");
+  const { getBalance } = await import("@/lib/credits.server");
+  const { getMainChatModel } = await import("@/lib/main-chat.server");
+  const { CODRON_AGENT_SYSTEM } = await import("@/lib/codron-agent-prompt");
+
+  const owner = `runner:${crypto.randomUUID().slice(0, 8)}`;
+  if (!(await session.acquireLease(workspaceId, uid, owner, 10)))
+    return { workspaceId, result: "busy" };
+  try {
+    const s = await session.readSession(uid, workspaceId);
+    const stop = session.autopilotStopReason(s);
+    if (stop) {
+      if (stop !== s.status)
+        await session.patchSession(workspaceId, uid, {
+          status: stop,
+          autopilot: stop === "idle" ? false : s.autopilot,
+        });
+      return { workspaceId, result: stop };
+    }
+    const pricing = await readCodronPricing();
+    if (!pricing.items.agent_input_token.enabled || !pricing.items.agent_output_token.enabled)
+      return { workspaceId, result: "agent_disabled" };
+    if (Number((await getBalance(uid)).total ?? 0) < 2) {
+      await session.patchSession(workspaceId, uid, {
+        status: "out_of_credits",
+        statusLine: "Paused: out of credits.",
+      });
+      return { workspaceId, result: "out_of_credits" };
+    }
+    const requestId = `bg${Date.now().toString(36)}${crypto.randomUUID().slice(0, 6)}`;
+    const ctx: CodronAgentContext = {
+      uid,
+      workspaceId,
+      requestId,
+      pricing,
+      stop: { reason: null },
+    };
+    const tools = await buildCodronTools(ctx);
+    const continueMsg: UIMessage = {
+      id: crypto.randomUUID(),
+      role: "user",
+      parts: [{ type: "text", text: CODRON_AUTOPILOT_CONTINUE }],
+    };
+    const history = [...s.messages, continueMsg];
+    const { model } = getMainChatModel("normal", {
+      modelId: "gpt-5.6-luna",
+      useDedicatedKey: true,
+    });
+    let n = 0;
+    const result = await generateText({
+      model,
+      system: `${CODRON_AGENT_SYSTEM}\n\nWorkspace id: ${workspaceId}. Autopilot is ON: the user is away, keep working through the plan without asking unless truly blocked.`,
+      messages: await modelMessages(history, tools),
+      tools,
+      stopWhen: stopConditions(ctx, opts.maxSteps ?? 12, opts.maxMs ?? 100_000),
+      maxRetries: 1,
+      onStepFinish: async (step) => {
+        await billStep(ctx, step, n++);
+      },
+    });
+    const reply = stepsToUiMessage(result.steps as never);
+    const after = await session.readSession(uid, workspaceId);
+    await session.patchSession(workspaceId, uid, {
+      messages: [...after.messages, continueMsg, reply],
+      segments: after.segments + 1,
+    });
+    return { workspaceId, result: ctx.stop.reason ?? "continued", steps: n };
+  } catch (error) {
+    await session
+      .patchSession(workspaceId, uid, {
+        statusLine: `Background step failed: ${(error instanceof Error ? error.message : String(error)).slice(0, 160)}`,
+      })
+      .catch(() => undefined);
+    return { workspaceId, result: "error" };
+  } finally {
+    await session.releaseLease(workspaceId, owner);
+  }
+}

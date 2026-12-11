@@ -101,6 +101,7 @@ import { Route as ApiPublicAppConfigRouteImport } from './routes/api/public/app-
 import { Route as ApiPublicBillingRenewRouteImport } from './routes/api/public/billing-renew'
 import { Route as ApiPublicBusinessChatRouteImport } from './routes/api/public/business-chat'
 import { Route as ApiPublicCatalogRouteImport } from './routes/api/public/catalog'
+import { Route as ApiPublicCodronRunnerRouteImport } from './routes/api/public/codron-runner'
 import { Route as ApiPublicCreditReconcileRouteImport } from './routes/api/public/credit-reconcile'
 import { Route as ApiPublicDailyAlertsRouteImport } from './routes/api/public/daily-alerts'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
@@ -586,6 +587,11 @@ const ApiPublicCatalogRoute = ApiPublicCatalogRouteImport.update({
   path: '/api/public/catalog',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCodronRunnerRoute = ApiPublicCodronRunnerRouteImport.update({
+  id: '/api/public/codron-runner',
+  path: '/api/public/codron-runner',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCreditReconcileRoute =
   ApiPublicCreditReconcileRouteImport.update({
     id: '/api/public/credit-reconcile',
@@ -787,6 +793,7 @@ export interface FileRoutesByFullPath {
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/catalog': typeof ApiPublicCatalogRoute
+  '/api/public/codron-runner': typeof ApiPublicCodronRunnerRoute
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
   '/api/public/daily-alerts': typeof ApiPublicDailyAlertsRoute
   '/api/public/health': typeof ApiPublicHealthRoute
@@ -900,6 +907,7 @@ export interface FileRoutesByTo {
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/catalog': typeof ApiPublicCatalogRoute
+  '/api/public/codron-runner': typeof ApiPublicCodronRunnerRoute
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
   '/api/public/daily-alerts': typeof ApiPublicDailyAlertsRoute
   '/api/public/health': typeof ApiPublicHealthRoute
@@ -1015,6 +1023,7 @@ export interface FileRoutesById {
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/catalog': typeof ApiPublicCatalogRoute
+  '/api/public/codron-runner': typeof ApiPublicCodronRunnerRoute
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
   '/api/public/daily-alerts': typeof ApiPublicDailyAlertsRoute
   '/api/public/health': typeof ApiPublicHealthRoute
@@ -1131,6 +1140,7 @@ export interface FileRouteTypes {
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/catalog'
+    | '/api/public/codron-runner'
     | '/api/public/credit-reconcile'
     | '/api/public/daily-alerts'
     | '/api/public/health'
@@ -1244,6 +1254,7 @@ export interface FileRouteTypes {
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/catalog'
+    | '/api/public/codron-runner'
     | '/api/public/credit-reconcile'
     | '/api/public/daily-alerts'
     | '/api/public/health'
@@ -1358,6 +1369,7 @@ export interface FileRouteTypes {
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/catalog'
+    | '/api/public/codron-runner'
     | '/api/public/credit-reconcile'
     | '/api/public/daily-alerts'
     | '/api/public/health'
@@ -1468,6 +1480,7 @@ export interface RootRouteChildren {
   ApiPublicBillingRenewRoute: typeof ApiPublicBillingRenewRoute
   ApiPublicBusinessChatRoute: typeof ApiPublicBusinessChatRoute
   ApiPublicCatalogRoute: typeof ApiPublicCatalogRoute
+  ApiPublicCodronRunnerRoute: typeof ApiPublicCodronRunnerRoute
   ApiPublicCreditReconcileRoute: typeof ApiPublicCreditReconcileRoute
   ApiPublicDailyAlertsRoute: typeof ApiPublicDailyAlertsRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
@@ -2136,6 +2149,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCatalogRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/codron-runner': {
+      id: '/api/public/codron-runner'
+      path: '/api/public/codron-runner'
+      fullPath: '/api/public/codron-runner'
+      preLoaderRoute: typeof ApiPublicCodronRunnerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/credit-reconcile': {
       id: '/api/public/credit-reconcile'
       path: '/api/public/credit-reconcile'
@@ -2406,6 +2426,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicBillingRenewRoute: ApiPublicBillingRenewRoute,
   ApiPublicBusinessChatRoute: ApiPublicBusinessChatRoute,
   ApiPublicCatalogRoute: ApiPublicCatalogRoute,
+  ApiPublicCodronRunnerRoute: ApiPublicCodronRunnerRoute,
   ApiPublicCreditReconcileRoute: ApiPublicCreditReconcileRoute,
   ApiPublicDailyAlertsRoute: ApiPublicDailyAlertsRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,

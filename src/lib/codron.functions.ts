@@ -26,8 +26,20 @@ export const codronGetPricing = createServerFn({ method: "POST" }).handler(async
   const pricing = await readCodronPricing();
   return {
     available: sandboxConfigured(),
-    items: Object.values(pricing.items).map(({ key, label, unit, credits, enabled, note }) => ({ key, label, unit, credits, enabled, note })),
-    templates: CODRON_TEMPLATES.map(({ id, label, description, size }) => ({ id, label, description, size })),
+    items: Object.values(pricing.items).map(({ key, label, unit, credits, enabled, note }) => ({
+      key,
+      label,
+      unit,
+      credits,
+      enabled,
+      note,
+    })),
+    templates: CODRON_TEMPLATES.map(({ id, label, description, size }) => ({
+      id,
+      label,
+      description,
+      size,
+    })),
   };
 });
 
@@ -40,10 +52,16 @@ export const codronListWorkspaces = createServerFn({ method: "POST" })
   });
 
 export const codronCreateWorkspace = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({
-    idToken: token, name: z.string().max(80), template: z.string().max(40),
-    size: z.enum(["standard", "performance", "gpu"]).optional(),
-  }).parse(d))
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        idToken: token,
+        name: z.string().max(80),
+        template: z.string().max(40),
+        size: z.enum(["standard", "performance", "gpu"]).optional(),
+      })
+      .parse(d),
+  )
   .handler(async ({ data }) => {
     const uid = await uidFrom(data.idToken);
     const { createWorkspace } = await import("./codron-workspace.server");
@@ -51,39 +69,176 @@ export const codronCreateWorkspace = createServerFn({ method: "POST" })
   });
 
 export const codronWorkspaceAction = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({
-    idToken: token, workspaceId: wsId,
-    action: z.enum(["tree", "read", "write", "run", "background", "preview", "stop", "delete", "setup_log"]),
-    path: z.string().max(500).optional(),
-    content: z.string().max(1_000_000).optional(),
-    command: z.string().max(8000).optional(),
-    port: z.number().int().min(1024).max(65535).optional(),
-  }).parse(d))
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        idToken: token,
+        workspaceId: wsId,
+        action: z.enum([
+          "tree",
+          "read",
+          "write",
+          "run",
+          "background",
+          "preview",
+          "stop",
+          "delete",
+          "setup_log",
+          "download_zip",
+          "changes",
+        ]),
+        path: z.string().max(500).optional(),
+        content: z.string().max(1_000_000).optional(),
+        command: z.string().max(8000).optional(),
+        port: z.number().int().min(1024).max(65535).optional(),
+      })
+      .parse(d),
+  )
   .handler(async ({ data }) => {
     const uid = await uidFrom(data.idToken);
     const ws = await import("./codron-workspace.server");
     const dt = await import("./daytona.server");
     try {
       switch (data.action) {
-        case "stop": await ws.stopWorkspace(uid, data.workspaceId); return { ok: true };
-        case "delete": await ws.deleteWorkspace(uid, data.workspaceId); return { ok: true };
-        case "preview": return { url: await ws.createPreview(uid, data.workspaceId, data.port ?? 5173) };
+        case "stop":
+          await ws.stopWorkspace(uid, data.workspaceId);
+          return { ok: true };
+        case "delete":
+          await ws.deleteWorkspace(uid, data.workspaceId);
+          return { ok: true };
+        case "preview":
+          return { url: await ws.createPreview(uid, data.workspaceId, data.port ?? 5173) };
+        case "download_zip":
+          return await ws.downloadZip(uid, data.workspaceId);
       }
       const { toolbox } = await ws.openWorkspace(uid, data.workspaceId);
       switch (data.action) {
-        case "tree": return { entries: await dt.listTree(toolbox) };
-        case "read": return { content: await dt.readFile(toolbox, data.path ?? "") };
-        case "write": await dt.writeFile(toolbox, data.path ?? "", data.content ?? ""); return { ok: true };
-        case "run": return await dt.execCommand(toolbox, data.command ?? "true", { timeoutSec: 120 });
+        case "tree":
+          return { entries: await dt.listTree(toolbox) };
+        case "read":
+          return { content: await dt.readFile(toolbox, data.path ?? "") };
+        case "write":
+          await dt.writeFile(toolbox, data.path ?? "", data.content ?? "");
+          return { ok: true };
+        case "run": {
+          // The terminal keeps its own working folder; report where the command ended.
+          const cwd = data.path ? dt.resolveWorkspacePath(data.path) : dt.WORKSPACE_ROOT;
+          const r = await dt.execCommand(
+            toolbox,
+            `${data.command ?? "true"}\n__c=$?; printf '\\n__CODRON_CWD__%s' "$(pwd)"; exit $__c`,
+            { timeoutSec: 120, cwd },
+          );
+          const marker = r.output.lastIndexOf("__CODRON_CWD__");
+          const endCwd = marker >= 0 ? r.output.slice(marker + 14).trim() : "";
+          const output = marker >= 0 ? r.output.slice(0, marker).replace(/\n$/, "") : r.output;
+          const rel = endCwd.startsWith(dt.PUBLIC_WORKSPACE_ROOT)
+            ? endCwd.slice(dt.PUBLIC_WORKSPACE_ROOT.length).replace(/^\//, "")
+            : "";
+          return { exitCode: r.exitCode, output, cwd: rel };
+        }
+        case "changes": {
+          const r = await dt.execCommand(
+            toolbox,
+            "if [ -d .git ]; then git add --intent-to-add -A >/dev/null 2>&1; git -c core.quotepath=off status --short | head -n 300; echo '__CODRON_DIFF__'; git --no-pager diff --no-color | head -c 300000; else echo '__NO_GIT__'; fi",
+            { timeoutSec: 60 },
+          );
+          if (r.output.includes("__NO_GIT__")) return { status: "", diff: "", git: false };
+          const [status = "", diff = ""] = r.output.split("__CODRON_DIFF__");
+          return { status: status.trim(), diff: diff.replace(/^\n/, ""), git: true };
+        }
         case "background": {
           const log = `${dt.WORKSPACE_ROOT}/.codron-logs/${Date.now()}.log`;
-          await dt.execCommand(toolbox, `mkdir -p ${dt.WORKSPACE_ROOT}/.codron-logs`, { timeoutSec: 10 });
+          await dt.execCommand(toolbox, `mkdir -p ${dt.WORKSPACE_ROOT}/.codron-logs`, {
+            timeoutSec: 10,
+          });
           await dt.execBackground(toolbox, data.command ?? "true", log);
           return { log: log.replace(`${dt.WORKSPACE_ROOT}/`, "") };
         }
-        case "setup_log": return await dt.execCommand(toolbox, "tail -n 60 .codron-setup.log 2>/dev/null || echo 'No setup log.'", { timeoutSec: 10 });
+        case "setup_log":
+          return await dt.execCommand(
+            toolbox,
+            "tail -n 60 .codron-setup.log 2>/dev/null || echo 'No setup log.'",
+            { timeoutSec: 10 },
+          );
       }
-    } catch (error) { friendly(error); }
+    } catch (error) {
+      friendly(error);
+    }
+  });
+
+/** Agent task state for a workspace: conversation, plan, autopilot and control actions. */
+export const codronSession = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        idToken: token,
+        workspaceId: wsId,
+        action: z.enum(["get", "heartbeat", "stop", "clear", "resume"]),
+        includeMessages: z.boolean().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const uid = await uidFrom(data.idToken);
+    const ws = await import("./codron-workspace.server");
+    const s = await import("./codron-session.server");
+    try {
+      await ws.assertOwned(uid, data.workspaceId);
+      if (data.action === "heartbeat") await s.touchClient(data.workspaceId, uid);
+      if (data.action === "stop")
+        await s.patchSession(data.workspaceId, uid, {
+          status: "stopped",
+          autopilot: false,
+          statusLine: "Stopped by you.",
+        });
+      if (data.action === "clear") await s.deleteSessionMessages(data.workspaceId, uid);
+      if (data.action === "resume") {
+        const cur = await s.readSession(uid, data.workspaceId);
+        const deadline =
+          cur.deadline && Date.parse(cur.deadline) > Date.now()
+            ? cur.deadline
+            : new Date(Date.now() + s.CODRON_DEFAULT_AUTOPILOT_HOURS * 3_600_000).toISOString();
+        await s.patchSession(data.workspaceId, uid, {
+          status: "running",
+          autopilot: true,
+          deadline,
+          question: "",
+          pendingAccount: null,
+        });
+      }
+      const session = await s.readSession(uid, data.workspaceId);
+      // Messages travel as JSON text (UI message parts are not plain serializable types).
+      return {
+        session: s.publicSession(session),
+        messagesJson: data.includeMessages ? JSON.stringify(session.messages) : "",
+      };
+    } catch (error) {
+      friendly(error);
+    }
+  });
+
+/** The user's own third-party accounts for BQ-Codron (values are write-only). */
+export const codronAccounts = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        idToken: token,
+        action: z.enum(["list", "save", "remove"]),
+        service: z.string().max(40).optional(),
+        values: z.record(z.string().max(64), z.string().max(4000)).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const uid = await uidFrom(data.idToken);
+    const acc = await import("./codron-accounts.server");
+    try {
+      if (data.action === "save") await acc.saveAccount(uid, data.service ?? "", data.values ?? {});
+      if (data.action === "remove") await acc.removeAccount(uid, data.service ?? "");
+      return { connected: await acc.listConnectedAccounts(uid) };
+    } catch (error) {
+      friendly(error);
+    }
   });
 
 async function requirePricingAdmin(idToken: string) {
@@ -101,15 +256,22 @@ export const adminGetCodronPricing = createServerFn({ method: "POST" })
   });
 
 export const adminSaveCodronPricing = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({
-    idToken: token,
-    netUsdPerCredit: z.number().positive().max(10),
-    items: z.record(z.string().max(60), z.object({
-      credits: z.number().min(0).max(100000),
-      providerUsd: z.number().min(0).max(1000),
-      enabled: z.boolean(),
-    })),
-  }).parse(d))
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        idToken: token,
+        netUsdPerCredit: z.number().positive().max(10),
+        items: z.record(
+          z.string().max(60),
+          z.object({
+            credits: z.number().min(0).max(100000),
+            providerUsd: z.number().min(0).max(1000),
+            enabled: z.boolean(),
+          }),
+        ),
+      })
+      .parse(d),
+  )
   .handler(async ({ data }) => {
     const admin = await requirePricingAdmin(data.idToken);
     const { saveCodronPricing, readCodronPricing } = await import("./codron-pricing.server");
@@ -123,10 +285,40 @@ export const adminSaveCodronPricing = createServerFn({ method: "POST" })
     const saved = await saveCodronPricing(next, admin.uid);
     const { auditLog } = await import("./admin-access.server");
     await auditLog({
-      actorUid: admin.uid, actorEmail: admin.email ?? "", role: admin.role,
-      action: "codron.pricing.update", target: "config/codronPricing",
+      actorUid: admin.uid,
+      actorEmail: admin.email ?? "",
+      role: admin.role,
+      action: "codron.pricing.update",
+      target: "config/codronPricing",
       summary: `BQ-Codron prices updated to version ${saved.version}`,
-      before: current, after: saved,
+      before: current,
+      after: saved,
     }).catch(() => undefined);
     return saved;
+  });
+
+/** Admin: fast-start images for heavy templates. */
+export const adminCodronFastStart = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        idToken: token,
+        action: z.enum(["status", "build", "enable", "disable"]),
+        template: z.string().max(40).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    await requirePricingAdmin(data.idToken);
+    const rt = await import("./codron-runtime.server");
+    try {
+      if (data.action === "build") return { items: await rt.buildFastStart(data.template ?? "") };
+      if (data.action === "enable" || data.action === "disable")
+        return {
+          items: await rt.setFastStartEnabled(data.template ?? "", data.action === "enable"),
+        };
+      return { items: await rt.fastStartStatus() };
+    } catch (error) {
+      friendly(error);
+    }
   });
