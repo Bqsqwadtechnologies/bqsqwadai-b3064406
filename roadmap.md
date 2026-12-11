@@ -1,5 +1,11 @@
 # Roadmap — Organization AI + Business AI upgrade
 
+## BQ-Codron release audit (December 11)
+- [ ] Verify website commits `efff355` and `833798c`: Autopilot, own-account handoff, editor, Changes, ZIP, pricing, native API and scheduler.
+- [ ] Verify Android commit `326c0ed` and its release checks without triggering workflows or deployment.
+- [ ] Confirm required server keys already configured; document creation steps only for missing keys.
+- [ ] Run relevant website tests and browser/API checks; report any unverified real-account or device flows honestly.
+
 ## Native parity continuation (December 1)
 - [ ] Continue all five native phases as source preparation and contract review; owner explicitly declined workflow changes, so keep workflows and main untouched while automatic runs remain enabled. No phase is complete without integration and signed-in verification.
 - [x] Reconnect GitHub API in the newly moved workspace; verified Android main access through the new connection.
