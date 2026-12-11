@@ -121,17 +121,24 @@ export const Route = createFileRoute("/api/codron/agent")({
           question: "",
           pendingAccount: null,
         };
-        if (ap?.enabled && !isContinue) {
-          const hours = Math.min(
-            session.CODRON_MAX_AUTOPILOT_HOURS,
-            Math.max(0.25, Number(ap.hours) || session.CODRON_DEFAULT_AUTOPILOT_HOURS),
-          );
+        // A task only starts fresh when there is no ongoing autopilot task.
+        // Answering a question, connecting an account or pressing Continue keeps
+        // the task's usage, step count and deadline.
+        const isNewTask =
+          !current.autopilot || ["idle", "done", "stopped", "error"].includes(current.status);
+        const requestedBudget = Math.max(0, Math.min(1_000_000, Number(ap?.maxCredits) || 0));
+        const hours = Math.min(
+          session.CODRON_MAX_AUTOPILOT_HOURS,
+          Math.max(0.25, Number(ap?.hours) || session.CODRON_DEFAULT_AUTOPILOT_HOURS),
+        );
+        if (ap?.enabled && !isContinue && isNewTask) {
           Object.assign(patch, {
             autopilot: true,
             startedAt: new Date().toISOString(),
             deadline: new Date(Date.now() + hours * 3_600_000).toISOString(),
-            maxCredits: Math.max(0, Math.min(1_000_000, Number(ap.maxCredits) || 0)),
+            maxCredits: requestedBudget,
             creditsUsed: 0,
+            computeCredits: 0,
             segments: 0,
             steps: 0,
             goal: lastText.slice(0, 500),
@@ -139,8 +146,25 @@ export const Route = createFileRoute("/api/codron/agent")({
         } else if (ap && ap.enabled === false && !isContinue) {
           Object.assign(patch, { autopilot: false });
         }
+        // Resuming an ongoing task (reply, account connected, or Continue).
+        if (current.autopilot && !isNewTask && (isContinue || ap?.enabled)) {
+          if (requestedBudget > current.maxCredits) patch.maxCredits = requestedBudget;
+          const limit = Number(patch.maxCredits ?? current.maxCredits);
+          if (limit > 0 && current.creditsUsed >= limit) {
+            // Continue after the limit: give 25 more credits of headroom.
+            patch.maxCredits = Math.round((current.creditsUsed + 25) * 100) / 100;
+          }
+          if (current.deadline && Date.parse(current.deadline) <= Date.now()) {
+            patch.deadline = new Date(Date.now() + hours * 3_600_000).toISOString();
+          }
+        }
         if (isContinue) {
-          const reason = session.autopilotStopReason({ ...current, status: "running" });
+          const reason = session.autopilotStopReason({
+            ...current,
+            status: "running",
+            maxCredits: Number(patch.maxCredits ?? current.maxCredits),
+            deadline: String(patch.deadline ?? current.deadline),
+          });
           if (reason) {
             await session.releaseLease(workspaceId, owner);
             await session.patchSession(workspaceId, uid, { status: reason });
@@ -153,24 +177,30 @@ export const Route = createFileRoute("/api/codron/agent")({
         }
         await session.patchSession(workspaceId, uid, patch);
 
-        const ctx = {
+        const abort = new AbortController();
+        request.signal?.addEventListener?.("abort", () => abort.abort());
+        const autopilotOn = Boolean(patch.autopilot ?? current.autopilot);
+        const ctx: import("@/lib/codron-agent.server").CodronAgentContext = {
           uid,
           workspaceId,
           requestId,
           pricing,
-          stop: { reason: null as string | null },
+          stop: { reason: null },
+          abort,
+          deadline: autopilotOn
+            ? String(patch.deadline ?? current.deadline ?? "") || undefined
+            : undefined,
         };
         const tools = await agent.buildCodronTools(ctx);
         const { model } = getMainChatModel("normal", {
           modelId: "gpt-5.6-luna",
           useDedicatedKey: true,
         });
-        const abort = new AbortController();
-        request.signal?.addEventListener?.("abort", () => abort.abort());
-        const autopilotOn = Boolean(patch.autopilot ?? current.autopilot);
         let n = 0;
+        const unwatch = agent.watchTask(ctx);
 
         const finish = async (finalMessages: UIMessage[]) => {
+          unwatch();
           try {
             const after = await session.readSession(uid, workspaceId);
             const status = after.status === "running" && !after.autopilot ? "idle" : after.status;
@@ -194,7 +224,6 @@ export const Route = createFileRoute("/api/codron/agent")({
           maxRetries: 1,
           onStepFinish: async (step) => {
             await agent.billStep(ctx, step, n++);
-            if (ctx.stop.reason === "out_of_credits") abort.abort();
           },
         });
         return result.toUIMessageStreamResponse({
@@ -203,9 +232,14 @@ export const Route = createFileRoute("/api/codron/agent")({
             await finish(finalMessages).catch(() => undefined);
           },
           onError: (error) => {
+            unwatch();
             void session.releaseLease(workspaceId, owner);
             const msg = error instanceof Error ? error.message : String(error);
-            if (/abort/i.test(msg))
+            if (ctx.stop.reason === "stopped") return "BQ-Codron stopped.";
+            if (ctx.stop.reason === "budget_reached")
+              return "BQ-Codron paused: task credit limit reached. Press Continue to add more.";
+            if (ctx.stop.reason === "time_up") return "BQ-Codron paused: time limit reached.";
+            if (ctx.stop.reason === "out_of_credits" || /abort/i.test(msg))
               return "BQ-Codron stopped. If you ran out of credits, top up and press Continue.";
             return "BQ-Codron hit an error. Please try again.";
           },

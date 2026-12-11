@@ -31,6 +31,8 @@ export type CodronSession = {
   deadline: string;
   maxCredits: number;
   creditsUsed: number;
+  /** Part of creditsUsed that came from workspace running time. */
+  computeCredits: number;
   segments: number;
   steps: number;
   todo: CodronTodo[];
@@ -80,6 +82,7 @@ function toSession(
     deadline: String(r.deadline ?? ""),
     maxCredits: Number(r.maxCredits ?? 0),
     creditsUsed: Number(r.creditsUsed ?? 0),
+    computeCredits: Number(r.computeCredits ?? 0),
     segments: Number(r.segments ?? 0),
     steps: Number(r.steps ?? 0),
     todo: Array.isArray(r.todo)
@@ -145,6 +148,7 @@ export async function deleteSessionMessages(workspaceId: string, uid: string) {
     pendingAccount: null,
     question: "",
     creditsUsed: 0,
+    computeCredits: 0,
     segments: 0,
     steps: 0,
     leaseOwner: "",
@@ -255,6 +259,45 @@ export async function addTaskCredits(
     return {
       patch: { creditsUsed, steps: Number(cur?.steps ?? 0) + steps },
       result: { creditsUsed, maxCredits },
+    };
+  });
+}
+
+/** Statuses that mean "do not run any more agent work" for an in-flight segment. */
+export const CODRON_HALT_STATUSES: ReadonlySet<CodronTaskStatus> = new Set([
+  "stopped",
+  "out_of_credits",
+  "budget_reached",
+  "time_up",
+  "done",
+]);
+
+/**
+ * Count workspace compute time against the running task's credit limit.
+ * Only an active autopilot task is affected (no document is created for
+ * workspaces without a task). Marks the task budget_reached when the limit is hit.
+ */
+export async function addComputeCredits(
+  workspaceId: string,
+  credits: number,
+): Promise<{ creditsUsed: number; maxCredits: number; budgetReached: boolean } | null> {
+  if (!(credits > 0)) return null;
+  return adminUpdateAtomic(path(workspaceId), (cur) => {
+    if (!cur || cur.autopilot !== true || String(cur.status ?? "") !== "running") {
+      return { patch: { computeCheckedAt: nowIso() }, result: null };
+    }
+    const creditsUsed = Number(cur.creditsUsed ?? 0) + credits;
+    const maxCredits = Number(cur.maxCredits ?? 0);
+    const budgetReached = maxCredits > 0 && creditsUsed >= maxCredits;
+    return {
+      patch: {
+        creditsUsed,
+        computeCredits: Number(cur.computeCredits ?? 0) + credits,
+        ...(budgetReached
+          ? { status: "budget_reached", statusLine: "Paused: task credit limit reached." }
+          : {}),
+      },
+      result: { creditsUsed, maxCredits, budgetReached },
     };
   });
 }

@@ -79,6 +79,7 @@ import {
 import { CODRON_ACCOUNT_SERVICES, findAccountService } from "@/lib/codron-accounts";
 import { CodeEditor } from "@/components/codron/CodeEditor";
 import type { UIMessage } from "ai";
+import { CODRON_BILLING_BLOCK_MINUTES } from "@/lib/codron-pricing";
 
 export const Route = createFileRoute("/codron")({
   head: () => ({
@@ -264,8 +265,9 @@ function PricingDialog({
         <DialogHeader>
           <DialogTitle>BQ-Codron prices</DialogTitle>
           <DialogDescription>
-            Charged from your shared credit balance. Workspaces stop automatically after 10 idle
-            minutes.
+            Exact prices, charged from your credit balance. Running time is paid in{" "}
+            {CODRON_BILLING_BLOCK_MINUTES}-minute blocks before it is used; agent steps are charged
+            for the tokens they actually used. Workspaces stop automatically after 10 idle minutes.
           </DialogDescription>
         </DialogHeader>
         <div className="divide-y divide-border text-sm">
@@ -279,8 +281,10 @@ function PricingDialog({
                 </div>
                 <div className="whitespace-nowrap text-right font-semibold">
                   {i.key.startsWith("agent_")
-                    ? `${fmt(i.credits * 1000)} / 1K tokens`
-                    : `${fmt(i.credits)} ${i.unit}`}
+                    ? `${fmt(i.credits * 1_000_000)} credits / 1M tokens`
+                    : i.unit === "per minute"
+                      ? `${fmt(i.credits)} credits / min (${fmt(i.credits * CODRON_BILLING_BLOCK_MINUTES)} per ${CODRON_BILLING_BLOCK_MINUTES}-min block)`
+                      : `${fmt(i.credits)} credits ${i.unit}`}
                 </div>
               </div>
             ))}
@@ -367,7 +371,9 @@ function CreateDialog({
           {minute && setup && (
             <div className="rounded-lg bg-muted p-3 text-xs text-muted-foreground">
               Setup {fmt(setup.credits)} credits, then {fmt(minute.credits)} credits per minute
-              while running ({minute.label}). Agent work is billed by tokens.
+              while running ({minute.label}), paid in {CODRON_BILLING_BLOCK_MINUTES}-minute blocks
+              of {fmt(minute.credits * CODRON_BILLING_BLOCK_MINUTES)} credits. Agent work is billed
+              by the tokens actually used.
             </div>
           )}
         </div>
@@ -1513,9 +1519,9 @@ function AgentPanel({
         </div>
         <div className="mt-1 flex justify-between text-[11px] text-muted-foreground">
           <span>
-            Agent work is billed per token
-            {outRate ? ` (output ${fmt(outRate.credits * 1000)} credits / 1K)` : ""}; running time
-            per minute.
+            Agent work is billed by tokens used
+            {outRate ? ` (output ${fmt(outRate.credits * 1_000_000)} credits / 1M)` : ""}; running
+            time in {CODRON_BILLING_BLOCK_MINUTES}-minute blocks.
           </span>
           {messages.length > 0 && !busy && (
             <button className="underline" onClick={() => void newChat()}>

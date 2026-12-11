@@ -124,6 +124,9 @@ async function ensurePaid(ws: CodronWorkspace): Promise<CodronWorkspace> {
       `codron:${ws.id}:compute:${Math.floor(blockStart / 60_000)}`,
       { workspaceId: ws.id, minutes: blocks * CODRON_BILLING_BLOCK_MINUTES },
     );
+    // Machine running time counts towards the running task's credit limit.
+    const session = await import("@/lib/codron-session.server");
+    await session.addComputeCredits(ws.id, credits).catch(() => null);
     ws = {
       ...ws,
       paidUntil: new Date(paidUntil).toISOString(),

@@ -33,7 +33,109 @@ export type CodronAgentContext = {
   pricing: CodronPricingConfig;
   /** Set by tools/billing to end the segment after the current step. */
   stop: { reason: string | null };
+  /** Aborts the in-flight model call and tools as soon as the task must halt. */
+  abort?: AbortController;
+  /** Autopilot deadline (ISO) for this task, if any. */
+  deadline?: string;
+  /** Credits of the most recent step, used to require funds before the next one. */
+  lastStepCredits?: number;
+  /** Last time the stored task state was checked (ms). */
+  checkedAt?: number;
 };
+
+/** Smallest balance needed before another agent step or tool is allowed to run. */
+const MIN_STEP_CREDITS = 0.5;
+
+function halt(ctx: CodronAgentContext, reason: string) {
+  if (!ctx.stop.reason) ctx.stop.reason = reason;
+  // A finished task lets the final summary stream; every other halt is immediate.
+  if (reason === "done") return;
+  try {
+    ctx.abort?.abort();
+  } catch {
+    /* already aborted */
+  }
+}
+
+/**
+ * Check the stored task state (throttled). The Stop button writes
+ * status "stopped" to codronSessions/{id}; any halting status, an expired
+ * deadline or an empty balance ends the run immediately.
+ */
+export async function checkTaskActive(ctx: CodronAgentContext, force = false): Promise<boolean> {
+  if (ctx.stop.reason) return false;
+  if (ctx.deadline && Date.parse(ctx.deadline) <= Date.now()) {
+    halt(ctx, "time_up");
+    const session = await import("@/lib/codron-session.server");
+    await session
+      .patchSession(ctx.workspaceId, ctx.uid, {
+        status: "time_up",
+        statusLine: "Paused: time limit reached.",
+      })
+      .catch(() => undefined);
+    return false;
+  }
+  const now = Date.now();
+  if (!force && ctx.checkedAt && now - ctx.checkedAt < 2_000) return true;
+  ctx.checkedAt = now;
+  const session = await import("@/lib/codron-session.server");
+  const current = await session.readSession(ctx.uid, ctx.workspaceId).catch(() => null);
+  if (current && session.CODRON_HALT_STATUSES.has(current.status)) {
+    halt(ctx, current.status);
+    return false;
+  }
+  return true;
+}
+
+/** Require enough balance (and task budget) for the next step before any more work runs. */
+async function ensureFundsForNextStep(ctx: CodronAgentContext): Promise<boolean> {
+  const { getBalance } = await import("@/lib/credits.server");
+  const session = await import("@/lib/codron-session.server");
+  const need = Math.max(MIN_STEP_CREDITS, ctx.lastStepCredits ?? 0);
+  const balance = Number((await getBalance(ctx.uid).catch(() => null))?.total ?? 0);
+  if (balance < need) {
+    halt(ctx, "out_of_credits");
+    await session
+      .patchSession(ctx.workspaceId, ctx.uid, {
+        status: "out_of_credits",
+        statusLine: "Paused: not enough credits for the next step. Top up and press Continue.",
+      })
+      .catch(() => undefined);
+    return false;
+  }
+  return true;
+}
+
+/** Poll the stored task state while a segment runs so Stop takes effect mid-step. */
+export function watchTask(ctx: CodronAgentContext, everyMs = 3_000): () => void {
+  const timer = setInterval(() => {
+    void checkTaskActive(ctx, true).catch(() => undefined);
+  }, everyMs);
+  return () => clearInterval(timer);
+}
+
+/** Wrap every tool so nothing runs after Stop, a limit, or an empty balance. */
+function guardTools(ctx: CodronAgentContext, tools: ToolSet): ToolSet {
+  const out: ToolSet = {};
+  for (const [name, t] of Object.entries(tools)) {
+    const exec = (t as { execute?: (...a: unknown[]) => unknown }).execute;
+    if (!exec || (CODRON_STOP_TOOLS as readonly string[]).includes(name)) {
+      out[name] = t;
+      continue;
+    }
+    out[name] = {
+      ...t,
+      execute: async (...args: unknown[]) => {
+        if (!(await checkTaskActive(ctx, true)))
+          return `Not run: the task is ${ctx.stop.reason ?? "stopped"}. Stop now.`;
+        if (!(await ensureFundsForNextStep(ctx)))
+          return "Not run: out of credits. Stop now; the user must top up and press Continue.";
+        return exec(...args);
+      },
+    } as typeof t;
+  }
+  return out;
+}
 
 const short = (s: string, n = 20_000) => (s.length > n ? `${s.slice(0, n)}\n…[trimmed]` : s);
 
@@ -66,6 +168,7 @@ export function stepCredits(
 export async function billStep(ctx: CodronAgentContext, step: unknown, n: number): Promise<number> {
   const wsLib = await import("@/lib/codron-workspace.server");
   const session = await import("@/lib/codron-session.server");
+  // The step already ran, so it is always billed; a Stop only prevents further work.
   const usage = (step as { usage?: Parameters<typeof stepCredits>[0] }).usage;
   const { credits, input, cached, output } = stepCredits(usage, ctx.pricing);
   try {
@@ -82,7 +185,7 @@ export async function billStep(ctx: CodronAgentContext, step: unknown, n: number
       },
     );
   } catch {
-    ctx.stop.reason = "out_of_credits";
+    halt(ctx, "out_of_credits");
     await session
       .patchSession(ctx.workspaceId, ctx.uid, {
         status: "out_of_credits",
@@ -91,11 +194,18 @@ export async function billStep(ctx: CodronAgentContext, step: unknown, n: number
       .catch(() => undefined);
     return 0;
   }
+  ctx.lastStepCredits = credits;
   const totals = await session.addTaskCredits(ctx.workspaceId, credits).catch(() => null);
-  if (totals && totals.maxCredits > 0 && totals.creditsUsed >= totals.maxCredits) {
-    const s = await session.readSession(ctx.uid, ctx.workspaceId).catch(() => null);
+  const s = await session.readSession(ctx.uid, ctx.workspaceId).catch(() => null);
+  if (s && session.CODRON_HALT_STATUSES.has(s.status)) {
+    halt(ctx, s.status);
+    return credits;
+  }
+  // Stop before the next step if it would overshoot the task's credit limit.
+  const nextEstimate = Math.max(MIN_STEP_CREDITS, credits);
+  if (totals && totals.maxCredits > 0 && totals.creditsUsed + nextEstimate > totals.maxCredits) {
     if (s?.autopilot) {
-      ctx.stop.reason = "budget_reached";
+      halt(ctx, "budget_reached");
       await session
         .patchSession(ctx.workspaceId, ctx.uid, {
           status: "budget_reached",
@@ -104,6 +214,7 @@ export async function billStep(ctx: CodronAgentContext, step: unknown, n: number
         .catch(() => undefined);
     }
   }
+  if (!ctx.stop.reason) await ensureFundsForNextStep(ctx);
   return credits;
 }
 
@@ -119,6 +230,7 @@ export function stopConditions(
     hasToolCall(...CODRON_STOP_TOOLS),
     () => ctx.stop.reason !== null,
     () => Date.now() - started > maxMs,
+    () => Boolean(ctx.deadline) && Date.parse(ctx.deadline!) <= Date.now(),
   ];
 }
 
@@ -140,7 +252,7 @@ export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet
   const { uid, workspaceId } = ctx;
   const toolbox = async () => (await wsLib.openWorkspace(uid, workspaceId)).toolbox;
 
-  return {
+  return guardTools(ctx, {
     list_files: tool({
       description:
         "List files and folders in the workspace (node_modules, .git, .venv are hidden).",
@@ -418,7 +530,7 @@ export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet
         return `exit ${r.exitCode}\n${short(accounts.redactSecrets(r.output, env))}`;
       },
     }),
-  };
+  });
 }
 
 /** Convert generateText steps into a UI message so every client can render it. */
@@ -494,12 +606,15 @@ export async function runBackgroundSegment(
       return { workspaceId, result: "out_of_credits" };
     }
     const requestId = `bg${Date.now().toString(36)}${crypto.randomUUID().slice(0, 6)}`;
+    const abort = new AbortController();
     const ctx: CodronAgentContext = {
       uid,
       workspaceId,
       requestId,
       pricing,
       stop: { reason: null },
+      abort,
+      deadline: s.deadline || undefined,
     };
     const tools = await buildCodronTools(ctx);
     const continueMsg: UIMessage = {
@@ -513,17 +628,27 @@ export async function runBackgroundSegment(
       useDedicatedKey: true,
     });
     let n = 0;
-    const result = await generateText({
-      model,
-      system: `${CODRON_AGENT_SYSTEM}\n\nWorkspace id: ${workspaceId}. Autopilot is ON: the user is away, keep working through the plan without asking unless truly blocked.`,
-      messages: await modelMessages(history, tools),
-      tools,
-      stopWhen: stopConditions(ctx, opts.maxSteps ?? 12, opts.maxMs ?? 100_000),
-      maxRetries: 1,
-      onStepFinish: async (step) => {
-        await billStep(ctx, step, n++);
-      },
-    });
+    const unwatch = watchTask(ctx);
+    let result: Awaited<ReturnType<typeof generateText>>;
+    try {
+      result = await generateText({
+        model,
+        system: `${CODRON_AGENT_SYSTEM}\n\nWorkspace id: ${workspaceId}. Autopilot is ON: the user is away, keep working through the plan without asking unless truly blocked.`,
+        messages: await modelMessages(history, tools),
+        tools,
+        stopWhen: stopConditions(ctx, opts.maxSteps ?? 12, opts.maxMs ?? 100_000),
+        abortSignal: abort.signal,
+        maxRetries: 1,
+        onStepFinish: async (step) => {
+          await billStep(ctx, step, n++);
+        },
+      });
+    } catch (error) {
+      if (ctx.stop.reason) return { workspaceId, result: ctx.stop.reason, steps: n };
+      throw error;
+    } finally {
+      unwatch();
+    }
     const reply = stepsToUiMessage(result.steps as never);
     const after = await session.readSession(uid, workspaceId);
     await session.patchSession(workspaceId, uid, {

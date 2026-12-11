@@ -2,9 +2,8 @@
 import { adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.server";
 import {
   mergeCodronPricing,
-  marginOf,
   CODRON_PRICE_KEYS,
-  CODRON_MIN_SAVE_MARGIN,
+  CODRON_PRICING_SCHEME,
   type CodronPricingConfig,
 } from "@/lib/codron-pricing";
 
@@ -26,7 +25,7 @@ export async function readCodronPricing(
   return value;
 }
 
-/** Saves admin prices. Rejects any enabled price below CODRON_MIN_SAVE_MARGIN (2x reference cost). */
+/** Saves exact admin prices (credits per unit, charged exactly as entered). */
 export async function saveCodronPricing(
   next: CodronPricingConfig,
   actor: string,
@@ -34,29 +33,18 @@ export async function saveCodronPricing(
   const current = await readCodronPricing({ fresh: true });
   const merged = mergeCodronPricing({
     ...next,
+    scheme: CODRON_PRICING_SCHEME,
     version: current.version,
     updatedAt: current.updatedAt,
   });
-  for (const key of CODRON_PRICE_KEYS) {
-    const it = merged.items[key];
-    if (
-      it.enabled &&
-      it.providerUsd > 0 &&
-      marginOf(it, merged.netUsdPerCredit) < CODRON_MIN_SAVE_MARGIN
-    ) {
-      throw new Error(
-        `"${it.label}" must be at least ${CODRON_MIN_SAVE_MARGIN}x its cost so it stays profitable. Raise the credit price first.`,
-      );
-    }
-  }
   const items = Object.fromEntries(
     CODRON_PRICE_KEYS.map((key) => {
       const it = merged.items[key];
-      return [key, { credits: it.credits, providerUsd: it.providerUsd, enabled: it.enabled }];
+      return [key, { credits: it.credits, enabled: it.enabled }];
     }),
   );
   const saved = {
-    netUsdPerCredit: merged.netUsdPerCredit,
+    scheme: CODRON_PRICING_SCHEME,
     items,
     version: current.version + 1,
     updatedAt: new Date().toISOString(),

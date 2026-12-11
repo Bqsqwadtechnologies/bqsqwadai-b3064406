@@ -1,22 +1,18 @@
 /**
- * BQ-Codron workspace pricing — client-safe defaults and margin maths.
+ * BQ-Codron workspace pricing — exact credit prices.
  *
- * Every price here is a DEFAULT. Administrators edit the live values in the
- * admin dashboard (stored in Firestore `config/codronPricing`); the server
- * always reads the stored document first and falls back to these numbers.
+ * Every price is an exact number of BQ credits per unit. There is no
+ * multiplier, margin target or derived price: what is listed here (or what an
+ * administrator saves in `config/codronPricing`) is exactly what is charged.
+ * Agent tokens use the same exact credit rates as the canonical BQ-Codron
+ * (gpt-5.6-luna) entry in tokenPricingRules, so the agent and BQ-Codron chat
+ * cost the same per token.
  *
- * Margin rule (December 2026 revision): defaults were lowered from 10x to at
- * least 6x the reference cost so long agent tasks are affordable, while still
- * leaving a clear profit. Margins are measured against the LOWEST net revenue
- * we receive per credit: the cheapest public pack is 500 credits for $43
- * ($0.086/credit); after a worst-case 30% store fee that is ~$0.0602, so we
- * use $0.06 as the conservative floor. Admins can never save a price below
- * CODRON_MIN_SAVE_MARGIN (2x), so a price edit cannot create a loss.
+ * Prices saved before the exact-price scheme (multiplier era) are ignored.
  */
 
-export const CODRON_NET_USD_PER_CREDIT_FLOOR = 0.06;
-export const CODRON_TARGET_MARGIN = 6;
-export const CODRON_MIN_SAVE_MARGIN = 2;
+/** Stored documents from this scheme onwards are trusted as exact prices. */
+export const CODRON_PRICING_SCHEME = "exact-v1";
 
 export type CodronPriceKey =
   | "sandbox_standard_minute"
@@ -34,59 +30,28 @@ export type CodronPriceItem = {
   unit: string;
   /** Customer price in BQ credits per unit. */
   credits: number;
-  /** Reference provider cost in USD per unit (admin-editable, used for margin). */
-  providerUsd: number;
   enabled: boolean;
   note: string;
 };
 
 export type CodronPricingConfig = {
-  netUsdPerCredit: number;
+  scheme: string;
   items: Record<CodronPriceKey, CodronPriceItem>;
   version: number;
   updatedAt: string;
 };
-
-/** credits needed so that credits * netUsdPerCredit >= margin * providerUsd. */
-export function creditsForMargin(
-  providerUsd: number,
-  netUsdPerCredit = CODRON_NET_USD_PER_CREDIT_FLOOR,
-  margin = CODRON_TARGET_MARGIN,
-) {
-  if (!(providerUsd > 0) || !(netUsdPerCredit > 0)) return 0;
-  return (providerUsd * margin) / netUsdPerCredit;
-}
-
-/** Achieved margin multiple for one item (Infinity when provider cost is zero). */
-export function marginOf(
-  item: Pick<CodronPriceItem, "credits" | "providerUsd">,
-  netUsdPerCredit = CODRON_NET_USD_PER_CREDIT_FLOOR,
-) {
-  if (!(item.providerUsd > 0)) return Number.POSITIVE_INFINITY;
-  return (item.credits * netUsdPerCredit) / item.providerUsd;
-}
 
 const item = (
   key: CodronPriceKey,
   label: string,
   unit: string,
   credits: number,
-  providerUsd: number,
   enabled: boolean,
   note: string,
-): CodronPriceItem => ({ key, label, unit, credits, providerUsd, enabled, note });
+): CodronPriceItem => ({ key, label, unit, credits, enabled, note });
 
-/**
- * Provider references (December 2026):
- * - Sandbox compute (Daytona pay-as-you-go): $0.0504/vCPU-h + $0.0162/GiB-h,
- *   first 5 GiB disk free. Standard = 1 vCPU/1 GiB ≈ $0.0666/h ≈ $0.00111/min.
- *   Performance = 2 vCPU/4 GiB ≈ $0.1656/h ≈ $0.00276/min.
- * - GPU: conservative $0.99/GPU-hour estimate ≈ $0.0165/min; disabled by default.
- * - Agent model tokens: conservative reference of $2.50 / $0.25 / $15.00 per
- *   million input / cached input / output tokens.
- */
 export const DEFAULT_CODRON_PRICING: CodronPricingConfig = {
-  netUsdPerCredit: CODRON_NET_USD_PER_CREDIT_FLOOR,
+  scheme: CODRON_PRICING_SCHEME,
   version: 0,
   updatedAt: "",
   items: {
@@ -94,8 +59,7 @@ export const DEFAULT_CODRON_PRICING: CodronPricingConfig = {
       "sandbox_standard_minute",
       "Standard workspace (1 vCPU, 1 GiB)",
       "per minute",
-      0.12,
-      0.00111,
+      0.15,
       true,
       "Coding, web apps, scripts and 2D games. Billed in 10-minute blocks while the workspace is running.",
     ),
@@ -104,7 +68,6 @@ export const DEFAULT_CODRON_PRICING: CodronPricingConfig = {
       "Performance workspace (2 vCPU, 4 GiB)",
       "per minute",
       0.3,
-      0.00276,
       true,
       "Larger builds, Blender 3D, game exports and CPU model training.",
     ),
@@ -112,8 +75,7 @@ export const DEFAULT_CODRON_PRICING: CodronPricingConfig = {
       "sandbox_gpu_minute",
       "GPU workspace",
       "per minute",
-      1.8,
-      0.0165,
+      0.75,
       false,
       "GPU model training. Off until an administrator enables it.",
     ),
@@ -122,7 +84,6 @@ export const DEFAULT_CODRON_PRICING: CodronPricingConfig = {
       "New workspace setup",
       "per workspace",
       0.5,
-      0.002,
       true,
       "Covers creating the workspace machine, template setup and storage.",
     ),
@@ -131,7 +92,6 @@ export const DEFAULT_CODRON_PRICING: CodronPricingConfig = {
       "Live preview link",
       "per link (1 hour)",
       0.25,
-      0.001,
       true,
       "Shareable private preview link for an app or game running in the workspace.",
     ),
@@ -139,8 +99,7 @@ export const DEFAULT_CODRON_PRICING: CodronPricingConfig = {
       "agent_input_token",
       "BQ-Codron agent input",
       "per token",
-      0.0003,
-      0.0000025,
+      0.000011666666666666668,
       true,
       "Fresh context tokens the agent reads each step.",
     ),
@@ -148,8 +107,7 @@ export const DEFAULT_CODRON_PRICING: CodronPricingConfig = {
       "agent_cached_input_token",
       "BQ-Codron agent cached input",
       "per token",
-      0.00003,
-      0.00000025,
+      0.0000011666666666666668,
       true,
       "Repeated context the agent has already read (charged at a tenth of the input rate).",
     ),
@@ -157,8 +115,7 @@ export const DEFAULT_CODRON_PRICING: CodronPricingConfig = {
       "agent_output_token",
       "BQ-Codron agent output",
       "per token",
-      0.0018,
-      0.000015,
+      0.00007,
       true,
       "Code, plans and answers the agent writes, including reasoning.",
     ),
@@ -171,8 +128,8 @@ export function mergeCodronPricing(stored: unknown): CodronPricingConfig {
   const base = structuredClone(DEFAULT_CODRON_PRICING);
   if (!stored || typeof stored !== "object") return base;
   const raw = stored as Record<string, unknown>;
-  const net = Number(raw.netUsdPerCredit);
-  if (Number.isFinite(net) && net > 0) base.netUsdPerCredit = net;
+  // Documents saved under the old multiplier scheme are not exact prices: ignore them.
+  if (raw.scheme !== CODRON_PRICING_SCHEME) return base;
   base.version = Number(raw.version || 0);
   base.updatedAt = String(raw.updatedAt ?? "");
   const items =
@@ -183,9 +140,7 @@ export function mergeCodronPricing(stored: unknown): CodronPricingConfig {
     const s = items[key];
     if (!s || typeof s !== "object") continue;
     const credits = Number(s.credits);
-    const providerUsd = Number(s.providerUsd);
     if (Number.isFinite(credits) && credits >= 0) base.items[key].credits = credits;
-    if (Number.isFinite(providerUsd) && providerUsd >= 0) base.items[key].providerUsd = providerUsd;
     if (typeof s.enabled === "boolean") base.items[key].enabled = s.enabled;
   }
   return base;

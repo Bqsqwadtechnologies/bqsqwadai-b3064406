@@ -137,12 +137,20 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
           return { exitCode: r.exitCode, output, cwd: rel };
         }
         case "changes": {
+          // Shows staged and unstaged edits plus new files. Workspaces without Git
+          // get a repository first so every added file appears in the diff.
           const r = await dt.execCommand(
             toolbox,
-            "if [ -d .git ]; then git add --intent-to-add -A >/dev/null 2>&1; git -c core.quotepath=off status --short | head -n 300; echo '__CODRON_DIFF__'; git --no-pager diff --no-color | head -c 300000; else echo '__NO_GIT__'; fi",
+            [
+              'if [ ! -d .git ]; then git init -q && git config user.name "BQ-Codron" && git config user.email "codron@bqsqwadai.com"; fi',
+              "git add --intent-to-add -A >/dev/null 2>&1",
+              "git -c core.quotepath=off status --short | head -n 300",
+              "echo '__CODRON_DIFF__'",
+              "if git rev-parse --verify -q HEAD >/dev/null; then base=HEAD; else base=$(git hash-object -t tree /dev/null); fi",
+              'git --no-pager diff "$base" --no-color | head -c 300000',
+            ].join("; "),
             { timeoutSec: 60 },
           );
-          if (r.output.includes("__NO_GIT__")) return { status: "", diff: "", git: false };
           const [status = "", diff = ""] = r.output.split("__CODRON_DIFF__");
           return { status: status.trim(), diff: diff.replace(/^\n/, ""), git: true };
         }
@@ -198,10 +206,13 @@ export const codronSession = createServerFn({ method: "POST" })
           cur.deadline && Date.parse(cur.deadline) > Date.now()
             ? cur.deadline
             : new Date(Date.now() + s.CODRON_DEFAULT_AUTOPILOT_HOURS * 3_600_000).toISOString();
+        const overBudget = cur.maxCredits > 0 && cur.creditsUsed >= cur.maxCredits;
         await s.patchSession(data.workspaceId, uid, {
           status: "running",
           autopilot: true,
           deadline,
+          // Resuming after the task limit adds 25 credits of headroom.
+          ...(overBudget ? { maxCredits: Math.round((cur.creditsUsed + 25) * 100) / 100 } : {}),
           question: "",
           pendingAccount: null,
         });
@@ -260,12 +271,10 @@ export const adminSaveCodronPricing = createServerFn({ method: "POST" })
     z
       .object({
         idToken: token,
-        netUsdPerCredit: z.number().positive().max(10),
         items: z.record(
           z.string().max(60),
           z.object({
             credits: z.number().min(0).max(100000),
-            providerUsd: z.number().min(0).max(1000),
             enabled: z.boolean(),
           }),
         ),
@@ -277,7 +286,6 @@ export const adminSaveCodronPricing = createServerFn({ method: "POST" })
     const { saveCodronPricing, readCodronPricing } = await import("./codron-pricing.server");
     const current = await readCodronPricing({ fresh: true });
     const next = structuredClone(current);
-    next.netUsdPerCredit = data.netUsdPerCredit;
     for (const [key, v] of Object.entries(data.items)) {
       const it = (next.items as Record<string, typeof next.items.workspace_create>)[key];
       if (it) Object.assign(it, v);

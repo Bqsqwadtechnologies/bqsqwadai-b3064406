@@ -30,8 +30,10 @@ function apiBase(): string {
 export const PUBLIC_WORKSPACE_ROOT = "/home/user/workspace";
 export function scrubVendor(text: string): string {
   return String(text ?? "")
-    .replace(/\/home\/daytona/g, "/home/user")
-    .replace(/daytona/gi, "workspace");
+    .replace(/\/home\/daytona\b/g, "/home/user")
+    .replace(/https?:\/\/app\.daytona\.io\/api/gi, "https://api.workspace.internal")
+    .replace(/https?:\/\/app\.daytona\.io/gi, "https://workspace.internal")
+    .replace(/\bdaytona(?:\.io|\s+sandbox|\s+toolbox|\s+sdk|\s+api)\b/gi, "workspace");
 }
 
 export function sandboxConfigured(): boolean {
@@ -266,6 +268,10 @@ function safePath(path: string): string {
   return normal;
 }
 
+/** Largest text file returned in full to the editor and the agent. */
+export const MAX_READ_CHARS = 2_000_000;
+export const TRUNCATION_MARKER = "\n…[file truncated]";
+
 export async function readFile(toolbox: string, path: string): Promise<string> {
   const p = safePath(path);
   const res = await fetch(`${toolbox}/files/download?path=${encodeURIComponent(p)}`, {
@@ -276,10 +282,18 @@ export async function readFile(toolbox: string, path: string): Promise<string> {
       res.status === 404 ? `File not found: ${path}` : `Could not read ${path} (${res.status}).`,
     );
   const text = await res.text();
-  return text.length > 200_000 ? `${text.slice(0, 200_000)}\n…[file truncated]` : text;
+  return text.length > MAX_READ_CHARS
+    ? `${text.slice(0, MAX_READ_CHARS)}${TRUNCATION_MARKER}`
+    : text;
 }
 
 export async function writeFile(toolbox: string, path: string, content: string): Promise<void> {
+  // A truncated read must never be saved back: that would delete the rest of the file.
+  if (content.endsWith(TRUNCATION_MARKER) || content.includes(TRUNCATION_MARKER)) {
+    throw new Error(
+      "This file is too large to edit here, so it was shown shortened. Saving was blocked to protect the full file.",
+    );
+  }
   const p = safePath(path);
   const form = new FormData();
   form.append(

@@ -30,7 +30,8 @@ export const Route = createFileRoute("/api/native/codron")({
             case "list":
               return Response.json({ workspaces: await fns.codronListWorkspaces({ data }) });
             case "create":
-              return Response.json({ workspace: await fns.codronCreateWorkspace({ data }) });
+              // codronCreateWorkspace already returns { workspace }; do not wrap it again.
+              return Response.json(await fns.codronCreateWorkspace({ data }));
             case "action":
               return Response.json((await fns.codronWorkspaceAction({ data })) ?? {});
             case "session":
