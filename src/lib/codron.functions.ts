@@ -1,0 +1,132 @@
+/**
+ * BQ-Codron coding workspace server functions. Every call verifies the
+ * Firebase session on the server; sandbox keys never reach the browser.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+const token = z.string().min(20);
+const wsId = z.string().regex(/^[A-Za-z0-9_-]{6,64}$/);
+
+async function uidFrom(idToken: string) {
+  const { verifyIdToken } = await import("./firebase-admin.server");
+  return (await verifyIdToken(idToken)).uid;
+}
+
+function friendly(error: unknown): never {
+  const message = error instanceof Error ? error.message : String(error);
+  throw new Error(message.replace(/Bearer\s+\S+/g, "").slice(0, 400));
+}
+
+/** Public price list + templates, so the UI never hardcodes prices. */
+export const codronGetPricing = createServerFn({ method: "POST" }).handler(async () => {
+  const { readCodronPricing } = await import("./codron-pricing.server");
+  const { CODRON_TEMPLATES } = await import("./codron-pricing");
+  const { sandboxConfigured } = await import("./daytona.server");
+  const pricing = await readCodronPricing();
+  return {
+    available: sandboxConfigured(),
+    items: Object.values(pricing.items).map(({ key, label, unit, credits, enabled, note }) => ({ key, label, unit, credits, enabled, note })),
+    templates: CODRON_TEMPLATES.map(({ id, label, description, size }) => ({ id, label, description, size })),
+  };
+});
+
+export const codronListWorkspaces = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token }).parse(d))
+  .handler(async ({ data }) => {
+    const uid = await uidFrom(data.idToken);
+    const { listWorkspaces } = await import("./codron-workspace.server");
+    return listWorkspaces(uid).catch(friendly);
+  });
+
+export const codronCreateWorkspace = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({
+    idToken: token, name: z.string().max(80), template: z.string().max(40),
+    size: z.enum(["standard", "performance", "gpu"]).optional(),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    const uid = await uidFrom(data.idToken);
+    const { createWorkspace } = await import("./codron-workspace.server");
+    return createWorkspace(uid, data).catch(friendly);
+  });
+
+export const codronWorkspaceAction = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({
+    idToken: token, workspaceId: wsId,
+    action: z.enum(["tree", "read", "write", "run", "background", "preview", "stop", "delete", "setup_log"]),
+    path: z.string().max(500).optional(),
+    content: z.string().max(1_000_000).optional(),
+    command: z.string().max(8000).optional(),
+    port: z.number().int().min(1024).max(65535).optional(),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    const uid = await uidFrom(data.idToken);
+    const ws = await import("./codron-workspace.server");
+    const dt = await import("./daytona.server");
+    try {
+      switch (data.action) {
+        case "stop": await ws.stopWorkspace(uid, data.workspaceId); return { ok: true };
+        case "delete": await ws.deleteWorkspace(uid, data.workspaceId); return { ok: true };
+        case "preview": return { url: await ws.createPreview(uid, data.workspaceId, data.port ?? 5173) };
+      }
+      const { toolbox } = await ws.openWorkspace(uid, data.workspaceId);
+      switch (data.action) {
+        case "tree": return { entries: await dt.listTree(toolbox) };
+        case "read": return { content: await dt.readFile(toolbox, data.path ?? "") };
+        case "write": await dt.writeFile(toolbox, data.path ?? "", data.content ?? ""); return { ok: true };
+        case "run": return await dt.execCommand(toolbox, data.command ?? "true", { timeoutSec: 120 });
+        case "background": {
+          const log = `${dt.WORKSPACE_ROOT}/.codron-logs/${Date.now()}.log`;
+          await dt.execCommand(toolbox, `mkdir -p ${dt.WORKSPACE_ROOT}/.codron-logs`, { timeoutSec: 10 });
+          await dt.execBackground(toolbox, data.command ?? "true", log);
+          return { log: log.replace(`${dt.WORKSPACE_ROOT}/`, "") };
+        }
+        case "setup_log": return await dt.execCommand(toolbox, "tail -n 60 .codron-setup.log 2>/dev/null || echo 'No setup log.'", { timeoutSec: 10 });
+      }
+    } catch (error) { friendly(error); }
+  });
+
+async function requirePricingAdmin(idToken: string) {
+  const guard = await import("./learning-guard.server");
+  const access = await import("./admin-access.server");
+  return access.requirePermission(idToken, "pricing.manage", await guard.callerIp());
+}
+
+export const adminGetCodronPricing = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ idToken: token }).parse(d))
+  .handler(async ({ data }) => {
+    await requirePricingAdmin(data.idToken);
+    const { readCodronPricing } = await import("./codron-pricing.server");
+    return readCodronPricing({ fresh: true });
+  });
+
+export const adminSaveCodronPricing = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({
+    idToken: token,
+    netUsdPerCredit: z.number().positive().max(10),
+    items: z.record(z.string().max(60), z.object({
+      credits: z.number().min(0).max(100000),
+      providerUsd: z.number().min(0).max(1000),
+      enabled: z.boolean(),
+    })),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    const admin = await requirePricingAdmin(data.idToken);
+    const { saveCodronPricing, readCodronPricing } = await import("./codron-pricing.server");
+    const current = await readCodronPricing({ fresh: true });
+    const next = structuredClone(current);
+    next.netUsdPerCredit = data.netUsdPerCredit;
+    for (const [key, v] of Object.entries(data.items)) {
+      const it = (next.items as Record<string, typeof next.items.workspace_create>)[key];
+      if (it) Object.assign(it, v);
+    }
+    const saved = await saveCodronPricing(next, admin.uid);
+    const { auditLog } = await import("./admin-access.server");
+    await auditLog({
+      actorUid: admin.uid, actorEmail: admin.email ?? "", role: admin.role,
+      action: "codron.pricing.update", target: "config/codronPricing",
+      summary: `BQ-Codron prices updated to version ${saved.version}`,
+      before: current, after: saved,
+    }).catch(() => undefined);
+    return saved;
+  });

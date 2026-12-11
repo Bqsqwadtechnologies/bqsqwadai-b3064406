@@ -169,6 +169,9 @@ const AdminTokenPricing = lazy(() =>
 const AdminModeMultipliers = lazy(() =>
   import("@/components/admin/AdminModeMultipliers").then((m) => ({ default: m.AdminModeMultipliers })),
 );
+const AdminCodronPricing = lazy(() =>
+  import("@/components/admin/AdminCodronPricing").then((m) => ({ default: m.AdminCodronPricing })),
+);
 const BqLiveCreditPricing = lazy(() =>
   import("@/components/admin/BqLiveCreditPricing").then((m) => ({ default: m.BqLiveCreditPricing })),
 );
@@ -270,6 +273,13 @@ const CATEGORIES: Category[] = [
     icon: Coins,
     keywords: ["credits", "pricing", "tokens", "generation", "models", "features", "billing"],
     render: () => <BqLiveCreditPricing />,
+  },
+  {
+    id: "codron-pricing",
+    label: "BQ-Codron workspace pricing",
+    icon: Coins,
+    keywords: ["codron", "sandbox", "workspace", "coding", "agent", "pricing", "margin"],
+    render: () => <AdminCodronPricing />,
   },
   {
     id: "pricing-mode-multipliers",

@@ -1,0 +1,176 @@
+/**
+ * BQ-Codron coding workspaces: ownership records, sandbox lifecycle and
+ * prepaid compute billing. Every user action passes through `openWorkspace`,
+ * which verifies ownership and makes sure running time is paid before the
+ * sandbox is touched.
+ */
+import { adminGetDoc, adminSetDoc, adminQuery, adminDeleteDoc } from "@/lib/firebase-admin.server";
+import { spendCredits, getBalance, refundCredits } from "@/lib/credits.server";
+import { readCodronPricing } from "@/lib/codron-pricing.server";
+import {
+  CODRON_AUTO_STOP_MINUTES, CODRON_BILLING_BLOCK_MINUTES, CODRON_TEMPLATES, SIZE_PRICE_KEY,
+  type CodronWorkspaceSize,
+} from "@/lib/codron-pricing";
+import * as daytona from "@/lib/daytona.server";
+
+export const CODRON_FEATURE = "codron_workspace";
+const MAX_WORKSPACES_PER_USER = 10;
+
+export type CodronWorkspace = {
+  id: string;
+  uid: string;
+  name: string;
+  size: CodronWorkspaceSize;
+  template: string;
+  sandboxId: string;
+  status: "ready" | "stopped" | "error";
+  createdAt: string;
+  lastActiveAt: string;
+  paidUntil: string;
+  creditsSpent: number;
+};
+
+const path = (id: string) => `codronWorkspaces/${id}`;
+const nowIso = () => new Date().toISOString();
+
+function toWorkspace(row: Record<string, unknown> | null, id: string): CodronWorkspace | null {
+  if (!row) return null;
+  return {
+    id,
+    uid: String(row.uid ?? ""),
+    name: String(row.name ?? "Workspace"),
+    size: (["standard", "performance", "gpu"].includes(String(row.size)) ? row.size : "standard") as CodronWorkspaceSize,
+    template: String(row.template ?? "blank"),
+    sandboxId: String(row.sandboxId ?? ""),
+    status: (["ready", "stopped", "error"].includes(String(row.status)) ? row.status : "ready") as CodronWorkspace["status"],
+    createdAt: String(row.createdAt ?? ""),
+    lastActiveAt: String(row.lastActiveAt ?? ""),
+    paidUntil: String(row.paidUntil ?? ""),
+    creditsSpent: Number(row.creditsSpent ?? 0),
+  };
+}
+
+export async function listWorkspaces(uid: string): Promise<CodronWorkspace[]> {
+  const rows = await adminQuery({
+    from: [{ collectionId: "codronWorkspaces" }],
+    where: { fieldFilter: { field: { fieldPath: "uid" }, op: "EQUAL", value: { stringValue: uid } } },
+    limit: 50,
+  });
+  return rows.map((r) => toWorkspace(r, String(r.id))!).filter(Boolean)
+    .sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
+}
+
+async function getOwned(uid: string, id: string): Promise<CodronWorkspace> {
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(id)) throw new Error("Workspace not found.");
+  const ws = toWorkspace(await adminGetDoc(path(id)), id);
+  if (!ws || ws.uid !== uid) throw new Error("Workspace not found.");
+  return ws;
+}
+
+/** Charge credits for a BQ-Codron operation (idempotent by requestId). */
+export async function chargeCodron(uid: string, credits: number, note: string, requestId: string, metadata: Record<string, unknown> = {}) {
+  if (!(credits > 0)) return;
+  await spendCredits({ uid, feature: CODRON_FEATURE, credits, note, type: "usage", requestId, metadata });
+}
+
+/**
+ * Prepay running time so that the sandbox (which auto-stops after
+ * CODRON_AUTO_STOP_MINUTES of inactivity) can never run on unpaid time.
+ */
+async function ensurePaid(ws: CodronWorkspace): Promise<CodronWorkspace> {
+  const pricing = await readCodronPricing();
+  const price = pricing.items[SIZE_PRICE_KEY[ws.size]];
+  if (!price.enabled) throw new Error(`${price.label} is currently unavailable.`);
+  const now = Date.now();
+  const needUntil = now + CODRON_AUTO_STOP_MINUTES * 60_000;
+  let paidUntil = Math.max(Date.parse(ws.paidUntil || "") || 0, now);
+  let blocks = 0;
+  while (paidUntil < needUntil) { paidUntil += CODRON_BILLING_BLOCK_MINUTES * 60_000; blocks++; }
+  if (blocks > 0) {
+    const credits = blocks * CODRON_BILLING_BLOCK_MINUTES * price.credits;
+    const blockStart = Math.max(Date.parse(ws.paidUntil || "") || 0, now);
+    await chargeCodron(ws.uid, credits, `BQ-Codron ${ws.size} workspace — ${blocks * CODRON_BILLING_BLOCK_MINUTES} min`,
+      `codron:${ws.id}:compute:${Math.floor(blockStart / 60_000)}`, { workspaceId: ws.id, minutes: blocks * CODRON_BILLING_BLOCK_MINUTES });
+    ws = { ...ws, paidUntil: new Date(paidUntil).toISOString(), creditsSpent: ws.creditsSpent + credits };
+  }
+  ws = { ...ws, lastActiveAt: nowIso(), status: "ready" };
+  await adminSetDoc(path(ws.id), { paidUntil: ws.paidUntil, lastActiveAt: ws.lastActiveAt, creditsSpent: ws.creditsSpent, status: "ready" });
+  return ws;
+}
+
+/** Ownership check + prepaid billing + running sandbox. */
+export async function openWorkspace(uid: string, id: string): Promise<{ ws: CodronWorkspace; toolbox: string }> {
+  let ws = await getOwned(uid, id);
+  ws = await ensurePaid(ws);
+  const toolbox = await daytona.ensureRunning(ws.sandboxId);
+  return { ws, toolbox };
+}
+
+export async function createWorkspace(uid: string, input: { name: string; template: string; size?: CodronWorkspaceSize }) {
+  if (!daytona.sandboxConfigured()) throw new daytona.SandboxUnavailableError();
+  const existing = await listWorkspaces(uid);
+  if (existing.length >= MAX_WORKSPACES_PER_USER) {
+    throw new Error(`You can keep up to ${MAX_WORKSPACES_PER_USER} workspaces. Delete one to create another.`);
+  }
+  const template = CODRON_TEMPLATES.find((t) => t.id === input.template) ?? CODRON_TEMPLATES[0]!;
+  const size = input.size ?? template.size;
+  const pricing = await readCodronPricing();
+  const minute = pricing.items[SIZE_PRICE_KEY[size]];
+  if (!minute.enabled) throw new Error(`${minute.label} is currently unavailable.`);
+  const setupCredits = pricing.items.workspace_create.credits;
+  const firstBlock = CODRON_BILLING_BLOCK_MINUTES * minute.credits;
+  const balance = await getBalance(uid);
+  if (Number(balance.total ?? 0) < setupCredits + firstBlock) {
+    throw new Error(`You need at least ${(setupCredits + firstBlock).toFixed(1)} credits to start a workspace.`);
+  }
+  const id = crypto.randomUUID().replace(/-/g, "").slice(0, 20);
+  await chargeCodron(uid, setupCredits, `BQ-Codron workspace setup (${template.label})`, `codron:${id}:create`, { workspaceId: id });
+  let sandbox: daytona.DaytonaSandbox;
+  try {
+    sandbox = await daytona.createSandbox({
+      name: `bq-codron-${id}`,
+      size,
+      labels: { app: "bq-sqwad-ai", feature: "codron", owner: uid.slice(0, 40), workspace: id },
+      autoStopMinutes: CODRON_AUTO_STOP_MINUTES,
+    });
+  } catch (error) {
+    await refundCredits({ uid, credits: setupCredits, feature: CODRON_FEATURE, reference: `codron:${id}:create`,
+      note: "Refund — workspace could not be created." }).catch(() => undefined);
+    throw error;
+  }
+  const created = nowIso();
+  let ws: CodronWorkspace = {
+    id, uid, name: input.name.trim().slice(0, 80) || template.label, size, template: template.id,
+    sandboxId: sandbox.id, status: "ready", createdAt: created, lastActiveAt: created, paidUntil: "", creditsSpent: setupCredits,
+  };
+  await adminSetDoc(path(id), { ...ws }, false);
+  ws = await ensurePaid(ws);
+  const toolbox = await daytona.ensureRunning(ws.sandboxId);
+  await daytona.execCommand(toolbox, `mkdir -p ${daytona.WORKSPACE_ROOT}`, { cwd: "/home/daytona", timeoutSec: 20 });
+  // Template setup (installs, engine downloads) runs in the background so the
+  // workspace opens immediately; progress is written to .codron-setup.log.
+  await daytona.execBackground(toolbox, `${template.setup}; echo "[setup finished]"`, `${daytona.WORKSPACE_ROOT}/.codron-setup.log`);
+  return { workspace: ws };
+}
+
+export async function stopWorkspace(uid: string, id: string) {
+  const ws = await getOwned(uid, id);
+  await daytona.stopSandbox(ws.sandboxId).catch(() => undefined);
+  await adminSetDoc(path(id), { status: "stopped", lastActiveAt: nowIso() });
+}
+
+export async function deleteWorkspace(uid: string, id: string) {
+  const ws = await getOwned(uid, id);
+  await daytona.deleteSandbox(ws.sandboxId).catch(() => undefined);
+  await adminDeleteDoc(path(id));
+}
+
+export async function createPreview(uid: string, id: string, port: number) {
+  const { ws } = await openWorkspace(uid, id);
+  const pricing = await readCodronPricing();
+  const price = pricing.items.preview_link;
+  if (!price.enabled) throw new Error("Live previews are currently unavailable.");
+  const hour = Math.floor(Date.now() / 3_600_000);
+  await chargeCodron(uid, price.credits, `BQ-Codron live preview (port ${port})`, `codron:${id}:preview:${port}:${hour}`, { workspaceId: id, port });
+  return daytona.previewUrl(ws.sandboxId, port, 3600);
+}

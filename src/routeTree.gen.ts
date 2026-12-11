@@ -19,6 +19,7 @@ import { Route as AnimationRouteImport } from './routes/animation'
 import { Route as BusinessRouteImport } from './routes/business'
 import { Route as CameraRouteImport } from './routes/camera'
 import { Route as ChatRouteImport } from './routes/chat'
+import { Route as CodronRouteImport } from './routes/codron'
 import { Route as CommunityGuidelinesRouteImport } from './routes/community-guidelines'
 import { Route as CompanionRouteImport } from './routes/companion'
 import { Route as ConnectorsRouteImport } from './routes/connectors'
@@ -75,6 +76,7 @@ import { Route as StudioDisplayOrgIdRouteImport } from './routes/studio-display.
 import { Route as TUsernameRouteImport } from './routes/t.$username'
 import { Route as VerifyTokenRouteImport } from './routes/verify.$token'
 import { Route as WatchOrgIdRouteImport } from './routes/watch.$orgId'
+import { Route as ApiCodronAgentRouteImport } from './routes/api/codron.agent'
 import { Route as ApiFileSplatRouteImport } from './routes/api/file/$'
 import { Route as ApiNativeBillingRouteImport } from './routes/api/native/billing'
 import { Route as ApiNativeBusinessRouteImport } from './routes/api/native/business'
@@ -168,6 +170,11 @@ const CameraRoute = CameraRouteImport.update({
 const ChatRoute = ChatRouteImport.update({
   id: '/chat',
   path: '/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CodronRoute = CodronRouteImport.update({
+  id: '/codron',
+  path: '/codron',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CommunityGuidelinesRoute = CommunityGuidelinesRouteImport.update({
@@ -451,6 +458,11 @@ const WatchOrgIdRoute = WatchOrgIdRouteImport.update({
   path: '/watch/$orgId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCodronAgentRoute = ApiCodronAgentRouteImport.update({
+  id: '/api/codron/agent',
+  path: '/api/codron/agent',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiFileSplatRoute = ApiFileSplatRouteImport.update({
   id: '/api/file/$',
   path: '/api/file/$',
@@ -693,6 +705,7 @@ export interface FileRoutesByFullPath {
   '/business': typeof BusinessRouteWithChildren
   '/camera': typeof CameraRoute
   '/chat': typeof ChatRoute
+  '/codron': typeof CodronRoute
   '/community-guidelines': typeof CommunityGuidelinesRoute
   '/companion': typeof CompanionRoute
   '/connectors': typeof ConnectorsRoute
@@ -749,6 +762,7 @@ export interface FileRoutesByFullPath {
   '/watch/$orgId': typeof WatchOrgIdRoute
   '/animation/': typeof AnimationIndexRoute
   '/learn/': typeof LearnIndexRoute
+  '/api/codron/agent': typeof ApiCodronAgentRoute
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/native/billing': typeof ApiNativeBillingRoute
   '/api/native/business': typeof ApiNativeBusinessRoute
@@ -804,6 +818,7 @@ export interface FileRoutesByTo {
   '/business': typeof BusinessRouteWithChildren
   '/camera': typeof CameraRoute
   '/chat': typeof ChatRoute
+  '/codron': typeof CodronRoute
   '/community-guidelines': typeof CommunityGuidelinesRoute
   '/companion': typeof CompanionRoute
   '/connectors': typeof ConnectorsRoute
@@ -860,6 +875,7 @@ export interface FileRoutesByTo {
   '/watch/$orgId': typeof WatchOrgIdRoute
   '/animation': typeof AnimationIndexRoute
   '/learn': typeof LearnIndexRoute
+  '/api/codron/agent': typeof ApiCodronAgentRoute
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/native/billing': typeof ApiNativeBillingRoute
   '/api/native/business': typeof ApiNativeBusinessRoute
@@ -917,6 +933,7 @@ export interface FileRoutesById {
   '/business': typeof BusinessRouteWithChildren
   '/camera': typeof CameraRoute
   '/chat': typeof ChatRoute
+  '/codron': typeof CodronRoute
   '/community-guidelines': typeof CommunityGuidelinesRoute
   '/companion': typeof CompanionRoute
   '/connectors': typeof ConnectorsRoute
@@ -973,6 +990,7 @@ export interface FileRoutesById {
   '/watch/$orgId': typeof WatchOrgIdRoute
   '/animation/': typeof AnimationIndexRoute
   '/learn/': typeof LearnIndexRoute
+  '/api/codron/agent': typeof ApiCodronAgentRoute
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/native/billing': typeof ApiNativeBillingRoute
   '/api/native/business': typeof ApiNativeBusinessRoute
@@ -1031,6 +1049,7 @@ export interface FileRouteTypes {
     | '/business'
     | '/camera'
     | '/chat'
+    | '/codron'
     | '/community-guidelines'
     | '/companion'
     | '/connectors'
@@ -1087,6 +1106,7 @@ export interface FileRouteTypes {
     | '/watch/$orgId'
     | '/animation/'
     | '/learn/'
+    | '/api/codron/agent'
     | '/api/file/$'
     | '/api/native/billing'
     | '/api/native/business'
@@ -1142,6 +1162,7 @@ export interface FileRouteTypes {
     | '/business'
     | '/camera'
     | '/chat'
+    | '/codron'
     | '/community-guidelines'
     | '/companion'
     | '/connectors'
@@ -1198,6 +1219,7 @@ export interface FileRouteTypes {
     | '/watch/$orgId'
     | '/animation'
     | '/learn'
+    | '/api/codron/agent'
     | '/api/file/$'
     | '/api/native/billing'
     | '/api/native/business'
@@ -1254,6 +1276,7 @@ export interface FileRouteTypes {
     | '/business'
     | '/camera'
     | '/chat'
+    | '/codron'
     | '/community-guidelines'
     | '/companion'
     | '/connectors'
@@ -1310,6 +1333,7 @@ export interface FileRouteTypes {
     | '/watch/$orgId'
     | '/animation/'
     | '/learn/'
+    | '/api/codron/agent'
     | '/api/file/$'
     | '/api/native/billing'
     | '/api/native/business'
@@ -1367,6 +1391,7 @@ export interface RootRouteChildren {
   BusinessRoute: typeof BusinessRouteWithChildren
   CameraRoute: typeof CameraRoute
   ChatRoute: typeof ChatRoute
+  CodronRoute: typeof CodronRoute
   CommunityGuidelinesRoute: typeof CommunityGuidelinesRoute
   CompanionRoute: typeof CompanionRoute
   ConnectorsRoute: typeof ConnectorsRoute
@@ -1418,6 +1443,7 @@ export interface RootRouteChildren {
   VerifyTokenRoute: typeof VerifyTokenRoute
   WatchOrgIdRoute: typeof WatchOrgIdRoute
   LearnIndexRoute: typeof LearnIndexRoute
+  ApiCodronAgentRoute: typeof ApiCodronAgentRoute
   ApiFileSplatRoute: typeof ApiFileSplatRoute
   ApiNativeBillingRoute: typeof ApiNativeBillingRoute
   ApiNativeBusinessRoute: typeof ApiNativeBusinessRoute
@@ -1534,6 +1560,13 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/chat'
       preLoaderRoute: typeof ChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/codron': {
+      id: '/codron'
+      path: '/codron'
+      fullPath: '/codron'
+      preLoaderRoute: typeof CodronRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/community-guidelines': {
@@ -1928,6 +1961,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WatchOrgIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/codron/agent': {
+      id: '/api/codron/agent'
+      path: '/api/codron/agent'
+      fullPath: '/api/codron/agent'
+      preLoaderRoute: typeof ApiCodronAgentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/file/$': {
       id: '/api/file/$'
       path: '/api/file/$'
@@ -2288,6 +2328,7 @@ const rootRouteChildren: RootRouteChildren = {
   BusinessRoute: BusinessRouteWithChildren,
   CameraRoute: CameraRoute,
   ChatRoute: ChatRoute,
+  CodronRoute: CodronRoute,
   CommunityGuidelinesRoute: CommunityGuidelinesRoute,
   CompanionRoute: CompanionRoute,
   ConnectorsRoute: ConnectorsRoute,
@@ -2340,6 +2381,7 @@ const rootRouteChildren: RootRouteChildren = {
   VerifyTokenRoute: VerifyTokenRoute,
   WatchOrgIdRoute: WatchOrgIdRoute,
   LearnIndexRoute: LearnIndexRoute,
+  ApiCodronAgentRoute: ApiCodronAgentRoute,
   ApiFileSplatRoute: ApiFileSplatRoute,
   ApiNativeBillingRoute: ApiNativeBillingRoute,
   ApiNativeBusinessRoute: ApiNativeBusinessRoute,
