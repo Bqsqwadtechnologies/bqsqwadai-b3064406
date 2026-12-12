@@ -28,6 +28,7 @@ import { SecretChatSaveDialog } from "@/components/chat/SecretChatSaveDialog";
 import { useDictation } from "@/hooks/use-dictation";
 import { useComposerAttachments } from "@/hooks/use-composer-attachments";
 import { useCredits } from "@/lib/credits-context";
+import { looksLikeProjectRequest, saveHandoff } from "@/lib/codron-handoff";
 
 async function idToken(): Promise<string> {
   const current = getFirebaseAuth().currentUser;
@@ -65,6 +66,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const historyPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const historyLongPressTriggered = useRef(false);
   const [showCodronHint, setShowCodronHint] = useState(false);
+  const [codronOffer, setCodronOffer] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -274,8 +276,15 @@ export function ChatWindow({ chatId }: { chatId: string }) {
       mediaType: file.contentType,
       filename: file.name,
     }));
+    // BQ-Codron: offer (never force) a workspace when the message is a build request.
+    setCodronOffer(selectedModelKey === "bq-codron" && looksLikeProjectRequest(text) ? text : null);
     await sendMessage({ text, files } as any);
     attachments.clear();
+  };
+  const openCodronWorkspace = (prompt: string) => {
+    saveHandoff(prompt);
+    setCodronOffer(null);
+    void navigate({ to: "/codron" as any });
   };
 
   const handlePlusAction = (action: PlusAction) => {
@@ -485,6 +494,20 @@ export function ChatWindow({ chatId }: { chatId: string }) {
             >
               ✕
             </button>
+          </div>
+        </div>
+      )}
+      {codronOffer && selectedModelKey === "bq-codron" && (
+        <div className="mx-auto mb-1 w-full max-w-3xl px-3">
+          <div className="flex flex-col gap-2 rounded-2xl border border-primary/40 bg-primary/5 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="font-medium">Build this in a BQ-Codron workspace?</div>
+              <div className="text-xs text-muted-foreground">A private cloud workspace where BQ-Codron writes, runs and tests the code and gives you a live preview. You'll see the price before anything is created.</div>
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <Button type="button" variant="ghost" size="sm" onClick={() => setCodronOffer(null)}>Not now</Button>
+              <Button type="button" size="sm" onClick={() => openCodronWorkspace(codronOffer)}>Open workspace</Button>
+            </div>
           </div>
         </div>
       )}

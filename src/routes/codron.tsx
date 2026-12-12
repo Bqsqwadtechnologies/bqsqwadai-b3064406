@@ -4,6 +4,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { takeHandoff, type CodronHandoff } from "@/lib/codron-handoff";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { toast } from "sonner";
@@ -118,6 +119,13 @@ function CodronPage() {
   const [active, setActive] = useState<Workspace | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [pricingOpen, setPricingOpen] = useState(false);
+  // Request handed over from Main Chat after the user chose "Open workspace".
+  const [handoff, setHandoff] = useState<CodronHandoff | null>(null);
+  const [initialPrompt, setInitialPrompt] = useState<string | null>(null);
+  useEffect(() => {
+    const h = takeHandoff();
+    if (h) setHandoff(h);
+  }, []);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -137,12 +145,25 @@ function CodronPage() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+  // Ask the user to confirm the new workspace (with its price) for the handed-over request.
+  useEffect(() => {
+    if (handoff && !loading && pricing?.available) setCreateOpen(true);
+  }, [handoff, loading, pricing?.available]);
+  const openWorkspace = (ws: Workspace) => {
+    if (handoff) {
+      setInitialPrompt(handoff.prompt);
+      setHandoff(null);
+    }
+    setActive(ws);
+  };
 
   if (active)
     return (
       <WorkspaceView
         ws={active}
         pricing={pricing}
+        initialPrompt={initialPrompt}
+        onInitialPromptSent={() => setInitialPrompt(null)}
         onBack={() => {
           setActive(null);
           void refresh();
@@ -178,6 +199,27 @@ function CodronPage() {
           </div>
         </div>
 
+        {handoff && (
+          <div className="mt-6 flex flex-col gap-3 rounded-xl border border-primary/40 bg-primary/5 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="font-medium">Your request from chat is ready to start</div>
+              <div className="mt-1 line-clamp-2 text-muted-foreground">“{handoff.prompt}”</div>
+              <div className="mt-1 text-xs text-muted-foreground">
+                Create a new workspace for it, or open one of your workspaces below and BQ-Codron
+                will start there.
+              </div>
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setHandoff(null)}>
+                Discard
+              </Button>
+              <Button size="sm" onClick={() => setCreateOpen(true)} disabled={!pricing?.available}>
+                New workspace
+              </Button>
+            </div>
+          </div>
+        )}
+
         {pricing && !pricing.available && (
           <div className="mt-6 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
             Cloud workspaces are being set up and will be available shortly.
@@ -212,7 +254,7 @@ function CodronPage() {
           {workspaces.map((ws) => (
             <button
               key={ws.id}
-              onClick={() => setActive(ws)}
+              onClick={() => openWorkspace(ws)}
               className="group rounded-2xl border border-border bg-card p-5 text-left transition hover:border-primary/60 hover:shadow-lg"
             >
               <div className="flex items-start justify-between gap-2">
@@ -240,9 +282,11 @@ function CodronPage() {
         open={createOpen}
         onOpenChange={setCreateOpen}
         pricing={pricing}
+        initialName={handoff?.name}
+        initialTemplate={handoff?.template}
         onCreated={(ws) => {
           setCreateOpen(false);
-          setActive(ws);
+          openWorkspace(ws);
         }}
       />
       <PricingDialog open={pricingOpen} onOpenChange={setPricingOpen} pricing={pricing} />
@@ -299,14 +343,24 @@ function CreateDialog({
   onOpenChange,
   pricing,
   onCreated,
+  initialName,
+  initialTemplate,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   pricing: Pricing | null;
   onCreated: (ws: Workspace) => void;
+  initialName?: string;
+  initialTemplate?: string;
 }) {
   const [name, setName] = useState("");
   const [template, setTemplate] = useState("react-vite");
+  useEffect(() => {
+    if (!open) return;
+    if (initialName) setName(initialName);
+    if (initialTemplate && pricing?.templates.some((x) => x.id === initialTemplate))
+      setTemplate(initialTemplate);
+  }, [open, initialName, initialTemplate, pricing]);
   const [busy, setBusy] = useState(false);
   const t = pricing?.templates.find((x) => x.id === template);
   const minute = pricing?.items.find(
@@ -399,10 +453,14 @@ function WorkspaceView({
   ws,
   pricing,
   onBack,
+  initialPrompt,
+  onInitialPromptSent,
 }: {
   ws: Workspace;
   pricing: Pricing | null;
   onBack: () => void;
+  initialPrompt?: string | null;
+  onInitialPromptSent?: () => void;
 }) {
   const [tab, setTab] = useState("agent");
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -725,6 +783,8 @@ function WorkspaceView({
             >
               <AgentPanel
                 workspaceId={ws.id}
+                initialPrompt={initialPrompt}
+                onInitialPromptSent={onInitialPromptSent}
                 onFilesChanged={() => void loadTree()}
                 pricing={pricing}
               />
@@ -1046,11 +1106,16 @@ function AgentPanel({
   workspaceId,
   onFilesChanged,
   pricing,
+  initialPrompt,
+  onInitialPromptSent,
 }: {
   workspaceId: string;
   onFilesChanged: () => void;
   pricing: Pricing | null;
+  initialPrompt?: string | null;
+  onInitialPromptSent?: () => void;
 }) {
+  const initialRef = useRef(initialPrompt ?? null);
   const [input, setInput] = useState("");
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [autopilot, setAutopilot] = useState(false);
@@ -1143,7 +1208,15 @@ function AgentPanel({
       } catch {
         /* shown on next action */
       }
+      // Start the request the user brought over from Main Chat (once).
+      const first = initialRef.current;
+      if (first && mounted.current) {
+        initialRef.current = null;
+        onInitialPromptSent?.();
+        void sendMessage({ text: first });
+      }
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchSession, setMessages]);
 
   const busy = status === "submitted" || status === "streaming";
