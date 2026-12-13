@@ -4,15 +4,18 @@
  * Every price is an exact number of BQ credits per unit. There is no
  * multiplier, margin target or derived price: what is listed here (or what an
  * administrator saves in `config/codronPricing`) is exactly what is charged.
- * Agent tokens use the same exact credit rates as the canonical BQ-Codron
- * (gpt-5.6-luna) entry in tokenPricingRules, so the agent and BQ-Codron chat
- * cost the same per token.
  *
- * Prices saved before the exact-price scheme (multiplier era) are ignored.
+ * December 2026 price list (exact-v2). Reference provider costs, for the
+ * admin's information only: Daytona standard ≈ $0.00111/min, performance
+ * ≈ $0.00276/min, GPU ≈ $0.0165/min; gpt-5.6-luna ≈ $0.20 / $0.02 / $1.20 per
+ * 1M input / cached / output tokens. Lowest net revenue per credit ≈ $0.042
+ * (Week 1,000 plan after a 30% store fee).
+ *
+ * Prices saved under earlier schemes (multiplier era and exact-v1) are ignored.
  */
 
 /** Stored documents from this scheme onwards are trusted as exact prices. */
-export const CODRON_PRICING_SCHEME = "exact-v1";
+export const CODRON_PRICING_SCHEME = "exact-v2";
 
 export type CodronPriceKey =
   | "sandbox_standard_minute"
@@ -59,7 +62,7 @@ export const DEFAULT_CODRON_PRICING: CodronPricingConfig = {
       "sandbox_standard_minute",
       "Standard workspace (1 vCPU, 1 GiB)",
       "per minute",
-      0.15,
+      0.3,
       true,
       "Coding, web apps, scripts and 2D games. Billed in 10-minute blocks while the workspace is running.",
     ),
@@ -67,7 +70,7 @@ export const DEFAULT_CODRON_PRICING: CodronPricingConfig = {
       "sandbox_performance_minute",
       "Performance workspace (2 vCPU, 4 GiB)",
       "per minute",
-      0.3,
+      0.75,
       true,
       "Larger builds, Blender 3D, game exports and CPU model training.",
     ),
@@ -75,7 +78,7 @@ export const DEFAULT_CODRON_PRICING: CodronPricingConfig = {
       "sandbox_gpu_minute",
       "GPU workspace",
       "per minute",
-      0.75,
+      4,
       false,
       "GPU model training. Off until an administrator enables it.",
     ),
@@ -83,7 +86,7 @@ export const DEFAULT_CODRON_PRICING: CodronPricingConfig = {
       "workspace_create",
       "New workspace setup",
       "per workspace",
-      0.5,
+      1.5,
       true,
       "Covers creating the workspace machine, template setup and storage.",
     ),
@@ -91,7 +94,7 @@ export const DEFAULT_CODRON_PRICING: CodronPricingConfig = {
       "preview_link",
       "Live preview link",
       "per link (1 hour)",
-      0.25,
+      0.75,
       true,
       "Shareable private preview link for an app or game running in the workspace.",
     ),
@@ -99,7 +102,7 @@ export const DEFAULT_CODRON_PRICING: CodronPricingConfig = {
       "agent_input_token",
       "BQ-Codron agent input",
       "per token",
-      0.000011666666666666668,
+      0.000025,
       true,
       "Fresh context tokens the agent reads each step.",
     ),
@@ -107,7 +110,7 @@ export const DEFAULT_CODRON_PRICING: CodronPricingConfig = {
       "agent_cached_input_token",
       "BQ-Codron agent cached input",
       "per token",
-      0.0000011666666666666668,
+      0.0000025,
       true,
       "Repeated context the agent has already read (charged at a tenth of the input rate).",
     ),
@@ -115,7 +118,7 @@ export const DEFAULT_CODRON_PRICING: CodronPricingConfig = {
       "agent_output_token",
       "BQ-Codron agent output",
       "per token",
-      0.00007,
+      0.00015,
       true,
       "Code, plans and answers the agent writes, including reasoning.",
     ),
