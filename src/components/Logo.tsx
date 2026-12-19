@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import { TransparentLogo } from "@/components/TransparentLogo";
+import { SeasonalCap } from "@/components/seasonal/SeasonalCap";
 
 /** Rendered pixel size per brand scale. Kept in step with the canvas inline size. */
 const sizes = {
@@ -29,11 +30,29 @@ export function LogoMark({
   );
 }
 
-export function LogoLink({ showText = true, size = "sm", className }: { showText?: boolean; size?: keyof typeof sizes; className?: string }) {
+export function LogoLink({
+  showText = true,
+  size = "sm",
+  className,
+}: {
+  showText?: boolean;
+  size?: keyof typeof sizes;
+  className?: string;
+}) {
   return (
-    <Link to="/" aria-label="BQ Sqwad AI home" className={cn("flex items-center gap-2.5", className)}>
+    <Link
+      to="/"
+      aria-label="BQ Sqwad AI home"
+      className={cn("flex items-center gap-2.5", className)}
+    >
       <LogoMark size={size} />
-      {showText && <span className="whitespace-nowrap font-display text-base font-bold tracking-tight text-foreground sm:text-lg">BQ Sqwad AI</span>}
+      {showText && (
+        <SeasonalCap size={20}>
+          <span className="whitespace-nowrap font-display text-base font-bold tracking-tight text-foreground sm:text-lg">
+            BQ Sqwad AI
+          </span>
+        </SeasonalCap>
+      )}
     </Link>
   );
 }

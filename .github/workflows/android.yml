@@ -6,6 +6,15 @@ on:
   pull_request:
     branches: [ "main", "master" ]
   workflow_dispatch: # Allows manual trigger from GitHub Actions page!
+    inputs:
+      version_code:
+        description: "Version code (whole number, must be higher than the last upload). Leave blank to use the value in app/build.gradle.kts"
+        required: false
+        default: ""
+      version_name:
+        description: "Version name shown to users, e.g. 1.0.1. Leave blank to use the value in app/build.gradle.kts"
+        required: false
+        default: ""
 
 jobs:
   build:
@@ -54,6 +63,8 @@ jobs:
         KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        VERSION_CODE: ${{ github.event.inputs.version_code }}
+        VERSION_NAME: ${{ github.event.inputs.version_name }}
 
     - name: Upload Release APK Artifact
       uses: actions/upload-artifact@v4

@@ -32,10 +32,12 @@ android {
         minSdk = 24
         // Target Android version the app is tested against
         targetSdk = 36
-        // App version code (increment this number by 1 for each new Play Store update)
-        versionCode = 2
+        // App version code (increment this number by 1 for each new Play Store update).
+        // Edit the fallback here, or type version_code / version_name when you run the
+        // "Build Android TWA" workflow (Actions → Run workflow). The workflow value wins.
+        versionCode = System.getenv("VERSION_CODE")?.trim()?.toIntOrNull() ?: 2
         // App version name (visible to users, e.g., "1.0", "1.1", "2.0")
-        versionName = "1.0.0"
+        versionName = System.getenv("VERSION_NAME")?.trim()?.takeIf { it.isNotEmpty() } ?: "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
