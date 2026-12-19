@@ -3,10 +3,12 @@ vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: unkn
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock("@/lib/firebase-admin.server", () => ({ adminGetDoc: mocks.get }));
 import { Route } from "./app-config";
+import { clearAppConfigCache } from "@/lib/app-config-cache.server";
 const get = (Route as unknown as { server: { handlers: { GET: () => Promise<Response> } } }).server.handlers.GET;
 const upstream = vi.fn<typeof fetch>();
 beforeEach(() => {
   vi.clearAllMocks();
+  clearAppConfigCache();
   vi.stubGlobal("fetch", upstream);
   mocks.get.mockResolvedValue(null);
   upstream.mockImplementation(async () => Response.json({ chatBackgroundUrl: "https://bqsqwadai.com/background.jpg" }));
@@ -42,5 +44,12 @@ describe("public uploaded notification logo configuration", () => {
     const response = await get();
     expect(response.status).toBe(200);
     expect((await response.json()).logoUrl).toBeNull();
+  });
+});
+describe("public app config caching", () => {
+  it("reuses a successful answer instead of reading Firestore again", async () => {
+    await get();
+    await get();
+    expect(mocks.get).toHaveBeenCalledTimes(1);
   });
 });

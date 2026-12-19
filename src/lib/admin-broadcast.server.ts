@@ -36,6 +36,7 @@ export async function createBroadcast(
     createdAt: now(),
   };
   await adminSetDoc(`adminBroadcasts/${id}`, record as never, false);
+  broadcastCache = null;
 
   // Fan-out best-effort to known user profiles (bounded).
   const users = await adminListDocs("users").catch(() => []);
@@ -66,9 +67,20 @@ export async function acknowledgeBroadcast(uid: string, broadcastId: string) {
   return { ok: true };
 }
 
+// The broadcast list is the same for every user: cache it for 2 minutes per
+// server instance instead of listing the collection on every user's poll.
+let broadcastCache: { rows: Array<Record<string, unknown>>; until: number } | null = null;
+async function listBroadcastsCached(): Promise<Array<Record<string, unknown>>> {
+  const now = Date.now();
+  if (broadcastCache && broadcastCache.until > now) return broadcastCache.rows;
+  const rows = (await adminListDocs("adminBroadcasts").catch(() => [])) as Array<Record<string, unknown>>;
+  broadcastCache = { rows, until: now + 2 * 60_000 };
+  return rows;
+}
+
 /** Returns unacknowledged broadcasts that block the UI. */
 export async function getBlockingBroadcasts(uid: string) {
-  const broadcasts = await adminListDocs("adminBroadcasts").catch(() => []);
+  const broadcasts = await listBroadcastsCached();
   const blocking = [];
   for (const b of broadcasts) {
     if (b.requireAcknowledge !== true) continue;

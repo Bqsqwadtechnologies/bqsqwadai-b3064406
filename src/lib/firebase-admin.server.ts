@@ -67,6 +67,23 @@ export type VerifiedUser = {
   isSuperAdmin: boolean;
 };
 
+/**
+ * Account-status lookups are cached per server instance for 60 seconds so
+ * each signed-in request does not cost a Firestore read. Deletion still
+ * blocks access within a minute.
+ */
+const ACCOUNT_STATUS_TTL_MS = 60_000;
+const accountStatusCache = new Map<string, { value: Record<string, unknown> | null; until: number }>();
+async function readAccountStatusCached(uid: string): Promise<Record<string, unknown> | null> {
+  const now = Date.now();
+  const hit = accountStatusCache.get(uid);
+  if (hit && hit.until > now) return hit.value;
+  const value = (await adminGetDoc(`userAccountStatus/${uid}`)) as Record<string, unknown> | null;
+  if (accountStatusCache.size > 5000) accountStatusCache.clear();
+  accountStatusCache.set(uid, { value, until: now + ACCOUNT_STATUS_TTL_MS });
+  return value;
+}
+
 export async function verifyIdToken(idToken: string): Promise<VerifiedUser> {
   const { payload } = await jwtVerify(idToken, JWKS, {
     issuer: `https://securetoken.google.com/${PROJECT_ID}`,
@@ -77,7 +94,7 @@ export async function verifyIdToken(idToken: string): Promise<VerifiedUser> {
   // Firebase ID tokens remain cryptographically valid until expiry unless
   // revocation is checked. Block access immediately once scheduled deletion
   // enters its irreversible deleting/deleted phases.
-  const accountStatus = await adminGetDoc(`userAccountStatus/${uid}`);
+  const accountStatus = await readAccountStatusCached(uid);
   if (
     accountStatus?.status === "deleting" ||
     accountStatus?.status === "deleted" ||

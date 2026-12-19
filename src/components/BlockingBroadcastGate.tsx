@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useVisibleInterval } from "@/hooks/use-visible-interval";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getFirebaseAuth } from "@/lib/firebase";
@@ -27,9 +28,9 @@ export function BlockingBroadcastGate() {
 
   useEffect(() => {
     void load();
-    const id = setInterval(() => void load(), 60_000);
-    return () => clearInterval(id);
   }, [load]);
+  // Every 5 minutes while the tab is visible (was every minute, even in background tabs).
+  useVisibleInterval(load, 5 * 60_000);
 
   if (items.length === 0) return null;
   const top = items[0];

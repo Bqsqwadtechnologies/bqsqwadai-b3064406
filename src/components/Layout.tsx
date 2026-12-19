@@ -29,7 +29,10 @@ export function Layout({ children, bare = false }: { children: ReactNode; bare?:
       }
     };
     void refreshSharedBackground();
-    const timer = window.setInterval(() => void refreshSharedBackground(), 60_000);
+    // Branding rarely changes: refresh every 15 minutes, only while the tab is visible.
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refreshSharedBackground();
+    }, 15 * 60_000);
     return () => { active = false; window.clearInterval(timer); };
   }, []);
 

@@ -1232,7 +1232,9 @@ function AgentPanel({
       (session?.working && session.workingIn.startsWith("runner")) ||
       (session?.autopilot && session.status === "running");
     if (!following) return;
+    // Every 15s, and not at all while the tab is hidden (saves Firebase reads).
     const t = setInterval(async () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       const r = await fetchSession(true).catch(() => null);
       if (!r) return;
       if (r.messages) setMessages(r.messages);
@@ -1241,7 +1243,7 @@ function AgentPanel({
         // Nobody is driving a running autopilot task: this page picks it up.
         if (r.session.autopilot && r.session.status === "running") continueRef.current();
       }
-    }, 8000);
+    }, 15_000);
     return () => clearInterval(t);
   }, [
     busy,

@@ -117,7 +117,9 @@ export async function notifyTaskComplete(input: {
     try {
       await adminSetDoc(`notifications/${input.uid}/items/${id}`, { ...row });
       stored = true;
-      void pruneNotifications(input.uid).catch(() => undefined);
+      // Pruning lists every stored notification; doing it on 1 in 10 writes keeps
+      // the list bounded without a full read on every new notification.
+      if (Math.random() < 0.1) void pruneNotifications(input.uid).catch(() => undefined);
     } catch (error) {
       console.error("notification store failed");
     }

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { readAppConfigCache, writeAppConfigCache } from "@/lib/app-config-cache.server";
 
 const WORKER = "https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev";
 
@@ -6,6 +7,14 @@ export const Route = createFileRoute("/api/public/app-config")({
   server: {
     handlers: {
       GET: async () => {
+        // Same answer for everyone: reuse it for 5 minutes instead of reading
+        // Firestore and the Worker on every page view.
+        const hit = readAppConfigCache();
+        if (hit) {
+          return Response.json(hit, {
+            headers: { "cache-control": "public, max-age=300" },
+          });
+        }
         let logoUrl: string | null = null;
         try {
           const admin = await import("@/lib/firebase-admin.server");
@@ -54,8 +63,9 @@ export const Route = createFileRoute("/api/public/app-config")({
           const backgroundCandidate: unknown = data.chatBackgroundUrl;
           const chatBackgroundUrl = typeof backgroundCandidate === "string" && backgroundCandidate.startsWith("https://")
             ? backgroundCandidate : null;
+          writeAppConfigCache({ chatBackgroundUrl, logoUrl });
           return Response.json({ chatBackgroundUrl, logoUrl }, {
-            headers: { "cache-control": "private, no-store" },
+            headers: { "cache-control": "public, max-age=300" },
           });
         } catch {
           return Response.json({ chatBackgroundUrl: null, logoUrl }, {

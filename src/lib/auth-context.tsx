@@ -167,8 +167,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Keep the last successfully loaded account profile during outages.
       }
     };
-    const timer = window.setInterval(() => void refreshRemoteProfile(), 30000);
-    return () => { active = false; window.clearInterval(timer); };
+    // Every 5 minutes, and only while the tab is visible (saves Firebase quota).
+    let last = Date.now();
+    const tick = () => {
+      if (document.visibilityState !== "visible") return;
+      last = Date.now();
+      void refreshRemoteProfile();
+    };
+    const timer = window.setInterval(tick, 5 * 60_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && Date.now() - last >= 60_000) tick();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [user?.uid]);
 
   // Apply the account's canonical appearance after profile sync. This is what
@@ -176,7 +191,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const setTheme = useThemeStore((state) => state.setTheme);
   const resetTheme = useThemeStore((state) => state.resetTheme);
   // Apply the account theme only when its saved content actually changes, so the
-  // 30-second profile poll never overwrites unsaved local appearance edits.
+  // periodic profile refresh never overwrites unsaved local appearance edits.
   const themeKey = profile?.theme && typeof profile.theme === "object" ? JSON.stringify(profile.theme) : "";
   const appliedThemeRef = useRef("");
   useEffect(() => {

@@ -41,11 +41,27 @@ async function run(): Promise<Response> {
   const { runBackgroundSegment } = await import("@/lib/codron-agent.server");
   const rows = await fb.adminQuery({
     from: [{ collectionId: "codronSessions" }],
+    // Only running autopilot tasks (equality-only filters need no extra index),
+    // so the per-minute runner does not read every finished session.
     where: {
-      fieldFilter: {
-        field: { fieldPath: "autopilot" },
-        op: "EQUAL",
-        value: { booleanValue: true },
+      compositeFilter: {
+        op: "AND",
+        filters: [
+          {
+            fieldFilter: {
+              field: { fieldPath: "autopilot" },
+              op: "EQUAL",
+              value: { booleanValue: true },
+            },
+          },
+          {
+            fieldFilter: {
+              field: { fieldPath: "status" },
+              op: "EQUAL",
+              value: { stringValue: "running" },
+            },
+          },
+        ],
       },
     },
     limit: 200,

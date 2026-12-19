@@ -41,6 +41,8 @@ export type CodronAgentContext = {
   lastStepCredits?: number;
   /** Last time the stored task state was checked (ms). */
   checkedAt?: number;
+  /** Last balance read, reused for a few seconds between tool calls. */
+  fundsCache?: { at: number; balance: number };
 };
 
 /** Smallest balance needed before another agent step or tool is allowed to run. */
@@ -76,7 +78,9 @@ export async function checkTaskActive(ctx: CodronAgentContext, force = false): P
     return false;
   }
   const now = Date.now();
-  if (!force && ctx.checkedAt && now - ctx.checkedAt < 2_000) return true;
+  // The watcher re-reads the session every 5s while a segment runs, so tool
+  // calls in between reuse that answer instead of each costing a Firestore read.
+  if (!force && ctx.checkedAt && now - ctx.checkedAt < 5_000) return true;
   ctx.checkedAt = now;
   const session = await import("@/lib/codron-session.server");
   const current = await session.readSession(ctx.uid, ctx.workspaceId).catch(() => null);
@@ -92,7 +96,12 @@ async function ensureFundsForNextStep(ctx: CodronAgentContext): Promise<boolean>
   const { getBalance } = await import("@/lib/credits.server");
   const session = await import("@/lib/codron-session.server");
   const need = Math.max(MIN_STEP_CREDITS, ctx.lastStepCredits ?? 0);
+  // Reuse a balance read from the last 10 seconds when it clearly covers several steps.
+  const now = Date.now();
+  const cached = ctx.fundsCache;
+  if (cached && now - cached.at < 10_000 && cached.balance >= need * 3) return true;
   const balance = Number((await getBalance(ctx.uid).catch(() => null))?.total ?? 0);
+  ctx.fundsCache = { at: now, balance };
   if (balance < need) {
     halt(ctx, "out_of_credits");
     await session
@@ -107,7 +116,7 @@ async function ensureFundsForNextStep(ctx: CodronAgentContext): Promise<boolean>
 }
 
 /** Poll the stored task state while a segment runs so Stop takes effect mid-step. */
-export function watchTask(ctx: CodronAgentContext, everyMs = 3_000): () => void {
+export function watchTask(ctx: CodronAgentContext, everyMs = 5_000): () => void {
   const timer = setInterval(() => {
     void checkTaskActive(ctx, true).catch(() => undefined);
   }, everyMs);
@@ -126,7 +135,7 @@ function guardTools(ctx: CodronAgentContext, tools: ToolSet): ToolSet {
     out[name] = {
       ...t,
       execute: async (...args: unknown[]) => {
-        if (!(await checkTaskActive(ctx, true)))
+        if (!(await checkTaskActive(ctx)))
           return `Not run: the task is ${ctx.stop.reason ?? "stopped"}. Stop now.`;
         if (!(await ensureFundsForNextStep(ctx)))
           return "Not run: out of credits. Stop now; the user must top up and press Continue.";

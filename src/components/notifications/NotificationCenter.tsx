@@ -2,6 +2,7 @@
  * Notification bell + history + search.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useVisibleInterval } from "@/hooks/use-visible-interval";
 import { Bell, BellRing, Check, Loader2, Search, Settings2 } from "lucide-react";
 import { getFirebaseAuth } from "@/lib/firebase";
 import {
@@ -101,9 +102,9 @@ export function NotificationCenter() {
 
   useEffect(() => {
     void load();
-    const id = setInterval(() => void load(), 60_000);
-    return () => clearInterval(id);
   }, [load]);
+  // Every 3 minutes while the tab is visible; opening the bell always reloads.
+  useVisibleInterval(load, 3 * 60_000);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
