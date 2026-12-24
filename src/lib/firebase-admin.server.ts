@@ -215,7 +215,7 @@ export function fromFirestoreFields(fields: Record<string, Json>): Record<string
   return out;
 }
 
-async function fsFetch(path: string, init: RequestInit = {}) {
+export async function firestoreRawFetch(path: string, init: RequestInit = {}) {
   const token = await getAccessToken();
   const res = await fetch(`${FS_BASE}${path}`, {
     ...init,
@@ -226,6 +226,16 @@ async function fsFetch(path: string, init: RequestInit = {}) {
     },
   });
   return res;
+}
+
+/** Route every existing feature through the same selected document store. */
+async function fsFetch(path: string, init: RequestInit = {}) {
+  const store = await import('./document-store.server');
+  const mode = await store.documentStoreMode();
+  if (mode === 'postgres') return store.cloudDocumentRequest(path, init);
+  const response = await firestoreRawFetch(path, init);
+  if (mode === 'mirror') await store.mirrorResponse(path, init, response, firestoreRawFetch);
+  return response;
 }
 
 /** Read a single document. Returns null when it does not exist. */

@@ -1,5 +1,12 @@
 # Roadmap — Organization AI + Business AI upgrade
 
+## Firestore quota independence
+- [ ] Build and test private Cloud document adapter and resumable migration.
+- [ ] Apply schema and verify migration; blocked while Lovable Cloud is paused, awaiting permission to resume.
+- [ ] Publish compatible code, copy and reconcile all documents, then activate Cloud; do not cut over before validation.
+- [ ] Verify website and Android-facing sign-in/account/billing paths with Firestore unavailable.
+
+
 ## BQ-Codron release audit (December 11)
 - [ ] Verify website commits `efff355` and `833798c`: Autopilot, own-account handoff, editor, Changes, ZIP, pricing, native API and scheduler.
 - [ ] Verify Android commit `326c0ed` and its release checks without triggering workflows or deployment.
