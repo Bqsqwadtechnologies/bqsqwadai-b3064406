@@ -278,6 +278,43 @@ RETURNS jsonb LANGUAGE sql STABLE SET search_path = public AS $$
       ) s), '{}'::jsonb));
 $$;
 
+-- Which store is live and how far the copy has got (read by the website).
+CREATE OR REPLACE FUNCTION public.fs_state()
+RETURNS jsonb LANGUAGE sql STABLE SET search_path = public AS $$
+  SELECT coalesce((
+    SELECT jsonb_build_object('mode', mode, 'copy', copy, 'updated_at', updated_at)
+    FROM public.fs_store_state WHERE id = 1), jsonb_build_object('mode', 'firestore', 'copy', '{}'::jsonb));
+$$;
+
+-- Progress written by scripts/migrate-firestore-to-cloud.ts (merged into copy).
+CREATE OR REPLACE FUNCTION public.fs_record_copy(p_copy jsonb)
+RETURNS jsonb LANGUAGE sql SET search_path = public AS $$
+  UPDATE public.fs_store_state
+     SET copy = copy || coalesce(p_copy, '{}'::jsonb), updated_at = now()
+   WHERE id = 1
+  RETURNING jsonb_build_object('mode', mode, 'copy', copy, 'updated_at', updated_at);
+$$;
+
+-- Switches the live store. 'postgres' is refused until a copy has completed.
+CREATE OR REPLACE FUNCTION public.fs_set_mode(p_mode text)
+RETURNS jsonb LANGUAGE plpgsql SET search_path = public AS $$
+DECLARE
+  st public.fs_store_state;
+BEGIN
+  SELECT * INTO st FROM public.fs_store_state WHERE id = 1 FOR UPDATE;
+  IF p_mode = 'postgres' AND coalesce(st.copy->>'status', '') <> 'complete' THEN
+    RAISE EXCEPTION 'The Firestore copy has not completed; cutover refused.';
+  END IF;
+  UPDATE public.fs_store_state SET mode = p_mode, updated_at = now() WHERE id = 1 RETURNING * INTO st;
+  RETURN jsonb_build_object('mode', st.mode, 'copy', st.copy, 'updated_at', st.updated_at);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.fs_state(), public.fs_record_copy(jsonb), public.fs_set_mode(text)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.fs_state(), public.fs_record_copy(jsonb), public.fs_set_mode(text)
+  TO service_role;
+
 REVOKE ALL ON FUNCTION public.fs_nest(text[], jsonb), public.fs_get(text[]), public.fs_commit(jsonb),
   public.fs_mirror(jsonb), public.fs_mirror_delete(text[], timestamptz), public.fs_list(text, integer, text),
   public.fs_query(jsonb), public.fs_stats() FROM PUBLIC, anon, authenticated;

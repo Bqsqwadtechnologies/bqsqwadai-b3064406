@@ -4,7 +4,6 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   createUserWithEmailAndPassword,
   sendEmailVerification,
-  signInWithPopup,
   updateProfile,
 } from "firebase/auth";
 import { Mail, ArrowRight, Check } from "lucide-react";
@@ -15,7 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthShell } from "@/components/AuthShell";
 import { GoogleButton } from "@/components/GoogleButton";
-import { firebaseAuthErrorMessage, getFirebaseAuth, googleProvider } from "@/lib/firebase";
+import { firebaseAuthErrorMessage, getFirebaseAuth } from "@/lib/firebase";
+import { completeGoogleRedirect, signInWithGoogle, welcomeCreditsReady } from "@/lib/google-auth";
 import { useAuth } from "@/lib/auth-context";
 import { passwordRules, validatePassword } from "@/lib/password-policy";
 import { syncUserProfile } from "@/lib/account.functions";
@@ -50,6 +50,24 @@ function SignUp() {
   useEffect(() => {
     if (user && !creating) void navigate({ to: "/chat", replace: true });
   }, [user, creating, navigate]);
+
+  // Finishes a Google sign-up that used the full-page redirect fallback.
+  useEffect(() => {
+    let active = true;
+    completeGoogleRedirect()
+      .then((result) => {
+        if (!result || !active) return;
+        trackEvent("sign_up", { method: "google" });
+        if (welcomeCreditsReady(result.profile)) toast.success("Your 2 welcome credits are ready.");
+        void navigate({ to: "/chat" });
+      })
+      .catch((error) => {
+        if (active) toast.error(firebaseAuthErrorMessage(error));
+      });
+    return () => {
+      active = false;
+    };
+  }, [navigate]);
 
   const rules = passwordRules(password);
 
@@ -107,13 +125,10 @@ function SignUp() {
     if (busy) return;
     setBusy(true);
     try {
-      const credential = await signInWithPopup(getFirebaseAuth(), googleProvider());
-      const idToken = await credential.user.getIdToken(true);
-      const syncedProfile = await syncUserProfile({
-        data: { idToken, fullName: credential.user.displayName ?? undefined },
-      });
+      const result = await signInWithGoogle("signup");
+      if (!result) return; // Redirecting to Google; completed on return.
       trackEvent("sign_up", { method: "google" });
-      if (Number((syncedProfile as { credits?: number }).credits) >= 2) {
+      if (welcomeCreditsReady(result.profile)) {
         toast.success("Your 2 welcome credits are ready.");
       }
       await navigate({ to: "/chat" });

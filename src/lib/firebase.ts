@@ -69,6 +69,9 @@ export function firebaseAuthErrorMessage(error: unknown): string {
       return "Incorrect email or password.";
     case "auth/too-many-requests":
       return "Too many attempts. Please wait a moment and try again.";
+    case "auth/internal-error":
+    case "auth/invalid-api-key":
+      return "Sign-in isn't available right now. Please try again shortly.";
     case "auth/popup-closed-by-user":
       return "Google sign-in was cancelled.";
     case "auth/popup-blocked":
@@ -84,10 +87,11 @@ export function firebaseAuthErrorMessage(error: unknown): string {
     case "auth/network-request-failed":
       return "Network problem. Check your connection and try again.";
     case "auth/unauthorized-domain":
-      return "This domain isn't authorised in Firebase Authentication settings yet.";
+      return "Google sign-in isn't available on this web address yet. Please use bqsqwadai.com or sign in with email.";
     case "auth/operation-not-allowed":
-      return "This sign-in method isn't enabled in your Firebase project yet.";
+      return "This sign-in method isn't available right now. Please try another way to sign in.";
     default:
-      return rawMsg.replace(/^Firebase:\s*/i, "") || "Something went wrong. Please try again.";
+      // Never show raw service error text such as "Firebase: Error (auth/...)".
+      return "Something went wrong. Please try again.";
   }
 }

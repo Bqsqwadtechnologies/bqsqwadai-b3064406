@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "migrate:firestore": "bun scripts/migrate-firestore-to-cloud.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.31",

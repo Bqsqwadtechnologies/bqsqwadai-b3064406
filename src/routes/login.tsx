@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { signInWithEmailAndPassword, signInWithPopup, sendPasswordResetEmail } from "firebase/auth";
+import { signInWithEmailAndPassword, sendPasswordResetEmail } from "firebase/auth";
 import { trackEvent } from "@/lib/analytics";
 
 import { toast } from "sonner";
@@ -10,7 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthShell } from "@/components/AuthShell";
 import { GoogleButton } from "@/components/GoogleButton";
-import { firebaseAuthErrorMessage, getFirebaseAuth, googleProvider } from "@/lib/firebase";
+import { firebaseAuthErrorMessage, getFirebaseAuth } from "@/lib/firebase";
+import { completeGoogleRedirect, signInWithGoogle } from "@/lib/google-auth";
 import { PASSWORD_REQUIREMENTS_MESSAGE } from "@/lib/password-policy";
 import { useAuth } from "@/lib/auth-context";
 
@@ -41,6 +42,23 @@ function Login() {
     if (user) void navigate({ to: "/chat", replace: true });
   }, [user, isAdmin, navigate]);
 
+  // Finishes a Google sign-in that used the full-page redirect fallback.
+  useEffect(() => {
+    let active = true;
+    completeGoogleRedirect()
+      .then((result) => {
+        if (!result || !active) return;
+        trackEvent(result.flow === "signup" ? "sign_up" : "login", { method: "google" });
+        void navigate({ to: "/chat" });
+      })
+      .catch((error) => {
+        if (active) toast.error(firebaseAuthErrorMessage(error));
+      });
+    return () => {
+      active = false;
+    };
+  }, [navigate]);
+
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy) return;
@@ -68,7 +86,9 @@ function Login() {
     if (busy) return;
     setBusy(true);
     try {
-      await signInWithPopup(getFirebaseAuth(), googleProvider());
+      // Syncs the account profile (and first-time welcome credits) on login too.
+      const result = await signInWithGoogle("login");
+      if (!result) return; // Redirecting to Google; completed on return.
       trackEvent("login", { method: "google" });
       await navigate({ to: "/chat" });
     } catch (error) {
