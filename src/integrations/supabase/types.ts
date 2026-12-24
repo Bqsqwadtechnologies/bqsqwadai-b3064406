@@ -14,13 +14,100 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      fs_documents: {
+        Row: {
+          collection: string
+          created_at: string
+          data: NonNullable<Json>
+          doc_id: string
+          path: string
+          source_updated_at: string | null
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          collection: string
+          created_at?: string
+          data?: NonNullable<Json>
+          doc_id: string
+          path: string
+          source_updated_at?: string | null
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          collection?: string
+          created_at?: string
+          data?: NonNullable<Json>
+          doc_id?: string
+          path?: string
+          source_updated_at?: string | null
+          updated_at?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      fs_store_state: {
+        Row: {
+          copy: NonNullable<Json>
+          id: number
+          mode: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          copy?: NonNullable<Json>
+          id?: number
+          mode?: string
+          updated_at?: string
+        }
+        Update: {
+          copy?: NonNullable<Json>
+          id?: number
+          mode?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      fs_tombstones: {
+        Row: {
+          deleted_at: string
+          path: string
+        }
+        ComputedFields: never
+        Insert: {
+          deleted_at?: string
+          path: string
+        }
+        Update: {
+          deleted_at?: string
+          path?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      fs_commit: { Args: { p_writes: Json }; Returns: Json }
+      fs_get: { Args: { p_paths: string[] }; Returns: Json }
+      fs_list: {
+        Args: { p_after?: string; p_collection: string; p_limit: number }
+        Returns: Json
+      }
+      fs_mirror: { Args: { p_docs: Json }; Returns: number }
+      fs_mirror_delete: {
+        Args: { p_paths: string[]; p_time: string }
+        Returns: number
+      }
+      fs_nest: { Args: { p_path: string[]; p_value: Json }; Returns: Json }
+      fs_query: { Args: { p_spec: Json }; Returns: Json }
+      fs_record_copy: { Args: { p_copy: Json }; Returns: Json }
+      fs_set_mode: { Args: { p_mode: string }; Returns: Json }
+      fs_state: { Args: Record<PropertyKey, never>; Returns: Json }
+      fs_stats: { Args: Record<PropertyKey, never>; Returns: Json }
     }
     Enums: {
       [_ in never]: never

@@ -25,3 +25,5 @@
 - Every Firestore write to an existing document must carry a field mask (`updateMask.fieldPaths` / `updateMask: { fieldPaths }`); an unmasked `update` replaces the whole document and silently deletes every field the payload omitted.
 
 - Team role ranks and collaborative plan DTOs are shared through the client-safe teams module; server and UI must reuse them to prevent permission and status drift.
+
+- Server records go through `fsFetch` in firebase-admin.server.ts, which picks the store from `DOCUMENT_STORE` + `fs_state()` (firestore | mirror | postgres) via document-store.server.ts; never call Firestore REST elsewhere, and never switch to postgres while any other service still writes to Firestore, or balances split.

@@ -1,11 +1,10 @@
 # Roadmap — Organization AI + Business AI upgrade
 
 ## Firestore quota independence
-- [ ] Build and test private Cloud document adapter and resumable migration.
-- [ ] Apply schema and verify migration; blocked while Lovable Cloud is paused, awaiting permission to resume.
-- [ ] Publish compatible code, copy and reconcile all documents, then activate Cloud; do not cut over before validation.
-- [ ] Verify website and Android-facing sign-in/account/billing paths with Firestore unavailable.
-
+- [x] Private Cloud document adapter, schema and copy script built, applied and tested (atomic commits, queries, mirror rules).
+- [x] Store set to `mirror` (`DOCUMENT_STORE=auto`): Firestore stays live, writes are copied to Cloud, reads fall back to Cloud when Firestore refuses for quota.
+- [ ] Publish the website so mirror mode and the quota fallback reach live users (owner action).
+- [ ] Full cutover to `postgres` (no Firestore reads/writes): blocked until the Android Cloudflare Worker stops writing accounts/credits straight to Firestore; cutting over earlier would split balances.
 
 ## BQ-Codron release audit (December 11)
 - [ ] Verify website commits `efff355` and `833798c`: Autopilot, own-account handoff, editor, Changes, ZIP, pricing, native API and scheduler.

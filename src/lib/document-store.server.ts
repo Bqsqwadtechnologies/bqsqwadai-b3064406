@@ -12,17 +12,35 @@ export async function cloudRpc<T = Json>(name: string, args: Record<string, unkn
   if (!response.ok) throw new Error(`Cloud document operation failed (${response.status}).`);
   return await response.json() as T;
 }
-export async function storeState(): Promise<Json> {
-  return cloudRpc('fs_state');
+let cachedState: { value: Json; at: number } | null = null;
+/** Store state, cached briefly so normal requests do not pay an extra lookup each. */
+export async function storeState(maxAgeMs = 30_000): Promise<Json> {
+  if (cachedState && Date.now() - cachedState.at < maxAgeMs) return cachedState.value;
+  const value = await cloudRpc('fs_state');
+  cachedState = { value, at: Date.now() };
+  return value;
 }
 export async function documentStoreMode(): Promise<'firestore' | 'mirror' | 'postgres'> {
   const requested = process.env['DOCUMENT_STORE'] || 'firestore';
   // Deploying this code alone never hides existing accounts or points at an empty store.
   if (requested === 'firestore') return 'firestore';
   if (!['auto', 'mirror', 'postgres'].includes(requested)) throw new Error('Invalid document store configuration.');
-  const state = await storeState();
+  let state: Json;
+  try {
+    state = await storeState();
+  } catch (error) {
+    // A Cloud hiccup must never take the app down while Firestore is still the live store.
+    if (requested === 'postgres') throw error;
+    return 'firestore';
+  }
   if (requested === 'postgres' && state.mode !== 'postgres') throw new Error('Cloud cutover has not been verified.');
   return state.mode;
+}
+/** True when Firestore refused a read for quota/availability reasons and the Cloud copy can answer it. */
+export function canServeReadFromCloud(method: string, path: string, status: number, state: Json): boolean {
+  const isRead = method === 'GET' || path === ':runQuery';
+  const refused = status === 429 || status === 503;
+  return isRead && refused && state?.mode === 'mirror' && state?.copy?.status === 'complete';
 }
 export function querySpec(query: Json): Json {
   if (query.from?.length !== 1 || query.from[0].allDescendants) throw new Error('Unsupported collection query.');

@@ -234,7 +234,27 @@ async function fsFetch(path: string, init: RequestInit = {}) {
   const mode = await store.documentStoreMode();
   if (mode === 'postgres') return store.cloudDocumentRequest(path, init);
   const response = await firestoreRawFetch(path, init);
-  if (mode === 'mirror') await store.mirrorResponse(path, init, response, firestoreRawFetch);
+  if (mode !== 'mirror') return response;
+  const method = init.method || 'GET';
+  if (!response.ok) {
+    // Firestore quota exhausted: keep sign-in and reads working from the verified Cloud copy.
+    try {
+      if (store.canServeReadFromCloud(method, path, response.status, await store.storeState())) {
+        return await store.cloudDocumentRequest(path, init);
+      }
+    } catch (error) {
+      console.error('Cloud read fallback failed:', error instanceof Error ? error.message : error);
+    }
+    return response;
+  }
+  if (method !== 'GET' && path !== ':runQuery') {
+    // The Firestore write already succeeded; a mirror failure must not turn it into an error.
+    try {
+      await store.mirrorResponse(path, init, response, firestoreRawFetch);
+    } catch (error) {
+      console.error('Cloud mirror failed:', error instanceof Error ? error.message : error);
+    }
+  }
   return response;
 }
 
