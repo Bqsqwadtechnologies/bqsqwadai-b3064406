@@ -1069,7 +1069,7 @@ export async function confirmTeamCreditCheckout(actor: VerifiedUser, teamId: str
 
 
 // ==========================================
-// Team Plan Box Operations (Collaborative Planning & BQ Codron Activation)
+// Team Plan Box Operations (Collaborative Planning & BQ-Codron Activation)
 // ==========================================
 
 export async function listTeamPlans(actor: VerifiedUser, teamId: string): Promise<TeamPlanItem[]> {

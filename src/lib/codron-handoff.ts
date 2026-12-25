@@ -43,6 +43,11 @@ export function guessTemplate(text: string): string {
   )
     return "node-api";
   if (/\b(python|flask|django|fastapi|scraper|bot|script|automation)\b/.test(t)) return "python";
+  if (/\bvue\b/.test(t)) return "vue-vite";
+  if (/\bsvelte\b/.test(t)) return "svelte-vite";
+  if (/\b(full[- ]?stack|front ?end and back ?end|with (an )?api)\b/.test(t)) return "fullstack";
+  if (/\b(mobile|android|ios|phone|pwa)\b/.test(t)) return "mobile-pwa";
+  if (/\b(static site|plain html|html css|simple static)\b/.test(t)) return "static-site";
   return "react-vite";
 }
 

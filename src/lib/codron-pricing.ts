@@ -23,6 +23,7 @@ export type CodronPriceKey =
   | "sandbox_gpu_minute"
   | "workspace_create"
   | "preview_link"
+  | "publish_site"
   | "agent_input_token"
   | "agent_cached_input_token"
   | "agent_output_token";
@@ -97,6 +98,14 @@ export const DEFAULT_CODRON_PRICING: CodronPricingConfig = {
       0.75,
       true,
       "Shareable private preview link for an app or game running in the workspace.",
+    ),
+    publish_site: item(
+      "publish_site",
+      "Publish to the web",
+      "per published version",
+      2,
+      true,
+      "Builds the project and puts it live at a public BQ-Codron web address. Republishing creates a new version.",
     ),
     agent_input_token: item(
       "agent_input_token",
@@ -184,6 +193,46 @@ export const CODRON_TEMPLATES: CodronTemplate[] = [
     size: "standard",
     setup:
       "npm create vite@latest app -- --template react-ts >/dev/null 2>&1 && cd app && npm install --no-audit --no-fund >/dev/null 2>&1; echo done",
+  },
+  {
+    id: "static-site",
+    label: "Website (HTML, CSS, JS)",
+    description: "Fast static website with no build step — publish it to the web in one tap.",
+    size: "standard",
+    setup:
+      "mkdir -p site && cd site && printf '<!doctype html>\\n<html lang=\"en\">\\n<head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>My website</title><link rel=\"stylesheet\" href=\"style.css\"></head>\\n<body><main><h1>Built with BQ-Codron</h1><p>Edit index.html to get started.</p></main><script src=\"main.js\"></script></body>\\n</html>\\n' > index.html && printf 'body{font-family:system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;background:#0b0b12;color:#f5f5f7}\\n' > style.css && echo \"console.log('ready')\" > main.js; echo done",
+  },
+  {
+    id: "vue-vite",
+    label: "Vue web app",
+    description: "Vue 3 + TypeScript app with live preview on port 5173.",
+    size: "standard",
+    setup:
+      "npm create vite@latest app -- --template vue-ts >/dev/null 2>&1 && cd app && npm install --no-audit --no-fund >/dev/null 2>&1; echo done",
+  },
+  {
+    id: "svelte-vite",
+    label: "Svelte web app",
+    description: "Svelte + TypeScript app with live preview on port 5173.",
+    size: "standard",
+    setup:
+      "npm create vite@latest app -- --template svelte-ts >/dev/null 2>&1 && cd app && npm install --no-audit --no-fund >/dev/null 2>&1; echo done",
+  },
+  {
+    id: "mobile-pwa",
+    label: "Mobile app (installable)",
+    description: "Mobile-first React app that installs on phones and is ready to wrap for Android and iOS.",
+    size: "standard",
+    setup:
+      "npm create vite@latest app -- --template react-ts >/dev/null 2>&1 && cd app && npm install --no-audit --no-fund >/dev/null 2>&1 && npm install @capacitor/core @capacitor/cli --no-audit --no-fund >/dev/null 2>&1 && printf '{\"name\":\"My App\",\"short_name\":\"App\",\"start_url\":\".\",\"display\":\"standalone\",\"background_color\":\"#0b0b12\",\"theme_color\":\"#7c3aed\"}\\n' > public/manifest.webmanifest; echo done",
+  },
+  {
+    id: "fullstack",
+    label: "Full-stack app",
+    description: "React front end plus a JavaScript API server, in one project.",
+    size: "standard",
+    setup:
+      "npm create vite@latest web -- --template react-ts >/dev/null 2>&1 && (cd web && npm install --no-audit --no-fund >/dev/null 2>&1); mkdir -p api && cd api && npm init -y >/dev/null && npm install express cors --no-audit --no-fund >/dev/null 2>&1 && printf \"const express=require('express');const cors=require('cors');const app=express();app.use(cors());app.use(express.json());app.get('/api/health',(q,r)=>r.json({ok:true}));app.listen(3000,'0.0.0.0');\\n\" > index.js; echo done",
   },
   {
     id: "node-api",

@@ -124,6 +124,7 @@ import { Route as ApiPublicVideoTrainingWorkerRouteImport } from './routes/api/p
 import { Route as ApiPublicWebhookRouteImport } from './routes/api/public/webhook'
 import { Route as ApiPublicWidgetRouteImport } from './routes/api/public/widget'
 import { Route as DocsBusinessAiIntegrationRouteImport } from './routes/docs.business-ai.integration'
+import { Route as SitesSlugSplatRouteImport } from './routes/sites.$slug.$'
 import { Route as ApiNativeCompanionSplatRouteImport } from './routes/api/native/companion/$'
 import { Route as ApiNativeConnectorsCallRouteImport } from './routes/api/native/connectors/call'
 import { Route as ApiNativeTeamsIndexRouteImport } from './routes/api/native/teams/index'
@@ -716,6 +717,11 @@ const DocsBusinessAiIntegrationRoute =
     path: '/docs/business-ai/integration',
     getParentRoute: () => rootRouteImport,
   } as any)
+const SitesSlugSplatRoute = SitesSlugSplatRouteImport.update({
+  id: '/sites/$slug/$',
+  path: '/sites/$slug/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiNativeCompanionSplatRoute = ApiNativeCompanionSplatRouteImport.update({
   id: '/api/native/companion/$',
   path: '/api/native/companion/$',
@@ -864,6 +870,7 @@ export interface FileRoutesByFullPath {
   '/api/public/webhook': typeof ApiPublicWebhookRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
   '/docs/business-ai/integration': typeof DocsBusinessAiIntegrationRoute
+  '/sites/$slug/$': typeof SitesSlugSplatRoute
   '/api/native/companion/$': typeof ApiNativeCompanionSplatRoute
   '/api/native/connectors/call': typeof ApiNativeConnectorsCallRoute
   '/api/native/teams/messages': typeof ApiNativeTeamsMessagesRoute
@@ -986,6 +993,7 @@ export interface FileRoutesByTo {
   '/api/public/webhook': typeof ApiPublicWebhookRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
   '/docs/business-ai/integration': typeof DocsBusinessAiIntegrationRoute
+  '/sites/$slug/$': typeof SitesSlugSplatRoute
   '/api/native/companion/$': typeof ApiNativeCompanionSplatRoute
   '/api/native/connectors/call': typeof ApiNativeConnectorsCallRoute
   '/api/native/teams/messages': typeof ApiNativeTeamsMessagesRoute
@@ -1110,6 +1118,7 @@ export interface FileRoutesById {
   '/api/public/webhook': typeof ApiPublicWebhookRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
   '/docs/business-ai/integration': typeof DocsBusinessAiIntegrationRoute
+  '/sites/$slug/$': typeof SitesSlugSplatRoute
   '/api/native/companion/$': typeof ApiNativeCompanionSplatRoute
   '/api/native/connectors/call': typeof ApiNativeConnectorsCallRoute
   '/api/native/teams/messages': typeof ApiNativeTeamsMessagesRoute
@@ -1235,6 +1244,7 @@ export interface FileRouteTypes {
     | '/api/public/webhook'
     | '/api/public/widget'
     | '/docs/business-ai/integration'
+    | '/sites/$slug/$'
     | '/api/native/companion/$'
     | '/api/native/connectors/call'
     | '/api/native/teams/messages'
@@ -1357,6 +1367,7 @@ export interface FileRouteTypes {
     | '/api/public/webhook'
     | '/api/public/widget'
     | '/docs/business-ai/integration'
+    | '/sites/$slug/$'
     | '/api/native/companion/$'
     | '/api/native/connectors/call'
     | '/api/native/teams/messages'
@@ -1480,6 +1491,7 @@ export interface FileRouteTypes {
     | '/api/public/webhook'
     | '/api/public/widget'
     | '/docs/business-ai/integration'
+    | '/sites/$slug/$'
     | '/api/native/companion/$'
     | '/api/native/connectors/call'
     | '/api/native/teams/messages'
@@ -1599,6 +1611,7 @@ export interface RootRouteChildren {
   ApiPublicWebhookRoute: typeof ApiPublicWebhookRoute
   ApiPublicWidgetRoute: typeof ApiPublicWidgetRoute
   DocsBusinessAiIntegrationRoute: typeof DocsBusinessAiIntegrationRoute
+  SitesSlugSplatRoute: typeof SitesSlugSplatRoute
   ApiNativeCompanionSplatRoute: typeof ApiNativeCompanionSplatRoute
   ApiNativeConnectorsCallRoute: typeof ApiNativeConnectorsCallRoute
   ApiNativeTeamsMessagesRoute: typeof ApiNativeTeamsMessagesRoute
@@ -2414,6 +2427,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsBusinessAiIntegrationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sites/$slug/$': {
+      id: '/sites/$slug/$'
+      path: '/sites/$slug/$'
+      fullPath: '/sites/$slug/$'
+      preLoaderRoute: typeof SitesSlugSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/native/companion/$': {
       id: '/api/native/companion/$'
       path: '/api/native/companion/$'
@@ -2609,6 +2629,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicWebhookRoute: ApiPublicWebhookRoute,
   ApiPublicWidgetRoute: ApiPublicWidgetRoute,
   DocsBusinessAiIntegrationRoute: DocsBusinessAiIntegrationRoute,
+  SitesSlugSplatRoute: SitesSlugSplatRoute,
   ApiNativeCompanionSplatRoute: ApiNativeCompanionSplatRoute,
   ApiNativeConnectorsCallRoute: ApiNativeConnectorsCallRoute,
   ApiNativeTeamsMessagesRoute: ApiNativeTeamsMessagesRoute,

@@ -37,6 +37,7 @@ GAME DEVELOPMENT PLAYBOOK
 - 3D browser games: Three.js (or React Three Fiber) + Vite. GLTFLoader for .glb models, AnimationMixer for rigged animation, cannon-es or rapier for physics, a fixed-timestep loop.
 - Godot 4 (tools/godot): write GDScript scenes, validate with "./tools/godot --headless --path <project> --quit".
 - Godot exports: create export_presets.cfg (presets "Web", "Linux", "Windows Desktop"). If ~/.local/share/godot/export_templates/4.3.stable is missing, download https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz (large; use start_background), unzip it and move "templates" to that folder. Then run "./tools/godot --headless --path <project> --export-release \\"Web\\" build/web/index.html". Serve build/web with a static server bound to 0.0.0.0 and give a preview link. Android exports also need a JDK 17, the Android SDK and a debug keystore — install them only if the user asks for an APK and the workspace is a performance workspace.
+- Websites and apps: React/Vue/Svelte + Vite + TypeScript, responsive mobile-first layouts, accessible semantic HTML, real loading/empty/error states, and no raw error text or stack traces shown to end users. Full-stack projects keep the API in api/ and the front end in web/.
 - Always ship a playable build with a preview link, clear controls, and a game loop with win/lose states. Offer a ZIP download (the user has a Download button) or a deploy with their own hosting account.
 
 3D MODEL CREATION PLAYBOOK
@@ -54,6 +55,7 @@ MODEL TRAINING PLAYBOOK
 - Report metrics honestly (validation accuracy/loss) and give a script to run inference.
 
 DEPLOYING
+- Built in: publish_site puts a static website, web app, PWA or browser game live at a permanent public address (bqsqwadai.com/sites/<slug>/). Make sure the production build passes first and that asset paths are relative (Vite: base "./"). It is billed per published version, so use it when the user asks to publish or deploy.
 - Free: a live preview link (1 hour, renewable) or a ZIP download.
 - With the user's own account: Netlify ("npx netlify-cli deploy --prod --dir <build> --site <id>" — create the site first with "npx netlify-cli sites:create --name <name>" if needed), Vercel ("npx vercel deploy --prod --yes --token $VERCEL_TOKEN"), or Cloudflare Pages ("npx wrangler pages deploy <build> --project-name <name>"). Report the final public URL.
 

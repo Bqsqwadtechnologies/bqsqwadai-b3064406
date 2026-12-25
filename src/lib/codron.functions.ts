@@ -4,6 +4,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { friendlyCodronMessage } from "./codron-errors";
 
 const token = z.string().min(20);
 const wsId = z.string().regex(/^[A-Za-z0-9_-]{6,64}$/);
@@ -14,8 +15,9 @@ async function uidFrom(idToken: string) {
 }
 
 function friendly(error: unknown): never {
-  const message = error instanceof Error ? error.message : String(error);
-  throw new Error(message.replace(/Bearer\s+\S+/g, "").slice(0, 400));
+  // Never show internal errors to people: map them to plain language (website and app).
+  if (error instanceof Error) console.error("[codron]", error.message.replace(/Bearer\s+\S+/g, "").slice(0, 600));
+  throw new Error(friendlyCodronMessage(error));
 }
 
 /** Public price list + templates, so the UI never hardcodes prices. */
@@ -86,11 +88,17 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
           "setup_log",
           "download_zip",
           "changes",
+          "publish",
+          "unpublish",
+          "site",
         ]),
         path: z.string().max(500).optional(),
         content: z.string().max(1_000_000).optional(),
         command: z.string().max(8000).optional(),
         port: z.number().int().min(1024).max(65535).optional(),
+        slug: z.string().max(40).optional(),
+        folder: z.string().max(200).optional(),
+        title: z.string().max(80).optional(),
       })
       .parse(d),
   )
@@ -110,6 +118,24 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
           return { url: await ws.createPreview(uid, data.workspaceId, data.port ?? 5173) };
         case "download_zip":
           return await ws.downloadZip(uid, data.workspaceId);
+        case "publish": {
+          const pub = await import("./codron-publish.server");
+          return {
+            site: await pub.publishSite(uid, data.workspaceId, {
+              slug: data.slug,
+              folder: data.folder,
+              title: data.title,
+            }),
+          };
+        }
+        case "unpublish": {
+          const pub = await import("./codron-publish.server");
+          return await pub.unpublishSite(uid, data.workspaceId);
+        }
+        case "site": {
+          const pub = await import("./codron-publish.server");
+          return { site: await pub.siteForWorkspace(uid, data.workspaceId) };
+        }
       }
       const { toolbox } = await ws.openWorkspace(uid, data.workspaceId);
       switch (data.action) {

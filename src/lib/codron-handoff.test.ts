@@ -20,6 +20,9 @@ describe("BQ-Codron chat hand-off", () => {
     expect(guessTemplate("train a neural network on my dataset")).toBe("ml-training");
     expect(guessTemplate("Build an Express API backend")).toBe("node-api");
     expect(guessTemplate("Build me a landing page website")).toBe("react-vite");
+    expect(guessTemplate("Build a Vue dashboard")).toBe("vue-vite");
+    expect(guessTemplate("Make a mobile app for tracking water")).toBe("mobile-pwa");
+    expect(guessTemplate("Create a simple static site in plain HTML")).toBe("static-site");
   });
   it("suggests a short name", () => {
     expect(suggestName("Build me a todo app with React")).toBe("Todo app React");

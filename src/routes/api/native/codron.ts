@@ -46,13 +46,10 @@ export const Route = createFileRoute("/api/native/codron")({
               return Response.json({ error: "Unknown operation." }, { status: 400 });
           }
         } catch (error) {
-          const message = error instanceof Error ? error.message : "Request failed.";
-          const status = /sign in|token|auth/i.test(message)
-            ? 401
-            : /not found/i.test(message)
-              ? 404
-              : 400;
-          return Response.json({ error: message.slice(0, 400) }, { status });
+          // Same plain-language errors as the website; internal details stay in server logs.
+          const { friendlyCodronMessage, statusForCodronMessage } = await import("@/lib/codron-errors");
+          const message = friendlyCodronMessage(error);
+          return Response.json({ error: message, message }, { status: statusForCodronMessage(message) });
         }
       },
     },

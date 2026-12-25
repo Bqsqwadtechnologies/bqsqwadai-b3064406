@@ -79,6 +79,7 @@ import {
 } from "@/lib/codron.functions";
 import { CODRON_ACCOUNT_SERVICES, findAccountService } from "@/lib/codron-accounts";
 import { CodeEditor } from "@/components/codron/CodeEditor";
+import { PublishPanel } from "@/components/codron/PublishPanel";
 import type { UIMessage } from "ai";
 import { CODRON_BILLING_BLOCK_MINUTES } from "@/lib/codron-pricing";
 
@@ -744,7 +745,7 @@ function WorkspaceView({
 
         <main className="flex min-w-0 flex-1 flex-col">
           <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
-            <TabsList className="mx-3 mt-2 w-fit">
+            <TabsList className="mx-3 mt-2 w-fit max-w-[calc(100%-1.5rem)] overflow-x-auto">
               <TabsTrigger value="agent">
                 <Bot className="mr-1 h-3.5 w-3.5" />
                 Agent
@@ -769,6 +770,10 @@ function WorkspaceView({
               >
                 <FileDiff className="mr-1 h-3.5 w-3.5" />
                 Changes
+              </TabsTrigger>
+              <TabsTrigger value="publish">
+                <Rocket className="mr-1 h-3.5 w-3.5" />
+                Publish
               </TabsTrigger>
               <TabsTrigger value="files" className="md:hidden">
                 <FolderTree className="mr-1 h-3.5 w-3.5" />
@@ -958,6 +963,13 @@ function WorkspaceView({
               <DiffView data={changes} />
             </TabsContent>
 
+            <TabsContent value="publish" className="flex min-h-0 flex-1 flex-col overflow-auto px-3 pb-3">
+              <PublishPanel
+                act={act}
+                price={pricing?.items.find((i) => i.key === "publish_site")?.credits}
+              />
+            </TabsContent>
+
             <TabsContent value="files" className="min-h-0 flex-1 overflow-auto md:hidden">
               <div className="flex gap-2 px-3 py-2">
                 <Button size="sm" variant="outline" onClick={newFile}>
@@ -1065,7 +1077,13 @@ const STARTERS = [
 
 const QUICK_ACTIONS: Array<{ label: string; icon: typeof Rocket; prompt: string }> = [
   {
-    label: "Deploy",
+    label: "Publish to web",
+    icon: Globe,
+    prompt:
+      "Get this project ready for production (fix any build errors, use relative asset paths), run the production build, then publish it to the web with publish_site and give me the live link.",
+  },
+  {
+    label: "Deploy to my host",
     icon: Rocket,
     prompt:
       "Build this project for production and deploy it to a public URL. Use my connected hosting account if I have one; otherwise ask me to connect one and offer the free options (preview link or ZIP).",
@@ -1622,6 +1640,7 @@ const TOOL_LABEL: Record<string, string> = {
   search_web: "web search",
   fetch_url: "read page",
   preview_url: "preview",
+  publish_site: "publish",
   search_knowledge: "library",
   update_plan: "plan",
   finish_task: "finished",

@@ -80,7 +80,7 @@ export async function runTeamAiTurn(input: {
 
   const isCodron = input.mode === "codron" || input.mode === "codon";
   const targetModelId = isCodron ? "gpt-5.6-luna" : "gpt-6-luna";
-  const aiDisplayName = isCodron ? "BQ Codron" : "BQ Sqwad AI";
+  const aiDisplayName = isCodron ? "BQ-Codron" : "BQ Sqwad AI";
 
   if ((input.billingSource ?? "team") === "team") try {
     await ensureTeamHasCredits(teamId);
@@ -128,7 +128,7 @@ export async function runTeamAiTurn(input: {
 
   const system = isCodron
     ? [
-        `You are BQ Codron, the autonomous coding engineer in the team workspace "${team.name}".`,
+        `You are BQ-Codron, the autonomous coding engineer in the team workspace "${team.name}".`,
         `Active members: ${roster || "none listed"}.`,
         `Your primary mission is to build, debug, test, and write high-quality software implementations for approved team plans and tasks.`,
         `Generate complete, production-ready code with tests and clear verification steps.`,

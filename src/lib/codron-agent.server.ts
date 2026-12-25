@@ -416,6 +416,19 @@ export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet
       execute: async ({ port }) =>
         `Live preview: ${await wsLib.createPreview(uid, workspaceId, port)}`,
     }),
+    publish_site: tool({
+      description:
+        "Publish the project to the web at a permanent public BQ-Codron address (bqsqwadai.com/sites/<slug>/). Runs the production build and uploads the static output (index.html required, max 15 MB). Costs the user publish credits per version, so only call it when the user asked to publish, deploy or put the site live, and after the build passes.",
+      inputSchema: z.object({
+        slug: z.string().max(40).optional().describe("Lowercase web address; omit to keep the current one."),
+        folder: z.string().max(200).optional().describe("Project folder, if not found automatically."),
+      }),
+      execute: async ({ slug, folder }) => {
+        const pub = await import("@/lib/codron-publish.server");
+        const site = await pub.publishSite(uid, workspaceId, { slug, folder });
+        return `Published v${site.version} (${site.files} files): ${site.url}`;
+      },
+    }),
     search_knowledge: tool({
       description:
         "Search the BQ Sqwad training library (published guides and reference material) for relevant notes.",

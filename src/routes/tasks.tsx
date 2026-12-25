@@ -11,10 +11,8 @@ import {
   Target,
   Sparkles,
   Code2,
-  AlertCircle,
   Filter,
   Calendar,
-  ChevronRight,
   ShieldCheck,
   RefreshCw,
   FolderKanban,
@@ -73,8 +71,6 @@ function TasksPage() {
   const [createDueDate, setCreateDueDate] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // BQ Code Run gating modal
-  const [isCodeRunOpen, setIsCodeRunOpen] = useState(false);
 
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
@@ -273,34 +269,29 @@ function TasksPage() {
         </div>
       </div>
 
-      {/* BQ Code Run Banner — Gated for Paid Credits */}
-      <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-dashed border-primary/30 bg-primary/5 p-4 sm:flex-row sm:items-center">
+      {/* BQ-Codron Workspace banner */}
+      <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-primary/25 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent p-4 sm:flex-row sm:items-center">
         <div className="flex items-center gap-3">
           <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <Code2 className="size-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <p className="text-sm font-semibold text-foreground">
-                BQ Code Run Sandbox
-              </p>
+              <p className="text-sm font-semibold text-foreground">BQ-Codron Workspace</p>
               <Badge variant="outline" className="border-primary/40 text-[10px] text-primary">
-                Paid Credits Required
+                Uses credits
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground">
-              Execute sandboxed Python & TypeScript code directly from your tasks.
+              Turn a task into a working website, app, API or game — with an AI agent, terminal, live preview and one-tap publishing.
             </p>
           </div>
         </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => setIsCodeRunOpen(true)}
-          className="shrink-0 gap-1 text-xs"
-        >
-          <Zap className="size-3.5 text-primary" />
-          Launch Code Run
+        <Button asChild size="sm" variant="secondary" className="shrink-0 gap-1 text-xs">
+          <Link to={"/codron" as any}>
+            <Zap className="size-3.5 text-primary" />
+            Open BQ-Codron
+          </Link>
         </Button>
       </div>
 
@@ -555,60 +546,6 @@ function TasksPage() {
         </DialogContent>
       </Dialog>
 
-      {/* BQ Code Run Credits Modal */}
-      <Dialog open={isCodeRunOpen} onOpenChange={setIsCodeRunOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Code2 className="size-5 text-primary" />
-              BQ Code Run Execution Engine
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              Live sandboxed server-side code execution.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-3 py-3">
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5">
-              <div className="flex items-start gap-2.5">
-                <AlertCircle className="size-4 shrink-0 text-amber-500" />
-                <div className="text-xs">
-                  <p className="font-semibold text-foreground">
-                    Paid Credits Required
-                  </p>
-                  <p className="mt-0.5 text-muted-foreground">
-                    BQ Code Run requires active paid credits. Free tier credits cannot open sandboxed code execution environments.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <p className="text-xs text-muted-foreground">
-              To execute custom automations, scripts, or automated tests against your tasks, upgrade to a paid credit plan.
-            </p>
-          </div>
-
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsCodeRunOpen(false)}
-            >
-              Close
-            </Button>
-            <Button
-              asChild
-              size="sm"
-              className="gap-1 bg-primary text-xs"
-            >
-              <Link to="/pricing">
-                Buy Credits to Unlock
-                <ChevronRight className="size-3" />
-              </Link>
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

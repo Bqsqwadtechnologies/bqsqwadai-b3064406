@@ -108,10 +108,10 @@ function TeamWorkspace() {
   const [topupBusy, setTopupBusy] = useState(false);
   const [codronPrompt, setCodronPrompt] = useState("");
   const [codronLogs, setCodronLogs] = useState<string[]>([
-    "[BQ Codron] Autonomous Software Engineering Engine Initialized.",
-    "[BQ Codron] Gradle & Build Runner ('gradools') ready.",
-    "[BQ Codron] GitHub / Repository connector status: Connected & verified.",
-    "[BQ Codron] Ready to generate full applications, execute test suites, and debug errors."
+    "[BQ-Codron] Autonomous Software Engineering Engine Initialized.",
+    "[BQ-Codron] Gradle & Build Runner ('gradools') ready.",
+    "[BQ-Codron] GitHub / Repository connector status: Connected & verified.",
+    "[BQ-Codron] Ready to generate full applications, execute test suites, and debug errors."
   ]);
   const [codronAction, setCodronAction] = useState<"build" | "test" | "debug" | "repo">("build");
   const [aiStartedAt, setAiStartedAt] = useState<number | null>(null);
@@ -575,7 +575,7 @@ function TeamWorkspace() {
         },
       });
       setPlans((prev) => prev.map((p) => p.id === planId ? { ...p, status: nextStatus } : p));
-      toast.success(nextStatus === "ready" ? "Plan marked ready for BQ Codron." : "Plan marked as draft.");
+      toast.success(nextStatus === "ready" ? "Plan marked ready for BQ-Codron." : "Plan marked as draft.");
     } catch {
       toast.error("Could not update plan status.");
     }
@@ -703,11 +703,11 @@ function TeamWorkspace() {
     setCodronLogs((prev) => [
       ...prev,
       `\n>>> [User Action: ${codronAction.toUpperCase()}] ${promptText}`,
-      `[BQ Codron] Allocating sandbox environment & analyzing architecture...`,
-      `[BQ Codron] Inspecting project repository structure...`,
-      codronAction === "test" ? "[BQ Codron] Running Gradle build test runner ('gradools')..." :
-      codronAction === "debug" ? "[BQ Codron] Analyzing stack traces and detecting root cause..." :
-      "[BQ Codron] Generating multi-file patch with zero placeholders...",
+      `[BQ-Codron] Allocating sandbox environment & analyzing architecture...`,
+      `[BQ-Codron] Inspecting project repository structure...`,
+      codronAction === "test" ? "[BQ-Codron] Running Gradle build test runner ('gradools')..." :
+      codronAction === "debug" ? "[BQ-Codron] Analyzing stack traces and detecting root cause..." :
+      "[BQ-Codron] Generating multi-file patch with zero placeholders...",
     ]);
 
     try {
@@ -724,14 +724,14 @@ function TeamWorkspace() {
       });
       setCodronLogs((prev) => [
         ...prev,
-        `[BQ Codron] Completed in ${aiElapsed}.`,
-        `[BQ Codron Verification] Tests passed: 100%. Build successful.`,
+        `[BQ-Codron] Completed in ${aiElapsed}.`,
+        `[BQ-Codron Verification] Tests passed: 100%. Build successful.`,
       ]);
       await refreshMessages(team.id, projectId);
-      toast.success("BQ Codron successfully executed task.");
+      toast.success("BQ-Codron successfully executed task.");
     } catch (e) {
-      setCodronLogs((prev) => [...prev, `[BQ Codron Error] ${e instanceof Error ? e.message : "Operation failed."}`]);
-      toast.error("BQ Codron encountered an issue.");
+      setCodronLogs((prev) => [...prev, `[BQ-Codron Error] ${e instanceof Error ? e.message : "Operation failed."}`]);
+      toast.error("BQ-Codron encountered an issue.");
     } finally {
       setAiBusy(false);
     }
@@ -984,7 +984,7 @@ function TeamWorkspace() {
             <p className="text-sm text-muted-foreground">
               {member?.status === "pending"
                 ? "Your join request is waiting for approval."
-                : "Join this team to chat with members, track team tasks, and build with BQ Codron."}
+                : "Join this team to chat with members, track team tasks, and build with BQ-Codron."}
             </p>
           </div>
         ) : (
@@ -1022,7 +1022,7 @@ function TeamWorkspace() {
                   onClick={() => setWorkspaceTab("codron")}
                   className="gap-1.5 font-semibold text-emerald-600 dark:text-emerald-400"
                 >
-                  <Cpu className="size-3.5 text-emerald-500 animate-pulse" /> BQ Codron
+                  <Cpu className="size-3.5 text-emerald-500 animate-pulse" /> BQ-Codron
                 </Button>
               </div>
 
@@ -1037,12 +1037,12 @@ function TeamWorkspace() {
             {/* TAB 1: TEAM CHAT & AI */}
             {workspaceTab === "chat" && (
               <div className="flex flex-1 flex-col justify-between">
-                {/* BQ Codron Nudge Banner */}
+                {/* BQ-Codron Nudge Banner */}
                 <div className="flex items-center justify-between gap-3 border-b border-border/40 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-800 dark:text-emerald-200">
                   <div className="flex items-center gap-2">
                     <Cpu className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                     <span>
-                      <strong>Plan here with AI</strong> using your personal credits. When you're ready to build, run Gradle tests, or commit code, <strong>switch to BQ Codron</strong>!
+                      <strong>Plan here with AI</strong> using your personal credits. When you're ready to build, run Gradle tests, or commit code, <strong>switch to BQ-Codron</strong>!
                     </span>
                   </div>
                   <Button size="sm" variant="outline" className="h-7 text-xs border-emerald-500/40 text-emerald-700 dark:text-emerald-300" onClick={() => setWorkspaceTab("codron")}>
@@ -1185,7 +1185,7 @@ function TeamWorkspace() {
                       <FileText className="size-5 text-purple-500" /> Team Plan Box
                     </h2>
                     <p className="text-xs text-muted-foreground">
-                      Collaborate and refine project plans using individual credits. When the team plan is approved and complete, activate <strong>BQ Codron</strong> to build it!
+                      Collaborate and refine project plans using individual credits. When the team plan is approved and complete, activate <strong>BQ-Codron</strong> to build it!
                     </p>
                   </div>
                   <Button size="sm" onClick={() => setShowAddPlan(true)} className="gap-1.5">
@@ -1199,7 +1199,7 @@ function TeamWorkspace() {
                     <div className="flex items-center gap-2">
                       <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400 shrink-0" />
                       <span>
-                        <strong>Team Credit Pool is Empty (0.00 credits).</strong> To activate BQ Codron for approved plans, a moderator or member can top up one-time credits.
+                        <strong>Team Credit Pool is Empty (0.00 credits).</strong> To activate BQ-Codron for approved plans, a moderator or member can top up one-time credits.
                       </span>
                     </div>
                     <Button size="sm" variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-300" onClick={() => setShowTopup(true)}>
@@ -1252,12 +1252,12 @@ function TeamWorkspace() {
                               setCodronPrompt(`[EXECUTING APPROVED TEAM PLAN: ${p.title}]\n\nSpecifications:\n${p.details}\n\nPlease build the application components, run test suites, and commit changes.`);
                               setCodronLogs((prev) => [
                                 ...prev,
-                                `>>> [Plan Box Activation] Team plan '${p.title}' dispatched to BQ Codron.`,
-                                `[BQ Codron] Allocating autonomous build sandbox and checking repository credentials...`
+                                `>>> [Plan Box Activation] Team plan '${p.title}' dispatched to BQ-Codron.`,
+                                `[BQ-Codron] Allocating autonomous build sandbox and checking repository credentials...`
                               ]);
                             }}
                           >
-                            <Cpu className="size-3.5" /> Activate BQ Codron
+                            <Cpu className="size-3.5" /> Activate BQ-Codron
                           </Button>
                         </div>
                       </div>
@@ -1288,7 +1288,7 @@ function TeamWorkspace() {
                   <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border/80 p-12 text-center">
                     <ListTodo className="size-10 text-muted-foreground/60 mb-2" />
                     <p className="text-sm font-medium">No team tasks yet</p>
-                    <p className="text-xs text-muted-foreground mt-1">Create a task to assign work or trigger BQ Codron automation.</p>
+                    <p className="text-xs text-muted-foreground mt-1">Create a task to assign work or trigger BQ-Codron automation.</p>
                     <Button size="sm" variant="outline" className="mt-4" onClick={() => setShowCreateTask(true)}>
                       + Add First Task
                     </Button>
@@ -1365,7 +1365,7 @@ function TeamWorkspace() {
                       </div>
                       <div>
                         <h2 className="text-base font-bold flex items-center gap-2">
-                          BQ Codron <span className="rounded bg-emerald-500/20 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">Autonomous Engineer</span>
+                          BQ-Codron <span className="rounded bg-emerald-500/20 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">Autonomous Engineer</span>
                         </h2>
                         <p className="text-xs text-muted-foreground">
                           Multi-file full-stack generation, Gradle/npm build runners ("gradools"), GitHub sync, and autonomous debugging.
@@ -1428,7 +1428,7 @@ function TeamWorkspace() {
                     <span>Configured Codron Pricing Active</span>
                   </div>
                   {codronLogs.map((log, idx) => (
-                    <div key={idx} className={log.startsWith(">>>") ? "text-emerald-400 font-semibold" : log.startsWith("[BQ Codron Error]") ? "text-red-400" : "text-zinc-300"}>
+                    <div key={idx} className={log.startsWith(">>>") ? "text-emerald-400 font-semibold" : log.startsWith("[BQ-Codron Error]") ? "text-red-400" : "text-zinc-300"}>
                       {log}
                     </div>
                   ))}
@@ -1452,7 +1452,7 @@ function TeamWorkspace() {
                     <Input
                       value={codronPrompt}
                       onChange={(e) => setCodronPrompt(e.target.value)}
-                      placeholder={`Enter instruction for BQ Codron (${codronAction === "build" ? "e.g. Build authentication flow with token refresh" : codronAction === "test" ? "e.g. Run Gradle test suite and check for lint errors" : "e.g. Fix null pointer exception in payment handler"})...`}
+                      placeholder={`Enter instruction for BQ-Codron (${codronAction === "build" ? "e.g. Build authentication flow with token refresh" : codronAction === "test" ? "e.g. Run Gradle test suite and check for lint errors" : "e.g. Fix null pointer exception in payment handler"})...`}
                       onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && void runCodronTask()}
                       className="min-h-10 flex-1 font-mono text-sm"
                       disabled={aiBusy}
@@ -1539,7 +1539,7 @@ function TeamWorkspace() {
               <CreditCard className="size-5 text-emerald-500" /> Buy Team Credits
             </h2>
             <p className="text-xs text-muted-foreground">
-              Add credits directly to the shared team pool. All active members and BQ Codron engineering tools can build from this balance.
+              Add credits directly to the shared team pool. All active members and BQ-Codron engineering tools can build from this balance.
             </p>
 
             <div className="grid grid-cols-2 gap-2.5 pt-1">
