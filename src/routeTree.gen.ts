@@ -124,6 +124,7 @@ import { Route as ApiPublicVideoTrainingWorkerRouteImport } from './routes/api/p
 import { Route as ApiPublicWebhookRouteImport } from './routes/api/public/webhook'
 import { Route as ApiPublicWidgetRouteImport } from './routes/api/public/widget'
 import { Route as DocsBusinessAiIntegrationRouteImport } from './routes/docs.business-ai.integration'
+import { Route as ApiNativeCompanionSplatRouteImport } from './routes/api/native/companion/$'
 import { Route as ApiNativeConnectorsCallRouteImport } from './routes/api/native/connectors/call'
 import { Route as ApiNativeTeamsIndexRouteImport } from './routes/api/native/teams/index'
 import { Route as ApiNativeTeamsMessagesRouteImport } from './routes/api/native/teams/messages'
@@ -715,6 +716,11 @@ const DocsBusinessAiIntegrationRoute =
     path: '/docs/business-ai/integration',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiNativeCompanionSplatRoute = ApiNativeCompanionSplatRouteImport.update({
+  id: '/api/native/companion/$',
+  path: '/api/native/companion/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiNativeConnectorsCallRoute = ApiNativeConnectorsCallRouteImport.update({
   id: '/api/native/connectors/call',
   path: '/api/native/connectors/call',
@@ -858,6 +864,7 @@ export interface FileRoutesByFullPath {
   '/api/public/webhook': typeof ApiPublicWebhookRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
   '/docs/business-ai/integration': typeof DocsBusinessAiIntegrationRoute
+  '/api/native/companion/$': typeof ApiNativeCompanionSplatRoute
   '/api/native/connectors/call': typeof ApiNativeConnectorsCallRoute
   '/api/native/teams/messages': typeof ApiNativeTeamsMessagesRoute
   '/api/native/teams/role': typeof ApiNativeTeamsRoleRoute
@@ -979,6 +986,7 @@ export interface FileRoutesByTo {
   '/api/public/webhook': typeof ApiPublicWebhookRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
   '/docs/business-ai/integration': typeof DocsBusinessAiIntegrationRoute
+  '/api/native/companion/$': typeof ApiNativeCompanionSplatRoute
   '/api/native/connectors/call': typeof ApiNativeConnectorsCallRoute
   '/api/native/teams/messages': typeof ApiNativeTeamsMessagesRoute
   '/api/native/teams/role': typeof ApiNativeTeamsRoleRoute
@@ -1102,6 +1110,7 @@ export interface FileRoutesById {
   '/api/public/webhook': typeof ApiPublicWebhookRoute
   '/api/public/widget': typeof ApiPublicWidgetRoute
   '/docs/business-ai/integration': typeof DocsBusinessAiIntegrationRoute
+  '/api/native/companion/$': typeof ApiNativeCompanionSplatRoute
   '/api/native/connectors/call': typeof ApiNativeConnectorsCallRoute
   '/api/native/teams/messages': typeof ApiNativeTeamsMessagesRoute
   '/api/native/teams/role': typeof ApiNativeTeamsRoleRoute
@@ -1226,6 +1235,7 @@ export interface FileRouteTypes {
     | '/api/public/webhook'
     | '/api/public/widget'
     | '/docs/business-ai/integration'
+    | '/api/native/companion/$'
     | '/api/native/connectors/call'
     | '/api/native/teams/messages'
     | '/api/native/teams/role'
@@ -1347,6 +1357,7 @@ export interface FileRouteTypes {
     | '/api/public/webhook'
     | '/api/public/widget'
     | '/docs/business-ai/integration'
+    | '/api/native/companion/$'
     | '/api/native/connectors/call'
     | '/api/native/teams/messages'
     | '/api/native/teams/role'
@@ -1469,6 +1480,7 @@ export interface FileRouteTypes {
     | '/api/public/webhook'
     | '/api/public/widget'
     | '/docs/business-ai/integration'
+    | '/api/native/companion/$'
     | '/api/native/connectors/call'
     | '/api/native/teams/messages'
     | '/api/native/teams/role'
@@ -1587,6 +1599,7 @@ export interface RootRouteChildren {
   ApiPublicWebhookRoute: typeof ApiPublicWebhookRoute
   ApiPublicWidgetRoute: typeof ApiPublicWidgetRoute
   DocsBusinessAiIntegrationRoute: typeof DocsBusinessAiIntegrationRoute
+  ApiNativeCompanionSplatRoute: typeof ApiNativeCompanionSplatRoute
   ApiNativeConnectorsCallRoute: typeof ApiNativeConnectorsCallRoute
   ApiNativeTeamsMessagesRoute: typeof ApiNativeTeamsMessagesRoute
   ApiNativeTeamsRoleRoute: typeof ApiNativeTeamsRoleRoute
@@ -2401,6 +2414,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsBusinessAiIntegrationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/native/companion/$': {
+      id: '/api/native/companion/$'
+      path: '/api/native/companion/$'
+      fullPath: '/api/native/companion/$'
+      preLoaderRoute: typeof ApiNativeCompanionSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/native/connectors/call': {
       id: '/api/native/connectors/call'
       path: '/api/native/connectors/call'
@@ -2589,6 +2609,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicWebhookRoute: ApiPublicWebhookRoute,
   ApiPublicWidgetRoute: ApiPublicWidgetRoute,
   DocsBusinessAiIntegrationRoute: DocsBusinessAiIntegrationRoute,
+  ApiNativeCompanionSplatRoute: ApiNativeCompanionSplatRoute,
   ApiNativeConnectorsCallRoute: ApiNativeConnectorsCallRoute,
   ApiNativeTeamsMessagesRoute: ApiNativeTeamsMessagesRoute,
   ApiNativeTeamsRoleRoute: ApiNativeTeamsRoleRoute,
