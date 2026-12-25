@@ -76,7 +76,9 @@ import { Route as StudioDisplayOrgIdRouteImport } from './routes/studio-display.
 import { Route as TUsernameRouteImport } from './routes/t.$username'
 import { Route as VerifyTokenRouteImport } from './routes/verify.$token'
 import { Route as WatchOrgIdRouteImport } from './routes/watch.$orgId'
+import { Route as ApiAdminSplatRouteImport } from './routes/api/admin/$'
 import { Route as ApiCodronAgentRouteImport } from './routes/api/codron.agent'
+import { Route as ApiConnectorsSplatRouteImport } from './routes/api/connectors/$'
 import { Route as ApiFileSplatRouteImport } from './routes/api/file/$'
 import { Route as ApiNativeBillingRouteImport } from './routes/api/native/billing'
 import { Route as ApiNativeBusinessRouteImport } from './routes/api/native/business'
@@ -89,6 +91,8 @@ import { Route as ApiNativeDeviceCommandRouteImport } from './routes/api/native/
 import { Route as ApiNativeEntitlementsRouteImport } from './routes/api/native/entitlements'
 import { Route as ApiNativeFilesRouteImport } from './routes/api/native/files'
 import { Route as ApiNativeMeRouteImport } from './routes/api/native/me'
+import { Route as ApiNativeMemoryRouteImport } from './routes/api/native/memory'
+import { Route as ApiNativeNotificationsRouteImport } from './routes/api/native/notifications'
 import { Route as ApiNativeOnboardingRouteImport } from './routes/api/native/onboarding'
 import { Route as ApiNativePaymentsRouteImport } from './routes/api/native/payments'
 import { Route as ApiNativePlayCatalogRouteImport } from './routes/api/native/play-catalog'
@@ -121,6 +125,8 @@ import { Route as ApiPublicWebhookRouteImport } from './routes/api/public/webhoo
 import { Route as ApiPublicWidgetRouteImport } from './routes/api/public/widget'
 import { Route as DocsBusinessAiIntegrationRouteImport } from './routes/docs.business-ai.integration'
 import { Route as ApiNativeConnectorsCallRouteImport } from './routes/api/native/connectors/call'
+import { Route as ApiNativeTeamsIndexRouteImport } from './routes/api/native/teams/index'
+import { Route as ApiNativeTeamsMessagesRouteImport } from './routes/api/native/teams/messages'
 import { Route as ApiNativeTeamsRoleRouteImport } from './routes/api/native/teams/role'
 import { Route as ApiPublicYoutubeCallbackRouteImport } from './routes/api/public/youtube/callback'
 
@@ -460,9 +466,19 @@ const WatchOrgIdRoute = WatchOrgIdRouteImport.update({
   path: '/watch/$orgId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminSplatRoute = ApiAdminSplatRouteImport.update({
+  id: '/api/admin/$',
+  path: '/api/admin/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCodronAgentRoute = ApiCodronAgentRouteImport.update({
   id: '/api/codron/agent',
   path: '/api/codron/agent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiConnectorsSplatRoute = ApiConnectorsSplatRouteImport.update({
+  id: '/api/connectors/$',
+  path: '/api/connectors/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiFileSplatRoute = ApiFileSplatRouteImport.update({
@@ -525,6 +541,16 @@ const ApiNativeFilesRoute = ApiNativeFilesRouteImport.update({
 const ApiNativeMeRoute = ApiNativeMeRouteImport.update({
   id: '/api/native/me',
   path: '/api/native/me',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNativeMemoryRoute = ApiNativeMemoryRouteImport.update({
+  id: '/api/native/memory',
+  path: '/api/native/memory',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNativeNotificationsRoute = ApiNativeNotificationsRouteImport.update({
+  id: '/api/native/notifications',
+  path: '/api/native/notifications',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiNativeOnboardingRoute = ApiNativeOnboardingRouteImport.update({
@@ -694,6 +720,16 @@ const ApiNativeConnectorsCallRoute = ApiNativeConnectorsCallRouteImport.update({
   path: '/api/native/connectors/call',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNativeTeamsIndexRoute = ApiNativeTeamsIndexRouteImport.update({
+  id: '/api/native/teams/',
+  path: '/api/native/teams/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiNativeTeamsMessagesRoute = ApiNativeTeamsMessagesRouteImport.update({
+  id: '/api/native/teams/messages',
+  path: '/api/native/teams/messages',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiNativeTeamsRoleRoute = ApiNativeTeamsRoleRouteImport.update({
   id: '/api/native/teams/role',
   path: '/api/native/teams/role',
@@ -774,7 +810,9 @@ export interface FileRoutesByFullPath {
   '/watch/$orgId': typeof WatchOrgIdRoute
   '/animation/': typeof AnimationIndexRoute
   '/learn/': typeof LearnIndexRoute
+  '/api/admin/$': typeof ApiAdminSplatRoute
   '/api/codron/agent': typeof ApiCodronAgentRoute
+  '/api/connectors/$': typeof ApiConnectorsSplatRoute
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/native/billing': typeof ApiNativeBillingRoute
   '/api/native/business': typeof ApiNativeBusinessRoute
@@ -787,6 +825,8 @@ export interface FileRoutesByFullPath {
   '/api/native/entitlements': typeof ApiNativeEntitlementsRoute
   '/api/native/files': typeof ApiNativeFilesRoute
   '/api/native/me': typeof ApiNativeMeRoute
+  '/api/native/memory': typeof ApiNativeMemoryRoute
+  '/api/native/notifications': typeof ApiNativeNotificationsRoute
   '/api/native/onboarding': typeof ApiNativeOnboardingRoute
   '/api/native/payments': typeof ApiNativePaymentsRoute
   '/api/native/play-catalog': typeof ApiNativePlayCatalogRoute
@@ -819,8 +859,10 @@ export interface FileRoutesByFullPath {
   '/api/public/widget': typeof ApiPublicWidgetRoute
   '/docs/business-ai/integration': typeof DocsBusinessAiIntegrationRoute
   '/api/native/connectors/call': typeof ApiNativeConnectorsCallRoute
+  '/api/native/teams/messages': typeof ApiNativeTeamsMessagesRoute
   '/api/native/teams/role': typeof ApiNativeTeamsRoleRoute
   '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
+  '/api/native/teams/': typeof ApiNativeTeamsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -889,7 +931,9 @@ export interface FileRoutesByTo {
   '/watch/$orgId': typeof WatchOrgIdRoute
   '/animation': typeof AnimationIndexRoute
   '/learn': typeof LearnIndexRoute
+  '/api/admin/$': typeof ApiAdminSplatRoute
   '/api/codron/agent': typeof ApiCodronAgentRoute
+  '/api/connectors/$': typeof ApiConnectorsSplatRoute
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/native/billing': typeof ApiNativeBillingRoute
   '/api/native/business': typeof ApiNativeBusinessRoute
@@ -902,6 +946,8 @@ export interface FileRoutesByTo {
   '/api/native/entitlements': typeof ApiNativeEntitlementsRoute
   '/api/native/files': typeof ApiNativeFilesRoute
   '/api/native/me': typeof ApiNativeMeRoute
+  '/api/native/memory': typeof ApiNativeMemoryRoute
+  '/api/native/notifications': typeof ApiNativeNotificationsRoute
   '/api/native/onboarding': typeof ApiNativeOnboardingRoute
   '/api/native/payments': typeof ApiNativePaymentsRoute
   '/api/native/play-catalog': typeof ApiNativePlayCatalogRoute
@@ -934,8 +980,10 @@ export interface FileRoutesByTo {
   '/api/public/widget': typeof ApiPublicWidgetRoute
   '/docs/business-ai/integration': typeof DocsBusinessAiIntegrationRoute
   '/api/native/connectors/call': typeof ApiNativeConnectorsCallRoute
+  '/api/native/teams/messages': typeof ApiNativeTeamsMessagesRoute
   '/api/native/teams/role': typeof ApiNativeTeamsRoleRoute
   '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
+  '/api/native/teams': typeof ApiNativeTeamsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -1006,7 +1054,9 @@ export interface FileRoutesById {
   '/watch/$orgId': typeof WatchOrgIdRoute
   '/animation/': typeof AnimationIndexRoute
   '/learn/': typeof LearnIndexRoute
+  '/api/admin/$': typeof ApiAdminSplatRoute
   '/api/codron/agent': typeof ApiCodronAgentRoute
+  '/api/connectors/$': typeof ApiConnectorsSplatRoute
   '/api/file/$': typeof ApiFileSplatRoute
   '/api/native/billing': typeof ApiNativeBillingRoute
   '/api/native/business': typeof ApiNativeBusinessRoute
@@ -1019,6 +1069,8 @@ export interface FileRoutesById {
   '/api/native/entitlements': typeof ApiNativeEntitlementsRoute
   '/api/native/files': typeof ApiNativeFilesRoute
   '/api/native/me': typeof ApiNativeMeRoute
+  '/api/native/memory': typeof ApiNativeMemoryRoute
+  '/api/native/notifications': typeof ApiNativeNotificationsRoute
   '/api/native/onboarding': typeof ApiNativeOnboardingRoute
   '/api/native/payments': typeof ApiNativePaymentsRoute
   '/api/native/play-catalog': typeof ApiNativePlayCatalogRoute
@@ -1051,8 +1103,10 @@ export interface FileRoutesById {
   '/api/public/widget': typeof ApiPublicWidgetRoute
   '/docs/business-ai/integration': typeof DocsBusinessAiIntegrationRoute
   '/api/native/connectors/call': typeof ApiNativeConnectorsCallRoute
+  '/api/native/teams/messages': typeof ApiNativeTeamsMessagesRoute
   '/api/native/teams/role': typeof ApiNativeTeamsRoleRoute
   '/api/public/youtube/callback': typeof ApiPublicYoutubeCallbackRoute
+  '/api/native/teams/': typeof ApiNativeTeamsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1124,7 +1178,9 @@ export interface FileRouteTypes {
     | '/watch/$orgId'
     | '/animation/'
     | '/learn/'
+    | '/api/admin/$'
     | '/api/codron/agent'
+    | '/api/connectors/$'
     | '/api/file/$'
     | '/api/native/billing'
     | '/api/native/business'
@@ -1137,6 +1193,8 @@ export interface FileRouteTypes {
     | '/api/native/entitlements'
     | '/api/native/files'
     | '/api/native/me'
+    | '/api/native/memory'
+    | '/api/native/notifications'
     | '/api/native/onboarding'
     | '/api/native/payments'
     | '/api/native/play-catalog'
@@ -1169,8 +1227,10 @@ export interface FileRouteTypes {
     | '/api/public/widget'
     | '/docs/business-ai/integration'
     | '/api/native/connectors/call'
+    | '/api/native/teams/messages'
     | '/api/native/teams/role'
     | '/api/public/youtube/callback'
+    | '/api/native/teams/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -1239,7 +1299,9 @@ export interface FileRouteTypes {
     | '/watch/$orgId'
     | '/animation'
     | '/learn'
+    | '/api/admin/$'
     | '/api/codron/agent'
+    | '/api/connectors/$'
     | '/api/file/$'
     | '/api/native/billing'
     | '/api/native/business'
@@ -1252,6 +1314,8 @@ export interface FileRouteTypes {
     | '/api/native/entitlements'
     | '/api/native/files'
     | '/api/native/me'
+    | '/api/native/memory'
+    | '/api/native/notifications'
     | '/api/native/onboarding'
     | '/api/native/payments'
     | '/api/native/play-catalog'
@@ -1284,8 +1348,10 @@ export interface FileRouteTypes {
     | '/api/public/widget'
     | '/docs/business-ai/integration'
     | '/api/native/connectors/call'
+    | '/api/native/teams/messages'
     | '/api/native/teams/role'
     | '/api/public/youtube/callback'
+    | '/api/native/teams'
   id:
     | '__root__'
     | '/'
@@ -1355,7 +1421,9 @@ export interface FileRouteTypes {
     | '/watch/$orgId'
     | '/animation/'
     | '/learn/'
+    | '/api/admin/$'
     | '/api/codron/agent'
+    | '/api/connectors/$'
     | '/api/file/$'
     | '/api/native/billing'
     | '/api/native/business'
@@ -1368,6 +1436,8 @@ export interface FileRouteTypes {
     | '/api/native/entitlements'
     | '/api/native/files'
     | '/api/native/me'
+    | '/api/native/memory'
+    | '/api/native/notifications'
     | '/api/native/onboarding'
     | '/api/native/payments'
     | '/api/native/play-catalog'
@@ -1400,8 +1470,10 @@ export interface FileRouteTypes {
     | '/api/public/widget'
     | '/docs/business-ai/integration'
     | '/api/native/connectors/call'
+    | '/api/native/teams/messages'
     | '/api/native/teams/role'
     | '/api/public/youtube/callback'
+    | '/api/native/teams/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1467,7 +1539,9 @@ export interface RootRouteChildren {
   VerifyTokenRoute: typeof VerifyTokenRoute
   WatchOrgIdRoute: typeof WatchOrgIdRoute
   LearnIndexRoute: typeof LearnIndexRoute
+  ApiAdminSplatRoute: typeof ApiAdminSplatRoute
   ApiCodronAgentRoute: typeof ApiCodronAgentRoute
+  ApiConnectorsSplatRoute: typeof ApiConnectorsSplatRoute
   ApiFileSplatRoute: typeof ApiFileSplatRoute
   ApiNativeBillingRoute: typeof ApiNativeBillingRoute
   ApiNativeBusinessRoute: typeof ApiNativeBusinessRoute
@@ -1480,6 +1554,8 @@ export interface RootRouteChildren {
   ApiNativeEntitlementsRoute: typeof ApiNativeEntitlementsRoute
   ApiNativeFilesRoute: typeof ApiNativeFilesRoute
   ApiNativeMeRoute: typeof ApiNativeMeRoute
+  ApiNativeMemoryRoute: typeof ApiNativeMemoryRoute
+  ApiNativeNotificationsRoute: typeof ApiNativeNotificationsRoute
   ApiNativeOnboardingRoute: typeof ApiNativeOnboardingRoute
   ApiNativePaymentsRoute: typeof ApiNativePaymentsRoute
   ApiNativePlayCatalogRoute: typeof ApiNativePlayCatalogRoute
@@ -1512,8 +1588,10 @@ export interface RootRouteChildren {
   ApiPublicWidgetRoute: typeof ApiPublicWidgetRoute
   DocsBusinessAiIntegrationRoute: typeof DocsBusinessAiIntegrationRoute
   ApiNativeConnectorsCallRoute: typeof ApiNativeConnectorsCallRoute
+  ApiNativeTeamsMessagesRoute: typeof ApiNativeTeamsMessagesRoute
   ApiNativeTeamsRoleRoute: typeof ApiNativeTeamsRoleRoute
   ApiPublicYoutubeCallbackRoute: typeof ApiPublicYoutubeCallbackRoute
+  ApiNativeTeamsIndexRoute: typeof ApiNativeTeamsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1987,11 +2065,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WatchOrgIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/$': {
+      id: '/api/admin/$'
+      path: '/api/admin/$'
+      fullPath: '/api/admin/$'
+      preLoaderRoute: typeof ApiAdminSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/codron/agent': {
       id: '/api/codron/agent'
       path: '/api/codron/agent'
       fullPath: '/api/codron/agent'
       preLoaderRoute: typeof ApiCodronAgentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/connectors/$': {
+      id: '/api/connectors/$'
+      path: '/api/connectors/$'
+      fullPath: '/api/connectors/$'
+      preLoaderRoute: typeof ApiConnectorsSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/file/$': {
@@ -2076,6 +2168,20 @@ declare module '@tanstack/react-router' {
       path: '/api/native/me'
       fullPath: '/api/native/me'
       preLoaderRoute: typeof ApiNativeMeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/native/memory': {
+      id: '/api/native/memory'
+      path: '/api/native/memory'
+      fullPath: '/api/native/memory'
+      preLoaderRoute: typeof ApiNativeMemoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/native/notifications': {
+      id: '/api/native/notifications'
+      path: '/api/native/notifications'
+      fullPath: '/api/native/notifications'
+      preLoaderRoute: typeof ApiNativeNotificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/native/onboarding': {
@@ -2302,6 +2408,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNativeConnectorsCallRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/native/teams/': {
+      id: '/api/native/teams/'
+      path: '/api/native/teams'
+      fullPath: '/api/native/teams/'
+      preLoaderRoute: typeof ApiNativeTeamsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/native/teams/messages': {
+      id: '/api/native/teams/messages'
+      path: '/api/native/teams/messages'
+      fullPath: '/api/native/teams/messages'
+      preLoaderRoute: typeof ApiNativeTeamsMessagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/native/teams/role': {
       id: '/api/native/teams/role'
       path: '/api/native/teams/role'
@@ -2421,7 +2541,9 @@ const rootRouteChildren: RootRouteChildren = {
   VerifyTokenRoute: VerifyTokenRoute,
   WatchOrgIdRoute: WatchOrgIdRoute,
   LearnIndexRoute: LearnIndexRoute,
+  ApiAdminSplatRoute: ApiAdminSplatRoute,
   ApiCodronAgentRoute: ApiCodronAgentRoute,
+  ApiConnectorsSplatRoute: ApiConnectorsSplatRoute,
   ApiFileSplatRoute: ApiFileSplatRoute,
   ApiNativeBillingRoute: ApiNativeBillingRoute,
   ApiNativeBusinessRoute: ApiNativeBusinessRoute,
@@ -2434,6 +2556,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNativeEntitlementsRoute: ApiNativeEntitlementsRoute,
   ApiNativeFilesRoute: ApiNativeFilesRoute,
   ApiNativeMeRoute: ApiNativeMeRoute,
+  ApiNativeMemoryRoute: ApiNativeMemoryRoute,
+  ApiNativeNotificationsRoute: ApiNativeNotificationsRoute,
   ApiNativeOnboardingRoute: ApiNativeOnboardingRoute,
   ApiNativePaymentsRoute: ApiNativePaymentsRoute,
   ApiNativePlayCatalogRoute: ApiNativePlayCatalogRoute,
@@ -2466,8 +2590,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicWidgetRoute: ApiPublicWidgetRoute,
   DocsBusinessAiIntegrationRoute: DocsBusinessAiIntegrationRoute,
   ApiNativeConnectorsCallRoute: ApiNativeConnectorsCallRoute,
+  ApiNativeTeamsMessagesRoute: ApiNativeTeamsMessagesRoute,
   ApiNativeTeamsRoleRoute: ApiNativeTeamsRoleRoute,
   ApiPublicYoutubeCallbackRoute: ApiPublicYoutubeCallbackRoute,
+  ApiNativeTeamsIndexRoute: ApiNativeTeamsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

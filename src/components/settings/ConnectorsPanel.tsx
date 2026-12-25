@@ -100,12 +100,12 @@ export function ConnectorsPanel() {
     setCheckingToolkit(connector.slug);
     try {
       const idToken = await user.getIdToken();
-      const permissionResponse = await fetch(`https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/connectors/permissions?toolkit=${encodeURIComponent(connector.slug)}`, {
+      const permissionResponse = await fetch(`/api/connectors/permissions?toolkit=${encodeURIComponent(connector.slug)}`, {
         headers: { Authorization: `Bearer ${idToken}` },
       });
       const permissionPayload = await permissionResponse.json().catch(() => ({})) as { accessMode?: "read_only" | "full_access" };
       setAccessModeByToolkit((current) => ({ ...current, [connector.slug]: permissionResponse.ok && permissionPayload.accessMode === "full_access" ? "full_access" : "read_only" }));
-      const statusResponse = await fetch(`https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/connectors/status?toolkit=${encodeURIComponent(connector.slug)}`, {
+      const statusResponse = await fetch(`/api/connectors/status?toolkit=${encodeURIComponent(connector.slug)}`, {
         headers: { Authorization: `Bearer ${idToken}` },
       });
       const statusPayload = await statusResponse.json().catch(() => ({})) as { connected?: boolean; error?: string; accountName?: string | null };
@@ -124,7 +124,7 @@ export function ConnectorsPanel() {
         return;
       }
       setAccountNameByToolkit((current) => ({ ...current, [connector.slug]: String(statusPayload.accountName || "").slice(0, 100) }));
-      const response = await fetch(`https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/connectors/tools?toolkit=${encodeURIComponent(connector.slug)}`, {
+      const response = await fetch(`/api/connectors/tools?toolkit=${encodeURIComponent(connector.slug)}`, {
         headers: { Authorization: `Bearer ${idToken}` },
       });
       const payload = await response.json().catch(() => ({})) as { tools?: ConnectorTool[]; error?: string };
@@ -173,7 +173,7 @@ export function ConnectorsPanel() {
     setAccessSaveError(null);
     try {
       const idToken = await user.getIdToken();
-      const response = await fetch("https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/connectors/permissions", {
+      const response = await fetch("/api/connectors/permissions", {
         method: "POST",
         headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
         body: JSON.stringify({ toolkit: connector.slug, accessMode }),
@@ -199,7 +199,7 @@ export function ConnectorsPanel() {
     try {
       // Refresh Firebase auth before starting provider OAuth to avoid stale-token 401s.
       const idToken = await user.getIdToken(true);
-      const response = await fetch("https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/connectors/link", {
+      const response = await fetch("/api/connectors/link", {
         method: "POST",
         headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
         body: JSON.stringify({ toolkit: selected.slug }),

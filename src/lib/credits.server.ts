@@ -773,6 +773,32 @@ export async function markTransactionReversed(
 }
 
 /** Spend credits: subscription bucket first (it expires), then permanent. */
+/**
+ * Record a team-pool spend in creditTransactions. The team pool balance itself
+ * is debited by teams.server.debitTeamCredits; this keeps one audit trail.
+ */
+export async function recordTeamPoolSpend(input: {
+  uid: string;
+  teamId: string;
+  feature: string;
+  credits: number;
+  teamBalanceAfter: number;
+  requestId: string;
+  note?: string;
+}): Promise<string> {
+  return writeLedger({
+    uid: input.uid,
+    type: "spend",
+    feature: input.feature,
+    credits: roundCredits(input.credits),
+    balanceAfter: input.teamBalanceAfter,
+    note: input.note ?? `Team credits (${input.teamId})`,
+    metadata: JSON.stringify({ billingSource: "team", teamId: input.teamId }),
+    requestId: input.requestId,
+    ledgerId: `team_spend_${safeKeyPath(`${input.teamId}:${input.feature}:${input.requestId}`)}`,
+  });
+}
+
 export async function spendCredits(input: {
   uid: string;
   feature: string;

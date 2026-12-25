@@ -34,6 +34,7 @@ export async function registerPushToken(input: {
   email: string | null;
   platform: string;
   admin: boolean;
+  appVersion?: string;
 }): Promise<void> {
   const now = new Date().toISOString();
   const key = tokenKey(input.token);
@@ -44,6 +45,7 @@ export async function registerPushToken(input: {
     email: input.email ?? "",
     platform: input.platform.slice(0, 40),
     admin: input.admin,
+    ...(input.appVersion ? { appVersion: input.appVersion.slice(0, 40) } : {}),
     createdAt: existing?.createdAt ? String(existing.createdAt) : now,
     lastSeenAt: now,
   });

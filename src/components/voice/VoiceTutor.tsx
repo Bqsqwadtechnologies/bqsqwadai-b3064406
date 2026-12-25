@@ -151,7 +151,14 @@ export function VoiceTutor() {
     try {
       const formData = new FormData();
       formData.append("file", wav, "turn.wav");
-      const res = await fetch("/api/transcribe", { method: "POST", body: formData });
+      const signedIn = getFirebaseAuth().currentUser;
+      if (!signedIn) throw new Error("Please sign in again.");
+      const transcribeToken = await signedIn.getIdToken();
+      const res = await fetch("/api/transcribe", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${transcribeToken}` },
+        body: formData,
+      });
       const data = await res.json().catch(() => ({ error: "Transcription failed." }));
       if (!res.ok) throw new Error(data?.error || "Transcription failed. Please try again.");
       const text = typeof data?.text === "string" ? data.text.trim() : "";

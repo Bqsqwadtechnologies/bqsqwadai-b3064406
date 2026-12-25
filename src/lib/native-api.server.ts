@@ -49,7 +49,18 @@ export async function withNativeUser(
   try {
     return await handler(user);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Request failed.";
-    return nativeError(message, 400);
+    return nativeError(publicNativeErrorMessage(error), 400);
   }
+}
+
+const INFRASTRUCTURE_TEXT = /firebase|firestore|googleapis|identitytoolkit|cloudflare|workers\.dev|supabase|postgres|fetch failed|ECONN|\(\d{3}\):/i;
+
+/** App-authored errors pass through; raw service/infrastructure errors do not. */
+export function publicNativeErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message.trim() : "";
+  if (!message || message.length > 240 || INFRASTRUCTURE_TEXT.test(message)) {
+    if (message) console.error("native request failed", message);
+    return "Request failed. Please try again.";
+  }
+  return message;
 }

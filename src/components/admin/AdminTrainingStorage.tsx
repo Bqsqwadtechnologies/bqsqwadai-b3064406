@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { getFirebaseAuth } from "@/lib/firebase";
 
-const WORKER = "https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev";
+const API_BASE = "/api";
 
 type StorageSnapshot = { assetCount: number; uploadedCount: number; pendingCount: number; totalBytes: number; workspaceCount: number; consentedUsers: number; contributionRecords: number; candidateCount: number; typeCounts: Record<string, number>; truncated: boolean; updatedAt: string };
 
@@ -30,7 +30,7 @@ async function adminToken() {
 }
 
 async function workerRequest(path: string, method = "GET", payload?: unknown) {
-  const response = await fetch(WORKER + path, {
+  const response = await fetch(API_BASE + path, {
     method,
     headers: {
       Authorization: "Bearer " + await adminToken(),

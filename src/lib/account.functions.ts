@@ -199,8 +199,8 @@ const chatBackgroundInput = z.object({
 });
 
 /**
- * Charge and persist a user-uploaded Main Chat wallpaper through the canonical
- * Worker, which updates the same Firebase profile used by the Android app.
+ * Charge and persist a user-uploaded Main Chat wallpaper on the same Firebase
+ * profile used by the Android app.
  */
 export const saveChatBackgroundToAccount = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => chatBackgroundInput.parse(data))
@@ -217,27 +217,39 @@ export const saveChatBackgroundToAccount = createServerFn({ method: "POST" })
     if (!objectPath.includes(`/avatars/${user.uid}/wallpapers/`)) {
       throw new Error("This wallpaper does not belong to your account.");
     }
-    const response = await fetch("https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/chat-background/charge", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${data.idToken}`,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({
-        uploadId: data.uploadId,
-        url: parsed.href,
-        brightness: data.brightness,
-      }),
-    });
-    const result = await response.json().catch(() => ({})) as Record<string, unknown>;
-    if (!response.ok) {
-      const code = typeof result.error === "string" ? result.error : "chat_background_save_failed";
-      throw new Error(code === "insufficient_credits" ? "You need more credits to change your chat background." : "Could not save the chat background. Please try again.");
+    const { featurePrice } = await import("./feature-pricing.server");
+    const { spendCredits } = await import("./credits.server");
+    let price = 2;
+    try {
+      const configured = await featurePrice("chat_background_upload");
+      if (Number.isFinite(configured) && configured >= 0) price = configured;
+    } catch { /* keep the safe default price */ }
+    try {
+      // The upload id makes this charge idempotent: retries never double-charge.
+      await spendCredits({
+        uid: user.uid,
+        feature: "chat_background_upload",
+        credits: price,
+        note: "Chat background upload",
+        requestId: data.uploadId,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      throw new Error(/not enough credits|insufficient/i.test(message)
+        ? "You need more credits to change your chat background."
+        : "Could not save the chat background. Please try again.");
     }
+    const profile = await admin.adminGetDoc(`users/${user.uid}`);
+    const currentTheme = profile?.theme && typeof profile.theme === "object" && !Array.isArray(profile.theme)
+      ? profile.theme as Record<string, unknown>
+      : {};
+    await admin.adminSetDoc(`users/${user.uid}`, {
+      theme: { ...currentTheme, wallpaper: parsed.href, brightness: data.brightness },
+      updatedAt: new Date().toISOString(),
+    } as never);
     return {
       ok: true,
-      creditsCharged: Math.max(0, Number(result.creditsCharged ?? 2)),
+      creditsCharged: price,
       url: parsed.href,
     };
   });

@@ -91,7 +91,23 @@ export function firebaseAuthErrorMessage(error: unknown): string {
     case "auth/operation-not-allowed":
       return "This sign-in method isn't available right now. Please try another way to sign in.";
     default:
-      // Never show raw service error text such as "Firebase: Error (auth/...)".
-      return "Something went wrong. Please try again.";
+      return readableErrorText(rawMsg, code);
   }
+}
+
+const GENERIC_ERROR_MESSAGE = "Something went wrong. Please try again.";
+const INFRASTRUCTURE_TEXT = /firebase|firestore|googleapis|identitytoolkit|cloudflare|workers\.dev|supabase|\bauth\/[a-z0-9-]+/i;
+
+/**
+ * Keeps app-authored error text (profile saves, uploads, "Please sign in
+ * again.") readable while still hiding raw sign-in service errors.
+ */
+function readableErrorText(rawMsg: string, code: string): string {
+  if (code.startsWith("auth/")) return GENERIC_ERROR_MESSAGE;
+  const cleaned = rawMsg.replace(/^Firebase:\s*(Error\s*)?/i, "").trim();
+  if (!cleaned) return GENERIC_ERROR_MESSAGE;
+  if (/^\(?auth\/[a-z0-9-]+\)?\.?$/i.test(cleaned)) return GENERIC_ERROR_MESSAGE;
+  if (INFRASTRUCTURE_TEXT.test(rawMsg)) return GENERIC_ERROR_MESSAGE;
+  if (cleaned.length > 240) return GENERIC_ERROR_MESSAGE;
+  return cleaned;
 }

@@ -282,7 +282,12 @@ export function useVoiceEngine(options: VoiceEngineOptions) {
           // what silently translates Pidgin/Igbo/Yoruba speech into English.
           const lang = recognitionLanguage(settingsRef.current.language);
           if (lang) form.append("language", lang);
-          const res = await fetch("/api/transcribe", { method: "POST", body: form });
+          const transcribeToken = await tokenPromise;
+          const res = await fetch("/api/transcribe", {
+            method: "POST",
+            headers: transcribeToken ? { Authorization: `Bearer ${transcribeToken}` } : undefined,
+            body: form,
+          });
           const data = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
           if (!res.ok) throw new Error(data.error || "We could not hear that. Please try again.");
           spoken = (data.text ?? "").trim();

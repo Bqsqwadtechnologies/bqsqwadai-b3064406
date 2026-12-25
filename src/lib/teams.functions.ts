@@ -167,40 +167,8 @@ export const teamPostMessage = createServerFn({ method: "POST" }).inputValidator
   attachments?: unknown;
 }) => data).handler(async ({ data }) => {
   const user = await auth(data.idToken);
-  const text = String(data.text ?? "").trim().slice(0, 20_000);
-  const { calculateTeamMessagePrice, sanitizeTeamAttachments } = await import("./team-message-pricing");
-  const attachments = sanitizeTeamAttachments(data.attachments, user.uid);
-  if (!text && attachments.length === 0) throw new Error("Message cannot be empty.");
-  // If the user @mentioned the AI, escalate to an AI turn instead.
-  if (attachments.length === 0 && messageInvokesAi(text)) {
-    const result = await runTeamAiTurn({
-      user,
-      teamId: data.teamId,
-      projectId: data.projectId,
-      text,
-      storeUserMessage: true,
-    });
-    return { kind: "ai" as const, userText: text, ai: result.aiMsg, creditsCharged: result.creditsCharged };
-  }
-  const price = calculateTeamMessagePrice({ text, attachments });
-  const requestId = newId();
-  const msg = await postTeamMemberMessage(user, data.teamId, data.projectId, text, price, attachments);
-  try {
-    if (price > 0) {
-      await spendCredits({
-        uid: user.uid,
-        feature: "team_member_message",
-        credits: price,
-        note: `Team member message (${data.teamId})`,
-        requestId,
-      });
-    }
-  } catch (error) {
-    const { deleteTeamMemberMessage } = await import("./team-ai.server");
-    await deleteTeamMemberMessage(user, data.teamId, data.projectId, msg.id).catch(() => {});
-    throw error;
-  }
-  return { kind: "member" as const, message: msg, creditsCharged: price };
+  const { sendTeamMemberMessage } = await import("./team-member-message.server");
+  return sendTeamMemberMessage(user, data);
 });
 
 /** Explicit Ask AI — always invokes the model and may charge team credits. */

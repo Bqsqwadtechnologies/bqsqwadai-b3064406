@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { getFirebaseAuth } from "@/lib/firebase";
 
-const WORKER = "https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev";
+const API_BASE = "/api";
 async function adminToken() {
   const user = getFirebaseAuth().currentUser;
   if (!user) throw new Error("Sign in as an administrator first.");
@@ -27,7 +27,7 @@ export function AdminFileBoxRetention() {
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await fetch(`${WORKER}/admin/file-box-retention`, {
+      const response = await fetch(`${API_BASE}/admin/file-box-retention`, {
         headers: { Authorization: `Bearer ${await adminToken()}`, Accept: "application/json" },
         cache: "no-store",
       });
@@ -54,7 +54,7 @@ export function AdminFileBoxRetention() {
   const save = async () => {
     setSaving(true);
     try {
-      const response = await fetch(`${WORKER}/admin/file-box-retention`, {
+      const response = await fetch(`${API_BASE}/admin/file-box-retention`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${await adminToken()}`,

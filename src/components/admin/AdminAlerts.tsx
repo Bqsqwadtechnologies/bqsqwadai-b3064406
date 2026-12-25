@@ -35,7 +35,7 @@ export function AdminAlerts() {
   const loadPricingAudit = useCallback(async () => {
     setPricingAuditBusy(true);
     try {
-      const response = await fetch("https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/admin/pricing/audit", {
+      const response = await fetch("/api/admin/pricing/audit", {
         headers: { Authorization: `Bearer ${await tok()}` },
       });
       const payload = await response.json().catch(() => ({})) as { missing?: Array<{ feature?: string; document?: string; reason?: string }>; missingCount?: number; error?: string };

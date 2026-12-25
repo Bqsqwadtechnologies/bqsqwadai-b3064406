@@ -58,51 +58,37 @@ async function readJsonLimited(request: Request, maxBytes: number): Promise<unkn
 
 
 /**
- * Backward-compatible, non-destructive import from the Android-only Worker
- * history collection. The website's chats collection becomes the shared source
- * of truth. The old record is retained until the user deletes the shared chat.
+ * Backward-compatible, non-destructive import from the legacy Android
+ * `chatHistory` collection, read directly from Firestore on this server.
+ * The website's chats collection is the shared source of truth.
  */
 async function importLegacyWorkerHistory(
-  idToken: string,
+  _idToken: string,
   uid: string,
   listChatsForUser: (uid: string) => Promise<unknown[]>,
   readChat: (uid: string, chatId: string) => Promise<unknown>,
   isChatDeleted: (uid: string, chatId: string) => Promise<boolean>,
 ): Promise<void> {
-  const workerBase = "https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev";
-  const response = await fetch(`${workerBase}/history?limit=100`, {
-    headers: { Authorization: `Bearer ${idToken}`, Accept: "application/json" },
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok) return;
-  const payload = (await response.json().catch(() => null)) as { items?: Array<{ id?: string; title?: string }> } | null;
-  const ids = (payload?.items ?? []).map((item) => ({
-    id: typeof item.id === "string" ? item.id : "",
-    title: typeof item.title === "string" ? item.title : "New chat",
-  })).filter((item) => /^[A-Za-z0-9_-]{1,160}$/.test(item.id));
+  const { adminQuery } = await import("@/lib/firebase-admin.server");
+  const rows = await adminQuery({
+    from: [{ collectionId: "chatHistory" }],
+    where: { fieldFilter: { field: { fieldPath: "uid" }, op: "EQUAL", value: { stringValue: uid } } },
+    limit: 100,
+  }) as Array<Record<string, unknown>>;
   const existing = await listChatsForUser(uid) as Array<{ id?: string }>;
   const existingIds = new Set(existing.map((item) => String(item.id ?? "")));
-  for (const legacy of ids) {
-    // A durable tombstone wins over any stale Android/Worker copy.
-    // Fail closed if the tombstone store is unavailable: abort this migration
-    // pass rather than risk resurrecting deleted conversations.
-    if (await isChatDeleted(uid, legacy.id)) continue;
-    if (existingIds.has(legacy.id)) continue;
+  for (const legacy of rows) {
+    const id = String(legacy.id ?? "");
+    if (!/^[A-Za-z0-9_-]{1,160}$/.test(id) || String(legacy.uid ?? "") !== uid) continue;
+    // A durable tombstone wins over any stale legacy copy.
+    if (await isChatDeleted(uid, id)) continue;
+    if (existingIds.has(id)) continue;
     try {
-      const detailResponse = await fetch(`${workerBase}/history/${encodeURIComponent(legacy.id)}`, {
-        headers: { Authorization: `Bearer ${idToken}`, Accept: "application/json" },
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!detailResponse.ok) continue;
-      const detail = await detailResponse.json().catch(() => null) as
-        | { messages?: Array<Record<string, unknown>>; title?: string }
-        | null;
-      if (!detail) continue;
-      const rawMessages = Array.isArray(detail.messages) ? detail.messages : [];
+      const rawMessages = Array.isArray(legacy.messages) ? legacy.messages as Array<Record<string, unknown>> : [];
       const messages = rawMessages.map((message, index) => {
         const text = typeof message.text === "string" ? message.text : "";
         return {
-          id: typeof message.id === "string" ? message.id : `legacy-${legacy.id}-${index}`,
+          id: typeof message.id === "string" ? message.id : `legacy-${id}-${index}`,
           role: message.mine === true ? "user" : "assistant",
           parts: text ? [{ type: "text", text }] : [],
           ...(Array.isArray(message.attachments) ? { attachments: message.attachments } : {}),
@@ -111,14 +97,18 @@ async function importLegacyWorkerHistory(
         };
       }).filter((message) => message.parts.length > 0 || "attachments" in message || "imageUrl" in message);
       if (!messages.length) continue;
-      // readChat checks ownership. A collision with another user's ID is skipped.
-      const already = await readChat(uid, legacy.id);
+      const already = await readChat(uid, id);
       if (already) continue;
+      const storedTitle = String(legacy.title ?? "").trim();
+      const firstUser = rawMessages.find((m) => m?.mine === true && typeof m.text === "string" && m.text.trim());
+      const title = !storedTitle || /^(private chat|secret chat|new chat|untitled chat)$/i.test(storedTitle)
+        ? String(firstUser?.text ?? "New chat").trim().slice(0, 180)
+        : storedTitle.slice(0, 180);
       const { writeChat } = await import("@/lib/chat.server");
-      await writeChat(uid, legacy.id, messages, legacy.title || detail.title || "New chat");
-      existingIds.add(legacy.id);
+      await writeChat(uid, id, messages, title || "New chat");
+      existingIds.add(id);
     } catch {
-      // Migration is best-effort and safe to retry; the legacy source is not deleted.
+      // Migration is best-effort and safe to retry; the legacy record is kept.
     }
   }
 }
@@ -262,12 +252,14 @@ export const Route = createFileRoute("/api/native/chats")({
           const { enforceRateLimit } = await import("@/lib/guard.server");
           await enforceRateLimit("native_chat_history_delete", uid, 30, 60_000);
           await removeChat(uid, chatId);
-          // Best-effort removal of the old Worker copy prevents deleted legacy
-          // chats from being re-imported on a later list request.
-          await fetch(`https://bq-sqwad-ai-app.isaacoshiomole0.workers.dev/history/${encodeURIComponent(chatId)}`, {
-            method: "DELETE",
-            headers: { Authorization: `Bearer ${idToken}` },
-          }).catch(() => undefined);
+          // Remove the legacy Android copy too so it is never re-imported.
+          try {
+            const { adminGetDoc, adminDeleteDoc } = await import("@/lib/firebase-admin.server");
+            if (/^[A-Za-z0-9_-]{1,160}$/.test(chatId)) {
+              const legacy = await adminGetDoc(`chatHistory/${chatId}`);
+              if (legacy && String(legacy.uid ?? "") === uid) await adminDeleteDoc(`chatHistory/${chatId}`);
+            }
+          } catch { /* the tombstone already prevents re-import */ }
           return privateJson({ ok: true });
         } catch (error) {
           const message = error instanceof Error ? error.message : "Could not delete the conversation.";
