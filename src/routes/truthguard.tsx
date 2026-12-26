@@ -328,7 +328,7 @@ function TruthGuardPage() {
             <p className="mt-3 text-xs text-muted-foreground">
               {lastCharge.covered
                 ? "Last check was covered by your TruthGuard plan."
-                : `Last check used ${lastCharge.credits.toLocaleString(undefined, { maximumFractionDigits: 4 })} credits (${lastCharge.sites} source site${lastCharge.sites === 1 ? "" : "s"}).`}
+                : `Last check compared ${lastCharge.sites} source site${lastCharge.sites === 1 ? "" : "s"}.`}
             </p>
           )}
           {!user && (

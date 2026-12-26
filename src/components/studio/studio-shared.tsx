@@ -200,13 +200,9 @@ export function AttachBar({
   );
 }
 
-export function Price({ credits }: { credits: number | undefined }) {
-  if (credits === undefined) return null;
-  return (
-    <span className="rounded-full border border-neon/40 px-2.5 py-0.5 text-xs text-neon">
-      {credits} credits
-    </span>
-  );
+/** Prices are never shown to users (admin pricing screen only); kept so call sites stay simple. */
+export function Price(_props: { credits: number | undefined }) {
+  return null;
 }
 
 export function ResultPreview({ item }: { item: Generation }) {
@@ -230,7 +226,7 @@ export function ResultPreview({ item }: { item: Generation }) {
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">{item.title}</p>
           <p className="text-xs text-muted-foreground">
-            {[item.option, formatSize(item.sizeBytes), `${item.credits} credits`]
+            {[item.option, formatSize(item.sizeBytes)]
               .filter(Boolean)
               .join(" · ")}
           </p>

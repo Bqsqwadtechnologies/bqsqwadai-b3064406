@@ -568,7 +568,7 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
                 onChange={(e) => setTrimEnd(Math.max(trimStart + 1, Number(e.target.value)))}
               />
               <p className="text-muted-foreground text-xs">
-                {seconds} seconds at {VIDEO_EDIT_RATES[quality]} credits/s will be charged.
+                {seconds} seconds selected.
               </p>
             </div>
           </div>
@@ -642,9 +642,6 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
               }`}
             >
               <span className="block font-semibold">{VIDEO_EDIT_QUALITY_LABEL[q]}</span>
-              <span className="block text-xs text-neon">
-                {videoEditingRate(q, videoEditRates)} credits/sec
-              </span>
               <span className="block text-xs text-muted-foreground">
                 {VIDEO_EDIT_QUALITY_NOTE[q]}
               </span>
@@ -665,32 +662,17 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
           </span>
         </div>
         <div className="flex justify-between">
-          <span className="text-muted-foreground">Editing rate</span>
-          <span className="font-medium">
-            {rate} credits/sec · {VIDEO_EDIT_QUALITY_LABEL[quality]}
-          </span>
+          <span className="text-muted-foreground">Quality</span>
+          <span className="font-medium">{VIDEO_EDIT_QUALITY_LABEL[quality]}</span>
         </div>
-        <div className="flex justify-between border-t border-border/50 pt-1">
-          <span className="text-muted-foreground">Estimated cost</span>
-          <span className="font-semibold text-neon">{source ? `${cost} credits` : "—"}</span>
-        </div>
-        {source && creditTotal !== null && (
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">
-              {creditTotal < cost ? "Your balance" : "Remaining after editing"}
-            </span>
-            <span className={creditTotal < cost ? "font-medium text-destructive" : "font-medium"}>
-              {creditTotal < cost
-                ? `${creditTotal} credits`
-                : `${Math.round((creditTotal - cost) * 100) / 100} credits`}
-            </span>
+        {creditTotal !== null && (
+          <div className="flex justify-between border-t border-border/50 pt-1">
+            <span className="text-muted-foreground">Your balance</span>
+            <span className="font-medium">{creditTotal} credits</span>
           </div>
         )}
         {source && creditTotal !== null && creditTotal < cost && (
-          <p className="text-xs text-destructive">
-            Insufficient credits — this edit requires {cost} credits, but you have {creditTotal}{" "}
-            credits.
-          </p>
+          <p className="text-xs text-destructive">You don't have enough credits for this. Top up to continue.</p>
         )}
       </div>
 
@@ -731,7 +713,7 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
         open={confirmOpen}
         onOpenChange={(open) => !busy && setConfirmOpen(open)}
         title={editOp.label}
-        quality={`${VIDEO_EDIT_QUALITY_LABEL[quality]} · ${rate} credits/sec`}
+        quality={VIDEO_EDIT_QUALITY_LABEL[quality]}
         duration={source ? `${source.durationLabel} (${seconds}s)` : ""}
         cost={cost}
         balance={creditTotal}
@@ -739,9 +721,7 @@ export function VideoEditPanel({ onGenerated }: { onGenerated: (record: Generati
         onConfirm={() => {
           if (creditTotal !== null && creditTotal < cost) {
             setConfirmOpen(false);
-            openUpgrade(
-              `Insufficient credits — this edit requires ${cost} credits, but you have ${creditTotal} credits.`,
-            );
+            openUpgrade("You don't have enough credits for this. Top up to continue.");
             return;
           }
           void submit();

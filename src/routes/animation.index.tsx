@@ -42,13 +42,13 @@ export const Route = createFileRoute("/animation/")({
       {
         name: "description",
         content:
-          "Create original cartoons in the BQ Sqwad AI Animation Studio: characters, stories, scenes, voices and a full timeline. Cartoon generation costs 20 credits per second.",
+          "Create original cartoons in the BQ Sqwad AI Animation Studio: characters, stories, scenes, voices and a full timeline. Render cartoons from 5 seconds up to a full minute.",
       },
       { property: "og:title", content: "BQ Sqwad AI Animation Studio" },
       {
         property: "og:description",
         content:
-          "A professional AI animation studio inside BQ Sqwad AI — characters, Landly, stories, scenes and cartoon rendering at 20 credits per second.",
+          "A professional AI animation studio inside BQ Sqwad AI — characters, Landly, stories, scenes and cartoon rendering.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://bqsqwadai.com/animation" },
@@ -169,7 +169,7 @@ function AnimationPage() {
       if (render.state === "failed") {
         toast.error(render.message || "Generation failed.");
       } else {
-        toast.success(`Render ${render.state} — ${render.charged} credits charged.`);
+        toast.success(render.state === "completed" ? "Your cartoon is ready." : "Your cartoon is rendering.");
       }
       await load();
     } catch (error) {
@@ -226,9 +226,9 @@ function AnimationPage() {
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Clapperboard className="size-4" /> Cartoon generation
             </div>
-            <p className="mt-2 text-2xl font-semibold">{rate} credits / second</p>
+            <p className="mt-2 text-2xl font-semibold">5 – 60 seconds</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              5s = {5 * rate} · 10s = {10 * rate} · 30s = {30 * rate} · 60s = {60 * rate} credits
+              Paid from your main credits balance.
             </p>
           </div>
           <div className="rounded-xl border border-border bg-card p-4">
@@ -305,8 +305,7 @@ function AnimationPage() {
                       {project.title}
                     </button>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {formatAnimationDuration(project.seconds)} ·{" "}
-                      {project.seconds * rate} credits
+                      {formatAnimationDuration(project.seconds)}
                     </p>
                     <div className="mt-2 flex gap-2">
                       <Button size="sm" variant="ghost" onClick={() => duplicate(project.id)}>
@@ -427,10 +426,7 @@ function AnimationPage() {
                 <p className="text-sm text-muted-foreground">
                   Duration: {formatAnimationDuration(draft.seconds)}
                 </p>
-                <p className="text-sm text-muted-foreground">Rate: {rate} credits / second</p>
-                <p className="mt-1 text-lg font-semibold">
-                  Estimated cost: {estimate.toLocaleString("en-US")} credits
-                </p>
+
                 {demo ? (
                   <p className="mt-2 text-xs text-muted-foreground">
                     DEMO MODE — no credits will be charged and no video will be produced until a
@@ -476,10 +472,7 @@ function AnimationPage() {
               >
                 <div>
                   <p className="text-sm font-medium">
-                    {formatAnimationDuration(render.seconds)} ·{" "}
-                    {render.charged > 0
-                      ? `${render.charged.toLocaleString("en-US")} credits charged`
-                      : "No credits charged"}
+                    {formatAnimationDuration(render.seconds)}
                   </p>
                   <p className="text-xs text-muted-foreground">{render.message}</p>
                 </div>

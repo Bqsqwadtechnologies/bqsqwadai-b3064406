@@ -54,8 +54,8 @@ export function RequestRouteCard({ route }: { route: RequestRoute }) {
         <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
           <Coins className="mt-0.5 size-3.5 shrink-0" />
           {shortOnCredits
-            ? `This usually costs around ${needed} credits and you have ${total}. Every feature is paid from your main credits.`
-            : `Paid from your main credits (about ${needed}+ credits, depending on length and quality).`}
+            ? "You don't have enough credits for this. Top up to continue."
+            : "Paid from your main credits balance."}
         </p>
       )}
 

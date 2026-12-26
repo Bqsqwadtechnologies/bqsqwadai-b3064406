@@ -215,6 +215,7 @@ export function OrganizationConsole() {
               orgId={snapshot.organization.id}
               workspaceId={snapshot.workspaces[0]?.id ?? null}
               idToken={idToken}
+              showCredits={can("org.manage")}
               locked={!snapshot.planActive || !snapshot.planFeatures.includes("assistant")}
               lockReason={
                 snapshot.planReason ??
@@ -243,7 +244,7 @@ export function OrganizationConsole() {
             <Knowledge snapshot={snapshot} busy={busy} canManage={can("knowledge.manage")} run={run} />
           ) : null}
 
-          {tab === "analytics" ? <AnalyticsPanel snapshot={snapshot} /> : null}
+          {tab === "analytics" ? <AnalyticsPanel snapshot={snapshot} showCredits={can("org.manage")} /> : null}
 
           {tab === "settings" ? (
             <SettingsPanel snapshot={snapshot} busy={busy} canManage={can("org.manage")} run={run} />
@@ -1130,7 +1131,7 @@ function Knowledge({
   );
 }
 
-function AnalyticsPanel({ snapshot }: { snapshot: Snapshot }) {
+function AnalyticsPanel({ snapshot, showCredits = false }: { snapshot: Snapshot; showCredits?: boolean }) {
   const [data, setData] = useState<Analytics | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -1174,7 +1175,7 @@ function AnalyticsPanel({ snapshot }: { snapshot: Snapshot }) {
             <li key={row.feature} className="flex justify-between py-2">
               <span>{row.feature}</span>
               <span className="text-muted-foreground">
-                {row.calls} calls · {row.credits.toFixed(4)} credits
+                {row.calls} calls{showCredits ? ` · ${row.credits.toFixed(4)} credits` : ""}
               </span>
             </li>
           ))}

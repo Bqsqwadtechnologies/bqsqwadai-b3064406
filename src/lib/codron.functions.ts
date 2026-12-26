@@ -91,6 +91,15 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
           "publish",
           "unpublish",
           "site",
+          "checkpoints",
+          "checkpoint",
+          "restore",
+          "run_tests",
+          "lint",
+          "install",
+          "audit",
+          "github_import",
+          "github_push",
         ]),
         path: z.string().max(500).optional(),
         content: z.string().max(1_000_000).optional(),
@@ -99,6 +108,15 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
         slug: z.string().max(40).optional(),
         folder: z.string().max(200).optional(),
         title: z.string().max(80).optional(),
+        label: z.string().max(200).optional(),
+        version: z.number().int().min(1).max(100_000).optional(),
+        filter: z.string().max(120).optional(),
+        packages: z.array(z.string().max(120)).max(20).optional(),
+        dev: z.boolean().optional(),
+        fix: z.boolean().optional(),
+        repo: z.string().max(200).optional(),
+        branch: z.string().max(100).optional(),
+        message: z.string().max(200).optional(),
       })
       .parse(d),
   )
@@ -136,6 +154,44 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
           const pub = await import("./codron-publish.server");
           return { site: await pub.siteForWorkspace(uid, data.workspaceId) };
         }
+      }
+      // Developer tools: versions, tests, lint, packages, audit and GitHub (same on web and app).
+      const devtools = await import("./codron-devtools.server");
+      switch (data.action) {
+        case "checkpoints":
+          return { checkpoints: await devtools.listCheckpoints(uid, data.workspaceId) };
+        case "checkpoint":
+          return { checkpoint: await devtools.createCheckpoint(uid, data.workspaceId, data.label) };
+        case "restore":
+          if (!data.version) throw new Error("Choose a version to restore.");
+          return await devtools.restoreCheckpoint(uid, data.workspaceId, data.version);
+        case "run_tests":
+          return { tests: await devtools.runTests(uid, data.workspaceId, { folder: data.folder, filter: data.filter }) };
+        case "lint":
+          return { lint: await devtools.lint(uid, data.workspaceId, { fix: data.fix ?? true, folder: data.folder }) };
+        case "install":
+          return {
+            install: await devtools.installPackages(uid, data.workspaceId, {
+              packages: data.packages ?? [],
+              dev: data.dev,
+              folder: data.folder,
+            }),
+          };
+        case "audit":
+          return { audit: await devtools.auditSite(uid, data.workspaceId, data.folder) };
+        case "github_import":
+          return await devtools.githubImport(uid, data.workspaceId, {
+            repo: data.repo ?? "",
+            folder: data.folder,
+            branch: data.branch,
+          });
+        case "github_push":
+          return await devtools.githubPush(uid, data.workspaceId, {
+            repo: data.repo ?? "",
+            message: data.message,
+            branch: data.branch,
+            folder: data.folder,
+          });
       }
       const { toolbox } = await ws.openWorkspace(uid, data.workspaceId);
       switch (data.action) {

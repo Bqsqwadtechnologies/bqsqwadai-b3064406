@@ -202,9 +202,6 @@ export function GeneratedVideo(props: GeneratedVideoState) {
         >
           <Share2 className="mr-1 h-4 w-4" /> Share
         </Button>
-        {typeof state.credits === "number" && state.credits > 0 && (
-          <span className="ml-auto pr-2 text-xs text-white/40">{state.credits} credits</span>
-        )}
       </div>
     </div>
   );

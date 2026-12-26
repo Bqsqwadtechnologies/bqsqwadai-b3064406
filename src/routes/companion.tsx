@@ -456,7 +456,7 @@ function CompanionPage() {
                     <div className="space-y-1">
                       <h3 className="text-lg font-bold text-white">Hello, I'm Goodshina</h3>
                       <p className="text-sm text-slate-400 max-w-md">
-                        I am your dedicated companion. Let's talk about your day, reflect on your goals, or unwind. Repeat questions are answered instantly from cache at 0 credits.
+                        I am your dedicated companion. Let's talk about your day, reflect on your goals, or unwind. Repeat questions are answered instantly.
                       </p>
                     </div>
                     <div className="flex flex-wrap justify-center gap-2 max-w-lg">
@@ -826,8 +826,7 @@ function CompanionPage() {
                 <h4 className="text-sm font-bold uppercase tracking-wider text-slate-300">How AI Companion is billed</h4>
                 <p className="text-xs text-slate-300 leading-relaxed">
                   AI Companion has no separate plan. Conversations, check-ins, memory and voice use your
-                  shared BQ Sqwad AI credits, the same balance every feature uses. Repeat answers served from
-                  cache cost 0 credits.
+                  shared BQ Sqwad AI credits, the same balance every feature uses.
                 </p>
                 <Link to="/credits" className="inline-block pt-1">
                   <Button size="sm" className="text-xs rounded-xl bg-sky-600 hover:bg-sky-500">Get credits</Button>

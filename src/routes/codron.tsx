@@ -79,6 +79,10 @@ import {
 import { CODRON_ACCOUNT_SERVICES, findAccountService } from "@/lib/codron-accounts";
 import { CodeEditor } from "@/components/codron/CodeEditor";
 import { PublishPanel } from "@/components/codron/PublishPanel";
+import { VersionsPanel } from "@/components/codron/VersionsPanel";
+import { ToolsPanel } from "@/components/codron/ToolsPanel";
+import { CommandPalette, type PaletteAction } from "@/components/codron/CommandPalette";
+import { History as HistoryIcon, Wrench } from "lucide-react";
 import type { UIMessage } from "ai";
 
 export const Route = createFileRoute("/codron")({
@@ -590,6 +594,33 @@ function WorkspaceView({
       toast.error(e instanceof Error ? e.message : "Could not delete.");
     }
   };
+  const paletteActions: PaletteAction[] = [
+    { id: "go-agent", group: "Go to", label: "Agent", run: () => setTab("agent") },
+    { id: "go-code", group: "Go to", label: "Code editor", run: () => setTab("code") },
+    { id: "go-terminal", group: "Go to", label: "Terminal", run: () => setTab("terminal") },
+    { id: "go-preview", group: "Go to", label: "Preview", run: () => setTab("preview") },
+    { id: "go-changes", group: "Go to", label: "Changes", run: () => { setTab("changes"); void loadChanges(); } },
+    { id: "go-versions", group: "Go to", label: "Versions", run: () => setTab("versions") },
+    { id: "go-tools", group: "Go to", label: "Tools (tests, lint, quality, GitHub)", run: () => setTab("tools") },
+    { id: "go-publish", group: "Go to", label: "Publish", run: () => setTab("publish") },
+    { id: "new-file", group: "Actions", label: "New file", run: () => void newFile() },
+    { id: "save-file", group: "Actions", label: "Save file", shortcut: "Ctrl S", run: () => void saveFile() },
+    { id: "refresh", group: "Actions", label: "Refresh files", run: () => void loadTree() },
+    {
+      id: "save-version",
+      group: "Actions",
+      label: "Save a version",
+      run: () =>
+        void act({ action: "checkpoint", label: "Saved from command palette" })
+          .then((r) => toast.success(`Saved version v${(r.checkpoint as { version: number }).version}`))
+          .catch((e) => toast.error(e instanceof Error ? e.message : "Could not save a version.")),
+    },
+    { id: "run-tests", group: "Actions", label: "Run tests", run: () => setTab("tools") },
+    { id: "open-preview", group: "Actions", label: "Open live preview", run: () => { setTab("preview"); void openPreview(); } },
+    { id: "download", group: "Actions", label: "Download as ZIP", run: () => void downloadZip() },
+    { id: "accounts", group: "Actions", label: "Connected accounts", run: () => setAccountsOpen(true) },
+  ];
+
 
 
   return (
@@ -603,7 +634,12 @@ function WorkspaceView({
           <Code2 className="h-4 w-4 text-primary" />
           <span className="truncate">{ws.name}</span>
         </div>
-        <div className="ml-auto flex gap-1">
+        <div className="ml-auto flex items-center gap-1">
+          <CommandPalette
+            actions={paletteActions}
+            files={entries.filter((e) => !e.dir).map((e) => e.path)}
+            onOpenFile={(p) => void openFile(p)}
+          />
           <Button
             variant="outline"
             size="sm"
@@ -695,6 +731,14 @@ function WorkspaceView({
               <TabsTrigger value="publish">
                 <Rocket className="mr-1 h-3.5 w-3.5" />
                 Publish
+              </TabsTrigger>
+              <TabsTrigger value="versions">
+                <HistoryIcon className="mr-1 h-3.5 w-3.5" />
+                Versions
+              </TabsTrigger>
+              <TabsTrigger value="tools">
+                <Wrench className="mr-1 h-3.5 w-3.5" />
+                Tools
               </TabsTrigger>
               <TabsTrigger value="files" className="md:hidden">
                 <FolderTree className="mr-1 h-3.5 w-3.5" />
@@ -888,6 +932,22 @@ function WorkspaceView({
               <PublishPanel
                 act={act}
               />
+            </TabsContent>
+
+            <TabsContent value="versions" className="flex min-h-0 flex-1 flex-col overflow-auto px-3 pb-3">
+              <VersionsPanel
+                act={act}
+                onRestored={() => {
+                  setOpenPath(null);
+                  setDirty(false);
+                  setChanges(null);
+                  void loadTree();
+                }}
+              />
+            </TabsContent>
+
+            <TabsContent value="tools" className="flex min-h-0 flex-1 flex-col overflow-auto px-3 pb-3">
+              <ToolsPanel act={act} onChanged={() => void loadTree()} />
             </TabsContent>
 
             <TabsContent value="files" className="min-h-0 flex-1 overflow-auto md:hidden">

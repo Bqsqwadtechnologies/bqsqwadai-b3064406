@@ -429,6 +429,112 @@ export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet
         return `Published v${site.version} (${site.files} files): ${site.url}`;
       },
     }),
+    checkpoint_create: tool({
+      description:
+        "Save a version (checkpoint) of every file before a big or risky change, or after a working milestone. The user can restore it from the Versions list.",
+      inputSchema: z.object({ label: z.string().max(120).describe("Short description, e.g. 'Before adding payments'") }),
+      execute: async ({ label }) => {
+        const devtools = await import("@/lib/codron-devtools.server");
+        const cp = await devtools.createCheckpoint(uid, workspaceId, label);
+        return `Saved version v${cp.version} (${cp.sha}): ${cp.label}`;
+      },
+    }),
+    checkpoint_list: tool({
+      description: "List saved versions (checkpoints), newest first.",
+      inputSchema: z.object({}),
+      execute: async () => {
+        const devtools = await import("@/lib/codron-devtools.server");
+        const list = await devtools.listCheckpoints(uid, workspaceId);
+        return list.length
+          ? list.map((c) => `v${c.version} ${c.createdAt.slice(0, 16)} — ${c.label}`).join("\n")
+          : "No saved versions yet.";
+      },
+    }),
+    checkpoint_restore: tool({
+      description:
+        "Restore all files to a saved version. The current state is saved as a new version first, so this can be undone. Only use when the user asks or a change broke the project badly.",
+      inputSchema: z.object({ version: z.number().int().min(1) }),
+      execute: async ({ version }) => {
+        const devtools = await import("@/lib/codron-devtools.server");
+        await devtools.restoreCheckpoint(uid, workspaceId, version);
+        return `Restored files to v${version}. Reinstall dependencies or restart the dev server if needed.`;
+      },
+    }),
+    run_tests: tool({
+      description:
+        "Detect the project's test runner (vitest, jest, npm test, pytest, gradle, cargo, go), run the tests and return a pass/fail summary with failures.",
+      inputSchema: z.object({
+        folder: z.string().max(200).optional(),
+        filter: z.string().max(120).optional().describe("Optional test file or name filter"),
+      }),
+      execute: async ({ folder, filter }) => {
+        const devtools = await import("@/lib/codron-devtools.server");
+        const t = await devtools.runTests(uid, workspaceId, { folder, filter });
+        if (t.noTests) return "No test runner found. Add tests (for example vitest for web projects, pytest for Python) and try again.";
+        return `${t.passed ? "PASSED" : "FAILED"} (${t.runner}): ${t.passedCount} passed, ${t.failedCount} failed.\n${t.failures.join("\n")}\n--- last output ---\n${t.tail}`;
+      },
+    }),
+    lint_and_fix: tool({
+      description: "Run the project's linters/formatters (eslint, prettier, ruff, ktlint) and apply automatic fixes. Report what remains.",
+      inputSchema: z.object({ folder: z.string().max(200).optional(), fix: z.boolean().optional() }),
+      execute: async ({ folder, fix }) => {
+        const devtools = await import("@/lib/codron-devtools.server");
+        const l = await devtools.lint(uid, workspaceId, { folder, fix: fix ?? true });
+        return `${l.clean ? "Clean." : "Issues remain:"}\n${short(l.output)}`;
+      },
+    }),
+    install_package: tool({
+      description:
+        "Install packages with the project's own package manager (npm, pnpm, yarn, bun, pip, cargo, go) and record them in the manifest.",
+      inputSchema: z.object({
+        packages: z.array(z.string().max(120)).min(1).max(20),
+        dev: z.boolean().optional(),
+        folder: z.string().max(200).optional(),
+      }),
+      execute: async ({ packages, dev, folder }) => {
+        const devtools = await import("@/lib/codron-devtools.server");
+        const r = await devtools.installPackages(uid, workspaceId, { packages, dev, folder });
+        return `${r.ok ? "Installed" : "Install failed"} with ${r.manager}.\n${short(r.output)}`;
+      },
+    }),
+    site_audit: tool({
+      description:
+        "Check the built web page for performance, accessibility, SEO and best practices. Returns scores and the top fixes. Build the project first.",
+      inputSchema: z.object({ folder: z.string().max(200).optional() }),
+      execute: async ({ folder }) => {
+        const devtools = await import("@/lib/codron-devtools.server");
+        const a = await devtools.auditSite(uid, workspaceId, folder);
+        return `Checked ${a.folder}/index.html\n${a.summary}`;
+      },
+    }),
+    github_import: tool({
+      description: "Clone one of the user's GitHub repositories into the workspace using their connected GitHub account.",
+      inputSchema: z.object({
+        repo: z.string().max(200).describe("owner/name or a github.com URL"),
+        branch: z.string().max(100).optional(),
+        folder: z.string().max(80).optional(),
+      }),
+      execute: async ({ repo, branch, folder }) => {
+        const devtools = await import("@/lib/codron-devtools.server");
+        const r = await devtools.githubImport(uid, workspaceId, { repo, branch, folder });
+        return short(r.output);
+      },
+    }),
+    github_push: tool({
+      description:
+        "Commit all changes and push them to the user's GitHub repository with their connected account. Only when the user asked to push or save to GitHub.",
+      inputSchema: z.object({
+        repo: z.string().max(200),
+        message: z.string().max(200),
+        branch: z.string().max(100).optional(),
+        folder: z.string().max(200).optional(),
+      }),
+      execute: async ({ repo, message, branch, folder }) => {
+        const devtools = await import("@/lib/codron-devtools.server");
+        const r = await devtools.githubPush(uid, workspaceId, { repo, message, branch, folder });
+        return `Pushed. ${r.url}`;
+      },
+    }),
     search_knowledge: tool({
       description:
         "Search the BQ Sqwad training library (published guides and reference material) for relevant notes.",

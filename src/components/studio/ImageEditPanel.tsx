@@ -183,9 +183,6 @@ export function ImageEditPanel({ onGenerated }: { onGenerated: (record: Generati
               }`}
             >
               {QUALITY_LABEL[q]}
-              <span className="rounded-full border border-neon/40 px-2 py-0.5 text-xs text-neon">
-                {imageEditCost(pricing, q)} credits
-              </span>
             </button>
           ))}
         </div>
@@ -206,7 +203,7 @@ export function ImageEditPanel({ onGenerated }: { onGenerated: (record: Generati
         onConfirm={() => {
           if (creditTotal !== null && creditTotal < cost) {
             setConfirmOpen(false);
-            openUpgrade(`You need ${cost} credits for this edit.`);
+            openUpgrade("You don't have enough credits for this. Top up to continue.");
             return;
           }
           void submit();

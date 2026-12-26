@@ -511,9 +511,6 @@ function TeamWorkspace() {
         setMessages((prev) => [...prev, result.message]);
       } else {
         await refreshMessages(team.id, projectId);
-        if (result.creditsCharged > 0) {
-          toast.message(`${result.creditsCharged.toFixed(5)} credits used`);
-        }
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not send.");
@@ -749,9 +746,6 @@ function TeamWorkspace() {
       });
       setText("");
       await refreshMessages(team.id, projectId);
-      if (result.creditsCharged > 0) {
-        toast.message(`${result.creditsCharged.toFixed(5)} credits used`);
-      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "AI could not reply.");
       if (team && projectId) await refreshMessages(team.id, projectId).catch(() => undefined);
@@ -851,7 +845,7 @@ function TeamWorkspace() {
             <div className="rounded-2xl border border-border/60 p-4">
               <h2 className="mb-1 text-sm font-semibold">Member messages</h2>
               <p className="text-xs text-muted-foreground">
-                Each message you send costs {memberMessagePrice.toLocaleString("en-US", { maximumFractionDigits: 10 })} credits from your personal balance. The AI team chat uses the team credit pool separately.
+                Member messages are paid from your personal balance. The AI team chat uses the team credit pool separately.
               </p>
             </div>
             <div className="rounded-2xl border border-border/60 p-4">
@@ -1089,9 +1083,9 @@ function TeamWorkspace() {
                         )}
                         {(() => {
                           const charged = m.credits ?? m.creditsCharged;
-                          return charged !== undefined && charged > 0 ? (
-                            <p className="mt-1 text-[10px] text-muted-foreground">{charged.toFixed(5)} credits</p>
-                          ) : null;
+                          // Charges are never shown to users.
+                          void charged;
+                          return null;
                         })()}
                       </div>
                     </div>
@@ -1126,8 +1120,7 @@ function TeamWorkspace() {
                     <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-card/60 px-3 py-2 text-sm">
                       <audio controls src={pendingVoice.url} className="h-8 min-w-0 flex-1" aria-label="Voice note preview" />
                       <span className="whitespace-nowrap text-xs text-muted-foreground">
-                        {formatSeconds(pendingVoice.seconds)} ·{" "}
-                        {calculateTeamMessagePrice({ attachments: [{ mimeType: "audio/webm", durationSec: pendingVoice.seconds }] }).toFixed(5)} credits
+                        {formatSeconds(pendingVoice.seconds)}
                       </span>
                       <Button size="sm" variant="ghost" disabled={busy} onClick={() => setPendingVoice(null)} title="Discard voice note">
                         <Trash2 className="size-4" />

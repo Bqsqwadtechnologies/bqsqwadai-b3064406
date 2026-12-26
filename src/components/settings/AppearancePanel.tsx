@@ -280,7 +280,7 @@ export function AppearancePanel() {
       });
       setTheme({ wallpaper: url });
       await refreshProfile();
-      toast.success(`Wallpaper saved and synced with Android. ${result.creditsCharged} credits used.`);
+      toast.success("Wallpaper saved and synced with Android.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Wallpaper upload failed.");
     } finally {

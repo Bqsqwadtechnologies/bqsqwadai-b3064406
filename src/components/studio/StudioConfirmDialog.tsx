@@ -51,10 +51,6 @@ export function StudioConfirmDialog({
             </div>
           )}
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Estimated cost</span>
-            <span className="font-semibold text-neon">{cost} credits</span>
-          </div>
-          <div className="flex justify-between">
             <span className="text-muted-foreground">Your balance</span>
             <span
               className={

@@ -31,7 +31,10 @@ export function OrgAssistant({
   idToken,
   locked,
   lockReason,
+  showCredits = false,
 }: {
+  /** Organization admins may see per-turn usage; everyone else never sees charges. */
+  showCredits?: boolean;
   orgId: string;
   workspaceId: string | null;
   idToken: () => Promise<string>;
@@ -133,7 +136,7 @@ export function OrgAssistant({
                 ))}
               </div>
             ) : null}
-            {turn.role === "assistant" && typeof turn.credits === "number" && turn.credits > 0 ? (
+            {showCredits && turn.role === "assistant" && typeof turn.credits === "number" && turn.credits > 0 ? (
               <p className="mt-1 text-[10px] text-muted-foreground">
                 {turn.credits.toFixed(4)} credits
               </p>
