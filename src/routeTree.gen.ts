@@ -106,6 +106,7 @@ import { Route as ApiPublicAppConfigRouteImport } from './routes/api/public/app-
 import { Route as ApiPublicBillingRenewRouteImport } from './routes/api/public/billing-renew'
 import { Route as ApiPublicBusinessChatRouteImport } from './routes/api/public/business-chat'
 import { Route as ApiPublicCatalogRouteImport } from './routes/api/public/catalog'
+import { Route as ApiPublicCodronGitHookRouteImport } from './routes/api/public/codron-git-hook'
 import { Route as ApiPublicCodronRunnerRouteImport } from './routes/api/public/codron-runner'
 import { Route as ApiPublicCreditReconcileRouteImport } from './routes/api/public/credit-reconcile'
 import { Route as ApiPublicDailyAlertsRouteImport } from './routes/api/public/daily-alerts'
@@ -621,6 +622,11 @@ const ApiPublicCatalogRoute = ApiPublicCatalogRouteImport.update({
   path: '/api/public/catalog',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCodronGitHookRoute = ApiPublicCodronGitHookRouteImport.update({
+  id: '/api/public/codron-git-hook',
+  path: '/api/public/codron-git-hook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCodronRunnerRoute = ApiPublicCodronRunnerRouteImport.update({
   id: '/api/public/codron-runner',
   path: '/api/public/codron-runner',
@@ -852,6 +858,7 @@ export interface FileRoutesByFullPath {
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/catalog': typeof ApiPublicCatalogRoute
+  '/api/public/codron-git-hook': typeof ApiPublicCodronGitHookRoute
   '/api/public/codron-runner': typeof ApiPublicCodronRunnerRoute
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
   '/api/public/daily-alerts': typeof ApiPublicDailyAlertsRoute
@@ -975,6 +982,7 @@ export interface FileRoutesByTo {
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/catalog': typeof ApiPublicCatalogRoute
+  '/api/public/codron-git-hook': typeof ApiPublicCodronGitHookRoute
   '/api/public/codron-runner': typeof ApiPublicCodronRunnerRoute
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
   '/api/public/daily-alerts': typeof ApiPublicDailyAlertsRoute
@@ -1100,6 +1108,7 @@ export interface FileRoutesById {
   '/api/public/billing-renew': typeof ApiPublicBillingRenewRoute
   '/api/public/business-chat': typeof ApiPublicBusinessChatRoute
   '/api/public/catalog': typeof ApiPublicCatalogRoute
+  '/api/public/codron-git-hook': typeof ApiPublicCodronGitHookRoute
   '/api/public/codron-runner': typeof ApiPublicCodronRunnerRoute
   '/api/public/credit-reconcile': typeof ApiPublicCreditReconcileRoute
   '/api/public/daily-alerts': typeof ApiPublicDailyAlertsRoute
@@ -1226,6 +1235,7 @@ export interface FileRouteTypes {
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/catalog'
+    | '/api/public/codron-git-hook'
     | '/api/public/codron-runner'
     | '/api/public/credit-reconcile'
     | '/api/public/daily-alerts'
@@ -1349,6 +1359,7 @@ export interface FileRouteTypes {
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/catalog'
+    | '/api/public/codron-git-hook'
     | '/api/public/codron-runner'
     | '/api/public/credit-reconcile'
     | '/api/public/daily-alerts'
@@ -1473,6 +1484,7 @@ export interface FileRouteTypes {
     | '/api/public/billing-renew'
     | '/api/public/business-chat'
     | '/api/public/catalog'
+    | '/api/public/codron-git-hook'
     | '/api/public/codron-runner'
     | '/api/public/credit-reconcile'
     | '/api/public/daily-alerts'
@@ -1593,6 +1605,7 @@ export interface RootRouteChildren {
   ApiPublicBillingRenewRoute: typeof ApiPublicBillingRenewRoute
   ApiPublicBusinessChatRoute: typeof ApiPublicBusinessChatRoute
   ApiPublicCatalogRoute: typeof ApiPublicCatalogRoute
+  ApiPublicCodronGitHookRoute: typeof ApiPublicCodronGitHookRoute
   ApiPublicCodronRunnerRoute: typeof ApiPublicCodronRunnerRoute
   ApiPublicCreditReconcileRoute: typeof ApiPublicCreditReconcileRoute
   ApiPublicDailyAlertsRoute: typeof ApiPublicDailyAlertsRoute
@@ -2301,6 +2314,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCatalogRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/codron-git-hook': {
+      id: '/api/public/codron-git-hook'
+      path: '/api/public/codron-git-hook'
+      fullPath: '/api/public/codron-git-hook'
+      preLoaderRoute: typeof ApiPublicCodronGitHookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/codron-runner': {
       id: '/api/public/codron-runner'
       path: '/api/public/codron-runner'
@@ -2611,6 +2631,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicBillingRenewRoute: ApiPublicBillingRenewRoute,
   ApiPublicBusinessChatRoute: ApiPublicBusinessChatRoute,
   ApiPublicCatalogRoute: ApiPublicCatalogRoute,
+  ApiPublicCodronGitHookRoute: ApiPublicCodronGitHookRoute,
   ApiPublicCodronRunnerRoute: ApiPublicCodronRunnerRoute,
   ApiPublicCreditReconcileRoute: ApiPublicCreditReconcileRoute,
   ApiPublicDailyAlertsRoute: ApiPublicDailyAlertsRoute,

@@ -118,6 +118,12 @@ export const CODRON_ACTION_PERMISSION: Record<string, CodronPermission> = {
   settings_set: "settings",
   github_import: "accounts",
   github_push: "accounts",
+  // Two-way Git sync: linking uses the owner's own account; syncing is for editors.
+  git_sync_get: "view",
+  git_sync_connect: "accounts",
+  git_sync_disconnect: "accounts",
+  git_sync_auto: "accounts",
+  git_sync_now: "edit",
   delete: "delete",
 };
 

@@ -965,7 +965,7 @@ function WorkspaceView({
     {
       id: "go-tools",
       group: "Go to",
-      label: "Tools (tests, lint, quality, GitHub)",
+      label: "Tools (tests, lint, quality, Git sync)",
       run: () => setTab("tools"),
     },
     { id: "go-publish", group: "Go to", label: "Publish", run: () => setTab("publish") },

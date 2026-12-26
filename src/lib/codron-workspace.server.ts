@@ -112,6 +112,11 @@ export async function listWorkspacesByIds(ids: string[]): Promise<CodronWorkspac
   return out.sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
 }
 
+/** Workspace record for its owner, without waking the machine. */
+export function getWorkspaceMeta(uid: string, id: string) {
+  return getOwned(uid, id);
+}
+
 async function getOwned(uid: string, id: string, allowTrashed = false): Promise<CodronWorkspace> {
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(id)) throw new Error("Workspace not found.");
   const ws = toWorkspace(await adminGetDoc(path(id)), id);

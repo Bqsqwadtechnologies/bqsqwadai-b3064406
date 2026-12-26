@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { GitSyncCard } from "./GitSyncCard";
 
 type Act = (payload: Record<string, unknown>) => Promise<Record<string, unknown>>;
 
@@ -309,6 +310,8 @@ export function ToolsPanel({ act, onChanged }: { act: Act; onChanged?: () => voi
           </pre>
         )}
       </Card>
+
+      <GitSyncCard act={act} onChanged={onChanged} />
 
       <Card
         icon={<Github className="h-4 w-4 text-primary" />}

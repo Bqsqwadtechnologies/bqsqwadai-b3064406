@@ -211,6 +211,9 @@ export const Route = createFileRoute("/api/codron/agent")({
         const planOnly = body.mode === "plan" && !autopilotOn && !isContinue;
         const allowPublish = body.publish === true || extrasLib.isPublishIntent(lastText);
         if (planOnly) await session.patchSession(workspaceId, uid, { planPending: true });
+        // Two-way Git sync: bring in anything pushed to the linked repository first.
+        const gitSync = await import("@/lib/codron-gitsync.server");
+        if (!planOnly) await gitSync.pullBeforeTask(uid, workspaceId);
         const extrasServer = await import("@/lib/codron-extras.server");
         const [projectSettings, secretList] = await Promise.all([
           extrasServer.readProjectSettings(uid, workspaceId).catch(() => null),
@@ -268,6 +271,8 @@ export const Route = createFileRoute("/api/codron/agent")({
           } finally {
             await session.releaseLease(workspaceId, owner);
           }
+          // Two-way Git sync: push what this task changed (never blocks or fails the task).
+          if (!planOnly) void gitSync.autoSyncAfterTask(uid, workspaceId);
         };
 
         const result = streamText({

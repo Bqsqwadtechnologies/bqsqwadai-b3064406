@@ -287,6 +287,11 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
           "discard_file",
           "keep_files",
           "keepalive",
+          "git_sync_get",
+          "git_sync_connect",
+          "git_sync_disconnect",
+          "git_sync_auto",
+          "git_sync_now",
         ]),
         path: z.string().max(500).optional(),
         content: z.string().max(1_000_000).optional(),
@@ -319,6 +324,12 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
         text: z.string().max(2000).optional(),
         commentId: z.string().max(40).optional(),
         resolved: z.boolean().optional(),
+        provider: z.enum(["github", "gitlab", "bitbucket", "git"]).optional(),
+        create: z.boolean().optional(),
+        private: z.boolean().optional(),
+        host: z.string().max(120).optional(),
+        bitbucketWorkspace: z.string().max(62).optional(),
+        auto: z.boolean().optional(),
       })
       .parse(d),
   )
@@ -351,6 +362,37 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
       if (data.action === "secret_set" || data.action === "secret_delete")
         audit("secret_changed", data.name ?? "");
       if (data.action === "settings_set") audit("settings_changed");
+      if (data.action === "git_sync_connect") audit("settings_changed", "linked a Git repository");
+      if (data.action === "git_sync_disconnect") audit("settings_changed", "unlinked the Git repository");
+      if (data.action.startsWith("git_sync_")) {
+        const gs = await import("./codron-gitsync.server");
+        switch (data.action) {
+          case "git_sync_get":
+            return { sync: gs.publicSync(await gs.readSync(data.workspaceId)) };
+          case "git_sync_connect": {
+            const meta = await ws.getWorkspaceMeta(uid, data.workspaceId).catch(() => null);
+            return {
+              sync: await gs.connectSync(uid, data.workspaceId, {
+                provider: data.provider ?? "github",
+                repo: data.repo,
+                create: data.create,
+                name: data.name,
+                private: data.private,
+                branch: data.branch,
+                host: data.host,
+                bitbucketWorkspace: data.bitbucketWorkspace,
+                workspaceName: meta?.name,
+              }),
+            };
+          }
+          case "git_sync_disconnect":
+            return { sync: await gs.disconnectSync(uid, data.workspaceId) };
+          case "git_sync_auto":
+            return { sync: await gs.setAuto(data.workspaceId, data.auto !== false) };
+          case "git_sync_now":
+            return { sync: await gs.syncNow(uid, data.workspaceId, "sync now") };
+        }
+      }
       switch (data.action) {
         case "stop":
           await ws.stopWorkspace(uid, data.workspaceId);

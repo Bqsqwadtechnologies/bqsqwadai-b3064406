@@ -1006,6 +1006,9 @@ export async function runBackgroundSegment(
       return { workspaceId, result: "out_of_credits" };
     }
     const requestId = `bg${Date.now().toString(36)}${crypto.randomUUID().slice(0, 6)}`;
+    // Two-way Git sync: bring in anything pushed to the linked repository first.
+    const gitSync = await import("@/lib/codron-gitsync.server");
+    await gitSync.pullBeforeTask(uid, workspaceId);
     const abort = new AbortController();
     // Tasks started by someone the owner shared with keep that person's limits and tools.
     let actorRole: import("@/lib/codron-access").CodronRole = "owner";
@@ -1087,6 +1090,8 @@ export async function runBackgroundSegment(
         })
         .catch(() => undefined);
     }
+    // Two-way Git sync: push this segment's work (never fails the task).
+    if (n > 0) void gitSync.autoSyncAfterTask(uid, workspaceId);
     return { workspaceId, result: ctx.stop.reason ?? "continued", steps: n };
   } catch (error) {
     await session

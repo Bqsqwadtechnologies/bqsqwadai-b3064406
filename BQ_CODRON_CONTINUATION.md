@@ -327,3 +327,10 @@ Free: notifications, rollback, search in files, autosave, retries, settings, sha
 - Website + app (pass 9): A32 comments on files and lines. Note: run the website tests with `npx vitest run --no-file-parallelism` in a busy sandbox — a few billing tests time out under full parallel load.
 - Website + app (pass 9): A50 workspace first-run tour (app-wide tour still open).
 - **Owner rule (26 Dec, pass 10): files are AI-only.** People can no longer edit, create or save files by hand, or type terminal commands. Only BQ-Codron changes files (through the chat), so every change is reviewable and versioned. Server refuses `write`, `run`, `background` for everyone (`personMayCallAction` in `codron-access.ts` + test; Android `core/CodronFilePolicy.kt` + `CodronFilePolicyTest`). Editors are read-only with a "Read-only · ask BQ-Codron in Chat" note; the Terminal tab shows the setup log and an "Ask BQ-Codron in Chat" button. This overrides A18 manual autosave and the editing parts of A20.
+
+## Two-way Git sync (26 Dec 2026) — DONE on website, Android card next
+- `src/lib/codron-gitsync.ts` (rules + sync script, tested against a real repo: push, pull, conflict branch), `codron-gitsync.server.ts` (link/create repo, webhook, sync, pending pulls), `routes/api/public/codron-git-hook.ts` (GitHub/GitLab/Bitbucket push webhook, HMAC or token checked).
+- Providers: GitHub, GitLab (incl. self-hosted host), Bitbucket (API token + Atlassian email), any other HTTPS Git host (username + token; no webhook, pulls when work starts).
+- Actions: `git_sync_get|connect|disconnect|auto|now`. Pull before each task, push after each task (interactive + background). Webhooks never wake a paused workspace.
+- Conflicts: workspace kept as-is and pushed to `bq-codron/conflict-<time>`; person told in plain words.
+- UI: website Tools tab → Git sync card (`components/codron/GitSyncCard.tsx`).
