@@ -237,8 +237,8 @@ Free: notifications, rollback, search in files, autosave, retries, settings, sha
 
 **A. BQ-Codron workspace**
 - ☐ A1 Visual edit: tap an element in the preview to change it
-- ✅ A2 Console panel with live preview output — web: Console tab (`components/codron/ConsolePanel.tsx`), live refresh every 4 s, follow/pause, action `console` (view) parses the newest `.codron-logs` file (`codron-diagnostics.ts`); agent tool `read_console`. App: Console tab (same action)
-- ✅ A3 Clickable build errors → file and line — TypeScript, ESLint, Ruff, Vite/esbuild, Python and Node stack lines become links that open the file at the line (Console + new Problems card in Tools, action `problems`, agent tool `check_problems`). App: same in Tools → Problems and Console
+- ✅ A2 Console panel with live preview output — website Console tab + Android Console tab (`ui/CodronDiagnosticsPanes.kt`), live refresh every 4 s with pause, action `console`; agent tool `read_console`
+- ✅ A3 Clickable build errors → file and line — TypeScript/ESLint/Ruff/Vite/Python/Node errors become links that open the Code tab at the line. Problems card (Tools) on both, action `problems`, agent tool `check_problems`
 - ✅ A4 Search results open at the exact line — web: CodeMirror jumps to, selects and highlights the line; app: search hit selects the line and focuses the editor (CodronEditorText + test)
 - ☐ A5 Real Lighthouse on the running preview
 - ☐ A6 Per-project database setup + generated client code
@@ -251,7 +251,7 @@ Free: notifications, rollback, search in files, autosave, retries, settings, sha
 - ☐ A13 "Update my site X" from Main Chat by name
 - ☐ A14 Phone notification opens the workspace on the right tab
 - ☐ A15 Idle auto-pause notice with Keep working
-- ✅ A16 Retry with backoff on workspace/preview start — `codron-retry.ts` (`withBackoff`, 3 tests) wraps sandbox start in `openWorkspace` and preview links; never retries billing/access errors
+- ✅ A16 Retry with backoff on workspace/preview start — website `codron-retry.ts` on sandbox start and preview links; Android `previewWithRetry` and console reads use `withRetry` on network drops only
 - ☐ A17 Android offline mode with queued messages
 - ✅ A18 Editor autosave (web + app) — web + app: saves 1.5 s after typing stops (editors and up), with a 'Saving… / All changes saved' status; viewers get a read-only editor
 - ☐ A19 Usage events, no personal data (create, run, publish, errors)
@@ -259,7 +259,7 @@ Free: notifications, rollback, search in files, autosave, retries, settings, sha
 - ☐ A21 Android command search sheet
 - ☐ A22 "Open in BQ-Codron" and "Publish" buttons on Main Chat code answers
 - ☐ A23 Screenshot/design → components (`image_to_code`)
-- ✅ A24 Review changes per file: keep or undo — Changes tab is now a per-file list with diff, Open, Keep (commits that file) and Undo (saves a version first, confirm dialog). Actions `keep_files`, `discard_file` (edit). Activity entry `file_undone`. App: same in the Changes tab
+- ✅ A24 Review changes per file: keep or undo — Changes tab on both: per-file diff, Open, Keep, Undo (version saved first, confirm). Actions `keep_files`, `discard_file`; Android helper `core/CodronDiagnostics.kt` (+4 tests)
 - ☐ A25 Branches
 - ☐ A26 Task queue
 - ☐ A27 Scheduled tasks screen
@@ -315,5 +315,5 @@ Free: notifications, rollback, search in files, autosave, retries, settings, sha
 - Website + app: A4 exact-line search, A18 autosave, read-only editor for viewers.
 - Website: A39 add-credits banner in Main Chat; Animation Studio / video generation removed from user-facing pages.
 - Prices: `screenshot_preview` = **0.1 credits per device snapshot** is now live in `codron-pricing.ts` (editable in Admin → BQ-Codron pricing, charged only after a snapshot succeeds). Other prices in the table above are still suggestions — add each one only when the feature it charges for exists.
-- **Next:** A5 (Problems panel from lint/typecheck), A20 (full-text search in chat history), A38 Android broadcast gate check, then the F-sections in order. Push after every item.
-- Website (pass 3): A2 Console tab, A3 clickable errors + Problems card, A16 retry with backoff, A24 per-file Keep/Undo. New file `src/lib/codron-diagnostics.ts` (10 tests). Android parity pushed in the matching app commit.
+- **Next:** A20 (full-text search in chat history), A38 Android broadcast gate check, then the F-sections in order. Push after every item.
+- Website (pass 3): A2 Console tab, A3 clickable errors + Problems card, A16 retry with backoff, A24 per-file Keep/Undo. New file `src/lib/codron-diagnostics.ts` (10 tests). Android parity: Console tab, Problems card, per-file Changes review (same actions).
