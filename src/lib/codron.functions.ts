@@ -10,8 +10,12 @@ const token = z.string().min(20);
 const wsId = z.string().regex(/^[A-Za-z0-9_-]{6,64}$/);
 
 async function uidFrom(idToken: string) {
+  return (await userFrom(idToken)).uid;
+}
+
+async function userFrom(idToken: string) {
   const { verifyIdToken } = await import("./firebase-admin.server");
-  return (await verifyIdToken(idToken)).uid;
+  return verifyIdToken(idToken);
 }
 
 function friendly(error: unknown): never {
@@ -49,9 +53,30 @@ export const codronGetPricing = createServerFn({ method: "POST" }).handler(async
 export const codronListWorkspaces = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ idToken: token }).parse(d))
   .handler(async ({ data }) => {
-    const uid = await uidFrom(data.idToken);
-    const { listWorkspaces } = await import("./codron-workspace.server");
-    return listWorkspaces(uid).catch(friendly);
+    const user = await userFrom(data.idToken);
+    const { listWorkspaces, listWorkspacesByIds } = await import("./codron-workspace.server");
+    const access = await import("./codron-access.server");
+    try {
+      const owned = (await listWorkspaces(user.uid)).map((w) => ({
+        ...w,
+        role: "owner" as import("./codron-access").CodronRole,
+        sharedVia: "" as "" | "person" | "team",
+        teamName: "",
+      }));
+      // Workspaces other people shared with you, directly or through one of your teams.
+      const sharedIds = await access.listSharedWorkspaceIds(user).catch(() => new Map());
+      const shared = (
+        await listWorkspacesByIds(
+          [...sharedIds.keys()].filter((id) => !owned.some((o) => o.id === id)),
+        )
+      ).map((w) => {
+        const a = sharedIds.get(w.id)!;
+        return { ...w, role: a.role, sharedVia: a.via, teamName: a.teamName ?? "" };
+      });
+      return [...owned, ...shared];
+    } catch (error) {
+      friendly(error);
+    }
   });
 
 export const codronCreateWorkspace = createServerFn({ method: "POST" })
@@ -132,16 +157,36 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    const uid = await uidFrom(data.idToken);
+    const user = await userFrom(data.idToken);
     const ws = await import("./codron-workspace.server");
     const dt = await import("./daytona.server");
     try {
+      // Shared workspaces: check the caller's role for this action, then work as
+      // the owner (owner's files, secrets and credits). Owners pass straight through.
+      const accessLib = await import("./codron-access.server");
+      const { permissionForAction } = await import("./codron-access");
+      const access = await accessLib.requireWorkspaceAccess(
+        user,
+        data.workspaceId,
+        permissionForAction(data.action),
+      );
+      const uid = access.ownerUid;
+      const audit = (kind: import("./codron-access").CodronActivityKind, detail = "") =>
+        void accessLib.logActivity(data.workspaceId, user, kind, detail).catch(() => undefined);
+      if (data.action === "publish") audit("published");
+      if (data.action === "unpublish") audit("unpublished");
+      if (data.action === "restore")
+        audit("restored", data.version ? `to version ${data.version}` : "");
+      if (data.action === "secret_set" || data.action === "secret_delete")
+        audit("secret_changed", data.name ?? "");
+      if (data.action === "settings_set") audit("settings_changed");
       switch (data.action) {
         case "stop":
           await ws.stopWorkspace(uid, data.workspaceId);
           return { ok: true };
         case "delete":
           await ws.deleteWorkspace(uid, data.workspaceId);
+          await accessLib.removeAllAccess(data.workspaceId).catch(() => undefined);
           return { ok: true };
         case "preview":
           return { url: await ws.createPreview(uid, data.workspaceId, data.port ?? 5173) };
@@ -347,11 +392,13 @@ export const codronSession = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data }) => {
-    const uid = await uidFrom(data.idToken);
-    const ws = await import("./codron-workspace.server");
+    const user = await userFrom(data.idToken);
     const s = await import("./codron-session.server");
     try {
-      await ws.assertOwned(uid, data.workspaceId);
+      const accessLib = await import("./codron-access.server");
+      const needs = data.action === "get" || data.action === "heartbeat" ? "view" : "chat";
+      const access = await accessLib.requireWorkspaceAccess(user, data.workspaceId, needs);
+      const uid = access.ownerUid;
       if (data.action === "heartbeat") await s.touchClient(data.workspaceId, uid);
       if (data.action === "stop")
         await s.patchSession(data.workspaceId, uid, {
@@ -486,6 +533,100 @@ export const adminCodronFastStart = createServerFn({ method: "POST" })
           items: await rt.setFastStartEnabled(data.template ?? "", data.action === "enable"),
         };
       return { items: await rt.fastStartStatus() };
+    } catch (error) {
+      friendly(error);
+    }
+  });
+
+/**
+ * Sharing for a BQ-Codron workspace (website and app): people with roles,
+ * teams, monthly limits, leaving, and the activity feed. Sharing is free.
+ */
+export const codronSharing = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        idToken: token,
+        workspaceId: wsId.optional(),
+        action: z.enum([
+          "people",
+          "add_person",
+          "update_person",
+          "remove_person",
+          "leave",
+          "add_team",
+          "update_team",
+          "remove_team",
+          "activity",
+          "my_teams",
+          "access",
+        ]),
+        email: z.string().max(254).optional(),
+        key: z.string().max(128).optional(),
+        teamId: z.string().max(80).optional(),
+        role: z.enum(["admin", "editor", "viewer"]).optional(),
+        spendLimit: z.number().min(0).max(1_000_000).nullable().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const user = await userFrom(data.idToken);
+    const a = await import("./codron-access.server");
+    const { rolePermissions } = await import("./codron-access");
+    try {
+      if (data.action === "my_teams") {
+        // Teams you can share with: you are their owner, admin or moderator.
+        const { listMyTeams } = await import("./teams.server");
+        const teams = await listMyTeams(user);
+        return {
+          teams: teams
+            .filter(
+              (t) =>
+                t.myStatus === "active" &&
+                ["owner", "admin", "moderator"].includes(String(t.myRole)),
+            )
+            .map((t) => ({
+              id: t.id,
+              name: t.name,
+              username: t.username,
+              memberCount: t.memberCount,
+            })),
+        };
+      }
+      const id = data.workspaceId;
+      if (!id) throw new Error("Workspace not found.");
+      switch (data.action) {
+        case "access": {
+          const r = await a.resolveRole(user, id);
+          if (!r) throw new Error("Workspace not found.");
+          return { role: r.role, via: r.via, permissions: rolePermissions(r.role) };
+        }
+        case "people":
+          return await a.listPeople(user, id);
+        case "add_person":
+          return await a.addPerson(user, id, {
+            email: data.email ?? "",
+            role: data.role ?? "editor",
+            spendLimit: data.spendLimit,
+          });
+        case "update_person":
+          return await a.updatePerson(user, id, data.key ?? "", {
+            role: data.role,
+            spendLimit: data.spendLimit,
+          });
+        case "remove_person":
+          return await a.removePerson(user, id, data.key ?? "");
+        case "leave":
+          return await a.removePerson(user, id, user.uid);
+        case "add_team":
+          return await a.addTeam(user, id, data.teamId ?? "", data.role ?? "editor");
+        case "update_team":
+          return await a.updateTeam(user, id, data.teamId ?? "", data.role ?? "editor");
+        case "remove_team":
+          return await a.removeTeam(user, id, data.teamId ?? "");
+        case "activity":
+          return { activity: await a.listActivity(user, id) };
+      }
     } catch (error) {
       friendly(error);
     }

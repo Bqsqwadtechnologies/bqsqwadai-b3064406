@@ -162,3 +162,21 @@ Website commits `c8146959e0`, `1b6652ce24`, `ad4940734e`; app branch `codron-cha
 28. ☐ Idle auto-pause notice and retry with backoff on sandbox start
 29. ☐ Offline handling and editor autosave on Android
 30. ☐ Usage analytics events (no personal data) for create, run, publish and errors
+
+---
+
+## Workspace sharing, roles and team access (added December 2026)
+
+- **Roles:** Owner, Admin, Editor, Viewer (`src/lib/codron-access.ts`, shared rules with tests in `codron-access.test.ts`).
+  - Viewer: open files, preview, changes, versions and the published link. Can't give tasks or change anything.
+  - Editor: give BQ-Codron tasks, edit files, run commands, publish.
+  - Admin: also manages people, teams, secrets and settings. Only the owner can add, change or remove admins and can delete the workspace.
+  - Every workspace action maps to a permission in `CODRON_ACTION_PERMISSION`. A new action without an entry needs the owner (fails closed).
+- **Server:** `src/lib/codron-access.server.ts` resolves the caller's role on every call (`requireWorkspaceAccess`), then works as the owner: owner's files, secrets and credits. Collections: `codronWorkspaceMembers`, `codronWorkspaceTeams`, `codronActivity` (server-only, rules deny clients).
+- **People:** add by email. A person with an account gets access at once and a notification linking to `/codron?ws=<id>`; otherwise an invite waits and is claimed when they sign in with that verified email. Up to 50 people and 10 teams per workspace.
+- **Monthly limits:** an optional credit limit per person. Work refuses to start once it is used; a running task stops right after the step that reaches it. Usage is shown to managers.
+- **Teams:** an owner/admin/moderator of a team can share a workspace with it. Every active team member gets the team's workspace role (team viewers stay viewers).
+- **Team AI:** in a team chat, the AI (`@ai`, `@codron`) gets tools from `src/lib/codron-team.server.ts`: list the team's workspaces, check progress, and start a task (Autopilot, default 2 hours) in a workspace where the asking member is Editor or above. Charged to the workspace owner like any BQ-Codron work, within the member's limit. The runner skips the "continue" nudge when a new task is waiting, and stops a task if its starter lost access.
+- **Owner-only tools:** connected-account tools (GitHub etc.) are removed from the agent for Editors.
+- **API:** `codronSharing` server function and native op `sharing` (actions: `people`, `activity`, `my_teams`, `add_person`, `update_person`, `remove_person`, `leave`, `add_team`, `update_team`, `remove_team`). `codronListWorkspaces` now returns `role`, `sharedVia` and `teamName` too.
+- **Web UI:** Share button in every workspace (`src/components/codron/SharePanel.tsx`) with People, Teams and Activity tabs; role badges on shared workspace cards; buttons hidden by role; viewers see a notice instead of the chat box.

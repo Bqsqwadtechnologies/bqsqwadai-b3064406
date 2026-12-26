@@ -37,7 +37,12 @@ export const CODRON_AUTOPILOT_CONTINUE =
   "[autopilot] Continue the task. Re-read .codron/TASK.md for the plan and progress, then carry out the next steps. Call finish_task when everything is done and verified.";
 
 export type CodronAgentContext = {
+  /** Workspace owner: pays for the work and owns the files, secrets and accounts. */
   uid: string;
+  /** Person who started this work (owner, a member or a team member); defaults to uid. */
+  actorUid?: string;
+  /** Actor's role on the workspace; owner when not set. */
+  actorRole?: import("@/lib/codron-access").CodronRole;
   workspaceId: string;
   requestId: string;
   pricing: CodronPricingConfig;
@@ -222,6 +227,23 @@ export async function billStep(ctx: CodronAgentContext, step: unknown, n: number
     return 0;
   }
   ctx.lastStepCredits = credits;
+  if (ctx.actorUid && ctx.actorUid !== ctx.uid && credits > 0) {
+    // Work started by someone the owner shared with counts towards their monthly limit.
+    const access = await import("@/lib/codron-access.server");
+    const over = await access
+      .recordMemberUsage(ctx.workspaceId, ctx.actorUid, credits)
+      .catch(() => false);
+    if (over) {
+      halt(ctx, "budget_reached");
+      await session
+        .patchSession(ctx.workspaceId, ctx.uid, {
+          status: "budget_reached",
+          statusLine: "Paused: your monthly limit for this workspace was reached.",
+        })
+        .catch(() => undefined);
+      return credits;
+    }
+  }
   const totals = await session.addTaskCredits(ctx.workspaceId, credits).catch(() => null);
   const s = await session.readSession(ctx.uid, ctx.workspaceId).catch(() => null);
   if (s && session.CODRON_HALT_STATUSES.has(s.status)) {
@@ -271,7 +293,22 @@ export async function modelMessages(messages: UIMessage[], tools: ToolSet) {
   });
 }
 
+/**
+ * Tools for one agent run. People who share a workspace get every coding tool,
+ * but only owners and admins get the tools that use the owner's connected
+ * accounts (GitHub and other services).
+ */
 export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet> {
+  const all = await buildAllCodronTools(ctx);
+  const role = ctx.actorRole ?? "owner";
+  if (role === "owner" || role === "admin") return all;
+  const { CODRON_OWNER_ONLY_TOOLS } = await import("@/lib/codron-access");
+  const filtered: ToolSet = { ...all };
+  for (const name of CODRON_OWNER_ONLY_TOOLS) delete filtered[name];
+  return filtered;
+}
+
+async function buildAllCodronTools(ctx: CodronAgentContext): Promise<ToolSet> {
   const wsLib = await import("@/lib/codron-workspace.server");
   const dt = await import("@/lib/daytona.server");
   const session = await import("@/lib/codron-session.server");
@@ -902,8 +939,25 @@ export async function runBackgroundSegment(
     }
     const requestId = `bg${Date.now().toString(36)}${crypto.randomUUID().slice(0, 6)}`;
     const abort = new AbortController();
+    // Tasks started by someone the owner shared with keep that person's limits and tools.
+    let actorRole: import("@/lib/codron-access").CodronRole = "owner";
+    if (s.startedBy && s.startedBy !== uid) {
+      const access = await import("@/lib/codron-access.server");
+      const r = await access.resolveRole({ uid: s.startedBy }, workspaceId).catch(() => null);
+      if (!r || !(await import("@/lib/codron-access")).roleCan(r.role, "chat")) {
+        await session.patchSession(workspaceId, uid, {
+          status: "stopped",
+          autopilot: false,
+          statusLine: "Stopped: the person who started this task no longer has access.",
+        });
+        return { workspaceId, result: "stopped" };
+      }
+      actorRole = r.role;
+    }
     const ctx: CodronAgentContext = {
       uid,
+      actorUid: s.startedBy || uid,
+      actorRole,
       workspaceId,
       requestId,
       pricing,
@@ -912,12 +966,15 @@ export async function runBackgroundSegment(
       deadline: s.deadline || undefined,
     };
     const tools = await buildCodronTools(ctx);
+    // A task handed in from a team chat waits as the last user message: start on it directly.
+    const lastStored = s.messages[s.messages.length - 1];
+    const waitingTask = lastStored?.role === "user";
     const continueMsg: UIMessage = {
       id: crypto.randomUUID(),
       role: "user",
       parts: [{ type: "text", text: CODRON_AUTOPILOT_CONTINUE }],
     };
-    const history = [...s.messages, continueMsg];
+    const history = waitingTask ? [...s.messages] : [...s.messages, continueMsg];
     const { model } = getMainChatModel("normal", {
       modelId: "gpt-5.6-luna",
       useDedicatedKey: true,
@@ -947,7 +1004,7 @@ export async function runBackgroundSegment(
     const reply = stepsToUiMessage(result.steps as never);
     const after = await session.readSession(uid, workspaceId);
     await session.patchSession(workspaceId, uid, {
-      messages: [...after.messages, continueMsg, reply],
+      messages: waitingTask ? [...after.messages, reply] : [...after.messages, continueMsg, reply],
       segments: after.segments + 1,
     });
     return { workspaceId, result: ctx.stop.reason ?? "continued", steps: n };

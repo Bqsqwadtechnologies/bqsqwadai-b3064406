@@ -49,10 +49,10 @@ export const Route = createFileRoute("/api/codron/agent")({
             error: "SIGN_IN_REQUIRED",
             message: "Please sign in to use BQ-Codron.",
           });
-        let uid: string;
+        let actor: import("@/lib/firebase-admin.server").VerifiedUser;
         try {
           const { verifyIdToken } = await import("@/lib/firebase-admin.server");
-          uid = (await verifyIdToken(idToken)).uid;
+          actor = await verifyIdToken(idToken);
         } catch {
           return json(401, {
             error: "SESSION_INVALID",
@@ -76,6 +76,20 @@ export const Route = createFileRoute("/api/codron/agent")({
         const { getMainChatModel } = await import("@/lib/main-chat.server");
         const { CODRON_AGENT_SYSTEM } = await import("@/lib/codron-agent-prompt");
 
+        // Shared workspaces: the caller needs a role that can chat; the work then
+        // runs as the owner (owner's files and credits), within the caller's monthly limit.
+        const accessLib = await import("@/lib/codron-access.server");
+        let access: import("@/lib/codron-access.server").CodronAccess;
+        try {
+          access = await accessLib.requireWorkspaceAccess(actor, workspaceId, "chat");
+          await accessLib.assertWithinLimit(workspaceId, actor.uid, access.ownerUid);
+        } catch (error) {
+          const { friendlyCodronMessage } = await import("@/lib/codron-errors");
+          return json(403, { error: "no_access", message: friendlyCodronMessage(error) });
+        }
+        const uid = access.ownerUid;
+        const shared = actor.uid !== uid;
+
         // Opening the workspace verifies ownership and prepays compute time.
         try {
           await wsLib.openWorkspace(uid, workspaceId);
@@ -96,7 +110,9 @@ export const Route = createFileRoute("/api/codron/agent")({
         if (Number(balance.total ?? 0) < 2) {
           return json(402, {
             error: "INSUFFICIENT_CREDITS",
-            message: "You need at least 2 credits to run BQ-Codron. Top up to continue.",
+            message: shared
+              ? "The workspace owner is out of credits. Ask them to top up to continue."
+              : "You need at least 2 credits to run BQ-Codron. Top up to continue.",
           });
         }
 
@@ -150,6 +166,9 @@ export const Route = createFileRoute("/api/codron/agent")({
             segments: 0,
             steps: 0,
             goal: lastText.slice(0, 500),
+            // The background runner keeps this person's role and monthly limit.
+            startedBy: actor.uid,
+            startedByName: (actor.name || actor.email || "").slice(0, 80),
           });
         } else if (ap && ap.enabled === false && !isContinue) {
           Object.assign(patch, { autopilot: false });
@@ -203,8 +222,19 @@ export const Route = createFileRoute("/api/codron/agent")({
               secretList.map((x) => x.name),
             )
           : "";
+        if (shared && !isContinue)
+          void accessLib
+            .logActivity(
+              workspaceId,
+              actor,
+              "task_started",
+              lastText ? `: “${lastText.slice(0, 80)}”` : "",
+            )
+            .catch(() => undefined);
         const ctx: import("@/lib/codron-agent.server").CodronAgentContext = {
           uid,
+          actorUid: actor.uid,
+          actorRole: access.role,
           workspaceId,
           requestId,
           pricing,

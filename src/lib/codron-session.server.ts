@@ -45,6 +45,9 @@ export type CodronSession = {
   suggestions: string[];
   /** Plan mode: the last reply is a plan waiting for the user to press Build. */
   planPending: boolean;
+  /** Who started the current task (owner, a shared member, or a team via its AI). */
+  startedBy: string;
+  startedByName: string;
   leaseOwner: string;
   leaseUntil: string;
   heartbeatAt: string;
@@ -120,6 +123,8 @@ function toSession(
       ? (r.suggestions as unknown[]).map(String).slice(0, 4)
       : [],
     planPending: r.planPending === true,
+    startedBy: String(r.startedBy ?? ""),
+    startedByName: String(r.startedByName ?? ""),
     leaseOwner: String(r.leaseOwner ?? ""),
     leaseUntil: String(r.leaseUntil ?? ""),
     heartbeatAt: String(r.heartbeatAt ?? ""),

@@ -6,7 +6,7 @@
  * e.g. via the "Ask AI" control or an @ai / @bq mention.
  * Credits are taken only from the team pool for actual AI work.
  */
-import { generateText } from "ai";
+import { generateText, stepCountIs } from "ai";
 import type { TeamMessage } from "@/lib/teams";
 import { adminDeleteDoc, type VerifiedUser } from "@/lib/firebase-admin.server";
 import { getMainChatModel } from "@/lib/main-chat.server";
@@ -82,27 +82,28 @@ export async function runTeamAiTurn(input: {
   const targetModelId = isCodron ? "gpt-5.6-luna" : "gpt-6-luna";
   const aiDisplayName = isCodron ? "BQ-Codron" : "BQ Sqwad AI";
 
-  if ((input.billingSource ?? "team") === "team") try {
-    await ensureTeamHasCredits(teamId);
-  } catch (error) {
-    if (input.storeUserMessage !== false) {
-      await postMessage(user, teamId, projectId, { text });
+  if ((input.billingSource ?? "team") === "team")
+    try {
+      await ensureTeamHasCredits(teamId);
+    } catch (error) {
+      if (input.storeUserMessage !== false) {
+        await postMessage(user, teamId, projectId, { text });
+      }
+      const message =
+        error instanceof Error
+          ? error.message
+          : "This team has no credits. Ask an admin or moderator to top up credits, or continue in your personal chat.";
+      await postAiMessage(teamId, projectId, { text: message, authorName: aiDisplayName });
+      const admins = (await listMembers(teamId)).filter(
+        (m) => m.role === "owner" || m.role === "admin" || m.role === "moderator",
+      );
+      void notifyTeamLowCredits(
+        admins.map((a) => a.uid),
+        team.name,
+        team.username,
+      );
+      throw error;
     }
-    const message =
-      error instanceof Error
-        ? error.message
-        : "This team has no credits. Ask an admin or moderator to top up credits, or continue in your personal chat.";
-    await postAiMessage(teamId, projectId, { text: message, authorName: aiDisplayName });
-    const admins = (await listMembers(teamId)).filter(
-      (m) => m.role === "owner" || m.role === "admin" || m.role === "moderator",
-    );
-    void notifyTeamLowCredits(
-      admins.map((a) => a.uid),
-      team.name,
-      team.username,
-    );
-    throw error;
-  }
 
   if (input.storeUserMessage !== false) {
     await postMessage(user, teamId, projectId, { text });
@@ -122,9 +123,7 @@ export async function runTeamAiTurn(input: {
     .map((m) => `- ${m.title}: ${m.text.slice(0, 400)}`)
     .join("\n");
 
-  const history = recent
-    .map((m) => `${m.authorName}: ${m.text.slice(0, 800)}`)
-    .join("\n");
+  const history = recent.map((m) => `${m.authorName}: ${m.text.slice(0, 800)}`).join("\n");
 
   const system = isCodron
     ? [
@@ -148,19 +147,30 @@ export async function runTeamAiTurn(input: {
         .filter(Boolean)
         .join("\n");
 
+  // The team AI can work in BQ-Codron workspaces shared with this team.
+  const codronTeam = await import("@/lib/codron-team.server")
+    .then((m) =>
+      m.teamCodronTools({ user, teamId, teamName: team.name, memberName: member.displayName }),
+    )
+    .catch(() => null);
+
   const { model, getUsageTarget } = getMainChatModel("normal", { modelId: targetModelId });
   const result = await generateText({
     model,
-    system,
+    system: codronTeam ? `${system}\n${codronTeam.note}` : system,
     prompt: `Recent team chat:\n${history}\n\n${member.displayName} asks ${aiDisplayName}:\n${text}`,
+    ...(codronTeam ? { tools: codronTeam.tools, stopWhen: stepCountIs(4) } : {}),
   });
 
-  const usage = result.usage as {
-    inputTokens?: number;
-    outputTokens?: number;
-    promptTokens?: number;
-    completionTokens?: number;
-  } | undefined;
+  // Bill every step (tool calls add steps), not only the last one.
+  const usage = (result.totalUsage ?? result.usage) as
+    | {
+        inputTokens?: number;
+        outputTokens?: number;
+        promptTokens?: number;
+        completionTokens?: number;
+      }
+    | undefined;
   const inputTokens = Number(usage?.inputTokens ?? usage?.promptTokens ?? 0) || 0;
   const outputTokens = Number(usage?.outputTokens ?? usage?.completionTokens ?? 0) || 0;
 

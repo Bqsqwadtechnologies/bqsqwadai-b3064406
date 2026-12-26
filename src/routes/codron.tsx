@@ -85,7 +85,7 @@ import { PublishPanel } from "@/components/codron/PublishPanel";
 import { VersionsPanel } from "@/components/codron/VersionsPanel";
 import { ToolsPanel } from "@/components/codron/ToolsPanel";
 import { CommandPalette, type PaletteAction } from "@/components/codron/CommandPalette";
-import { History as HistoryIcon, Wrench } from "lucide-react";
+import { History as HistoryIcon, Users, Wrench } from "lucide-react";
 import type { FileUIPart, UIMessage } from "ai";
 import {
   ActivityGroup,
@@ -102,6 +102,8 @@ import {
   starterSuggestions,
 } from "@/lib/codron-extras";
 import { BqLoader } from "@/components/BqLoader";
+import { SharePanel } from "@/components/codron/SharePanel";
+import { CODRON_ROLE_LABEL, roleCan, type CodronRole } from "@/lib/codron-access";
 
 export const Route = createFileRoute("/codron")({
   head: () => ({
@@ -162,6 +164,17 @@ function CodronPage() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+  // Links from notifications open a workspace directly: /codron?ws=<id>
+  const deepRef = useRef(false);
+  useEffect(() => {
+    if (loading || deepRef.current || typeof window === "undefined") return;
+    const id = new URLSearchParams(window.location.search).get("ws");
+    if (!id) return;
+    deepRef.current = true;
+    const ws = workspaces.find((w) => w.id === id);
+    if (ws) setActive(ws);
+    else toast.error("That workspace isn't available to you.");
+  }, [loading, workspaces]);
   // A message sent with the BQ-Codron model in Main Chat: start working right away,
   // in this chat's workspace or in a new one. Other hand-offs ask first.
   const [autoStarting, setAutoStarting] = useState(false);
@@ -307,6 +320,11 @@ function CodronPage() {
               </Button>
             </div>
           )}
+          {workspaces.some((w) => (w.role ?? "owner") !== "owner") && (
+            <div className="col-span-full -mb-1 mt-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Your workspaces and workspaces shared with you
+            </div>
+          )}
           {workspaces.map((ws) => (
             <button
               key={ws.id}
@@ -318,10 +336,29 @@ function CodronPage() {
                   <Folder className="h-4 w-4 text-primary" />
                   {ws.name}
                 </div>
-                <Badge variant={ws.status === "ready" ? "default" : "secondary"}>
-                  {ws.status === "ready" ? "Active" : ws.status === "stopped" ? "Stopped" : "Error"}
-                </Badge>
+                <div className="flex shrink-0 items-center gap-1">
+                  {(ws.role ?? "owner") !== "owner" && (
+                    <Badge variant="outline" className="gap-1">
+                      <Users className="h-3 w-3" />
+                      {CODRON_ROLE_LABEL[ws.role as CodronRole]}
+                    </Badge>
+                  )}
+                  <Badge variant={ws.status === "ready" ? "default" : "secondary"}>
+                    {ws.status === "ready"
+                      ? "Active"
+                      : ws.status === "stopped"
+                        ? "Stopped"
+                        : "Error"}
+                  </Badge>
+                </div>
               </div>
+              {(ws.role ?? "owner") !== "owner" && (
+                <div className="mt-2 text-xs text-primary">
+                  {ws.sharedVia === "team" && ws.teamName
+                    ? `Shared with your team ${ws.teamName}`
+                    : "Shared with you"}
+                </div>
+              )}
               <div className="mt-3 text-xs text-muted-foreground">
                 {pricing?.templates.find((t) => t.id === ws.template)?.label ?? ws.template} ·{" "}
                 {ws.size}
@@ -462,6 +499,9 @@ function WorkspaceView({
   initialPrompt?: string | null;
   onInitialPromptSent?: () => void;
 }) {
+  const role: CodronRole = (ws.role as CodronRole | undefined) ?? "owner";
+  const can = (p: Parameters<typeof roleCan>[1]) => roleCan(role, p);
+  const [shareOpen, setShareOpen] = useState(false);
   const [tab, setTab] = useState("agent");
   const [entries, setEntries] = useState<Entry[]>([]);
   const [treeBusy, setTreeBusy] = useState(false);
@@ -727,6 +767,11 @@ function WorkspaceView({
         <div className="flex min-w-0 items-center gap-2 font-semibold">
           <Code2 className="h-4 w-4 text-primary" />
           <span className="truncate">{ws.name}</span>
+          {role !== "owner" && (
+            <Badge variant="outline" className="hidden sm:inline-flex">
+              {CODRON_ROLE_LABEL[role]}
+            </Badge>
+          )}
         </div>
         <div className="ml-auto flex items-center gap-1">
           <CommandPalette
@@ -751,41 +796,60 @@ function WorkspaceView({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setSettingsOpen(true)}
-            title="Secrets and project settings"
+            onClick={() => setShareOpen(true)}
+            title="Share this workspace with people and teams"
           >
-            <Settings2 className="h-3.5 w-3.5" />
-            <span className="ml-1 hidden sm:inline">Settings</span>
+            <Users className="h-3.5 w-3.5" />
+            <span className="ml-1 hidden sm:inline">Share</span>
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setAccountsOpen(true)}
-            title="Your connected accounts"
-          >
-            <KeyRound className="h-3.5 w-3.5" />
-            <span className="ml-1 hidden sm:inline">Accounts</span>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={stop}
-            title="Pause the workspace to stop running time"
-          >
-            <Square className="mr-1 h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Pause</span>
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => setTab("publish")}
-            title="Put your project live on the web"
-          >
-            <Rocket className="mr-1 h-3.5 w-3.5" />
-            Publish
-          </Button>
-          <Button variant="outline" size="sm" onClick={remove} aria-label="Delete workspace">
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
+          {can("settings") && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setSettingsOpen(true)}
+              title="Secrets and project settings"
+            >
+              <Settings2 className="h-3.5 w-3.5" />
+              <span className="ml-1 hidden sm:inline">Settings</span>
+            </Button>
+          )}
+          {role === "owner" && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setAccountsOpen(true)}
+              title="Your connected accounts"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              <span className="ml-1 hidden sm:inline">Accounts</span>
+            </Button>
+          )}
+          {can("run") && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={stop}
+              title="Pause the workspace to stop running time"
+            >
+              <Square className="mr-1 h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Pause</span>
+            </Button>
+          )}
+          {can("publish") && (
+            <Button
+              size="sm"
+              onClick={() => setTab("publish")}
+              title="Put your project live on the web"
+            >
+              <Rocket className="mr-1 h-3.5 w-3.5" />
+              Publish
+            </Button>
+          )}
+          {can("delete") && (
+            <Button variant="outline" size="sm" onClick={remove} aria-label="Delete workspace">
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          )}
         </div>
       </header>
 
@@ -875,6 +939,7 @@ function WorkspaceView({
                 pricing={pricing}
                 template={ws.template}
                 onOpenPublish={() => setTab("publish")}
+                readOnly={!can("chat")}
               />
             </TabsContent>
 
@@ -1077,6 +1142,13 @@ function WorkspaceView({
               className="flex min-h-0 flex-1 flex-col overflow-auto px-3 pb-3"
             >
               <PublishPanel act={act} />
+              <SharePanel
+                open={shareOpen}
+                onOpenChange={setShareOpen}
+                workspaceId={ws.id}
+                workspaceName={ws.name}
+                onLeft={onBack}
+              />
               <ProjectSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} act={act} />
             </TabsContent>
 
@@ -1226,6 +1298,7 @@ function AgentPanel({
   onInitialPromptSent,
   template,
   onOpenPublish,
+  readOnly,
 }: {
   workspaceId: string;
   onFilesChanged: () => void;
@@ -1234,6 +1307,7 @@ function AgentPanel({
   onInitialPromptSent?: () => void;
   template?: string;
   onOpenPublish?: () => void;
+  readOnly?: boolean;
 }) {
   const initialRef = useRef(initialPrompt ?? null);
   const [mode, setMode] = useState<ComposerMode>("build");
@@ -1690,59 +1764,65 @@ function AgentPanel({
         <ConversationScrollButton />
       </Conversation>
       <div className="mx-auto w-full max-w-3xl px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-1">
-        <CodronComposer
-          busy={busy}
-          mode={mode}
-          onModeChange={setMode}
-          autopilot={autopilot}
-          onAutopilotChange={setAutopilot}
-          onSend={(t, f) => send(t, f)}
-          onStop={() => void stopTask()}
-          onError={(m) => toast.error(m)}
-          autopilotExtras={
-            <>
-              <span>Keep working for up to</span>
-              <select
-                value={hours}
-                onChange={(e) => setHours(e.target.value)}
-                className="rounded border border-border bg-background px-1 py-0.5"
-                aria-label="Hours"
-              >
-                {["1", "2", "4", "6", "10", "16", "24"].map((h) => (
-                  <option key={h} value={h}>
-                    {h} h
-                  </option>
-                ))}
-              </select>
-              <span>with a credit limit of</span>
-              <input
-                value={maxCredits}
-                onChange={(e) => setMaxCredits(e.target.value.replace(/[^\d.]/g, ""))}
-                placeholder="none"
-                inputMode="decimal"
-                aria-label="Credit limit"
-                className="w-16 rounded border border-border bg-background px-1 py-0.5"
-              />
-            </>
-          }
-          footer={
-            <div className="mt-1.5 flex items-center justify-between gap-2 px-1 text-[11px] text-muted-foreground">
-              <span>Nothing goes live until you press Publish.</span>
-              <span className="flex gap-3">
-                {onOpenPublish && (
-                  <button className="underline" onClick={onOpenPublish}>
-                    Publish
-                  </button>
-                )}
-                {messages.length > 0 && !busy && (
-                  <button className="underline" onClick={() => void newChat()}>
-                    New chat
-                  </button>
-                )}
-              </span>
-            </div>
-          }
-        />
+        {readOnly ? (
+          <div className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-center text-sm text-muted-foreground">
+            You have view access. Ask the owner for Editor access to give BQ-Codron tasks here.
+          </div>
+        ) : (
+          <CodronComposer
+            busy={busy}
+            mode={mode}
+            onModeChange={setMode}
+            autopilot={autopilot}
+            onAutopilotChange={setAutopilot}
+            onSend={(t, f) => send(t, f)}
+            onStop={() => void stopTask()}
+            onError={(m) => toast.error(m)}
+            autopilotExtras={
+              <>
+                <span>Keep working for up to</span>
+                <select
+                  value={hours}
+                  onChange={(e) => setHours(e.target.value)}
+                  className="rounded border border-border bg-background px-1 py-0.5"
+                  aria-label="Hours"
+                >
+                  {["1", "2", "4", "6", "10", "16", "24"].map((h) => (
+                    <option key={h} value={h}>
+                      {h} h
+                    </option>
+                  ))}
+                </select>
+                <span>with a credit limit of</span>
+                <input
+                  value={maxCredits}
+                  onChange={(e) => setMaxCredits(e.target.value.replace(/[^\d.]/g, ""))}
+                  placeholder="none"
+                  inputMode="decimal"
+                  aria-label="Credit limit"
+                  className="w-16 rounded border border-border bg-background px-1 py-0.5"
+                />
+              </>
+            }
+            footer={
+              <div className="mt-1.5 flex items-center justify-between gap-2 px-1 text-[11px] text-muted-foreground">
+                <span>Nothing goes live until you press Publish.</span>
+                <span className="flex gap-3">
+                  {onOpenPublish && (
+                    <button className="underline" onClick={onOpenPublish}>
+                      Publish
+                    </button>
+                  )}
+                  {messages.length > 0 && !busy && (
+                    <button className="underline" onClick={() => void newChat()}>
+                      New chat
+                    </button>
+                  )}
+                </span>
+              </div>
+            }
+          />
+        )}
       </div>
     </div>
   );

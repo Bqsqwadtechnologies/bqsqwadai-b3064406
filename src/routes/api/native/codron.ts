@@ -40,6 +40,8 @@ export const Route = createFileRoute("/api/native/codron")({
               const { CODRON_ACCOUNT_SERVICES } = await import("@/lib/codron-accounts");
               return Response.json({ services: CODRON_ACCOUNT_SERVICES });
             }
+            case "sharing":
+              return Response.json((await fns.codronSharing({ data })) ?? {});
             case "accounts":
               return Response.json((await fns.codronAccounts({ data })) ?? {});
             default:
@@ -47,9 +49,13 @@ export const Route = createFileRoute("/api/native/codron")({
           }
         } catch (error) {
           // Same plain-language errors as the website; internal details stay in server logs.
-          const { friendlyCodronMessage, statusForCodronMessage } = await import("@/lib/codron-errors");
+          const { friendlyCodronMessage, statusForCodronMessage } =
+            await import("@/lib/codron-errors");
           const message = friendlyCodronMessage(error);
-          return Response.json({ error: message, message }, { status: statusForCodronMessage(message) });
+          return Response.json(
+            { error: message, message },
+            { status: statusForCodronMessage(message) },
+          );
         }
       },
     },

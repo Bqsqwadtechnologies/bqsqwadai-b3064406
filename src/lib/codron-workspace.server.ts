@@ -71,6 +71,17 @@ export async function listWorkspaces(uid: string): Promise<CodronWorkspace[]> {
     .sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
 }
 
+/** Load several workspaces by id (for workspaces shared with the caller). */
+export async function listWorkspacesByIds(ids: string[]): Promise<CodronWorkspace[]> {
+  const out: CodronWorkspace[] = [];
+  for (const id of ids.slice(0, 100)) {
+    if (!/^[A-Za-z0-9_-]{6,64}$/.test(id)) continue;
+    const ws = toWorkspace(await adminGetDoc(path(id)).catch(() => null), id);
+    if (ws) out.push(ws);
+  }
+  return out.sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
+}
+
 async function getOwned(uid: string, id: string): Promise<CodronWorkspace> {
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(id)) throw new Error("Workspace not found.");
   const ws = toWorkspace(await adminGetDoc(path(id)), id);
