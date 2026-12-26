@@ -82,6 +82,7 @@ import {
 import { CODRON_ACCOUNT_SERVICES, findAccountService } from "@/lib/codron-accounts";
 import { CodeEditor } from "@/components/codron/CodeEditor";
 import { PublishPanel } from "@/components/codron/PublishPanel";
+import { CodeSearch } from "@/components/codron/CodeSearch";
 import { VersionsPanel } from "@/components/codron/VersionsPanel";
 import { ToolsPanel } from "@/components/codron/ToolsPanel";
 import { CommandPalette, type PaletteAction } from "@/components/codron/CommandPalette";
@@ -891,6 +892,7 @@ function WorkspaceView({
               </button>
             </span>
           </div>
+          <CodeSearch act={act} onOpen={(p) => void openFile(p)} />
           <FileTree entries={entries} active={openPath} onOpen={openFile} />
         </aside>
 
@@ -1207,6 +1209,7 @@ function WorkspaceView({
                   Refresh
                 </Button>
               </div>
+              <CodeSearch act={act} onOpen={(p) => void openFile(p)} />
               <FileTree entries={entries} active={openPath} onOpen={openFile} />
             </TabsContent>
           </Tabs>

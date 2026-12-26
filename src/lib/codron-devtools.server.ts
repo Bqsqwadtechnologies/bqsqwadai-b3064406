@@ -148,3 +148,18 @@ export async function githubPush(
     output: out.slice(-2000),
   };
 }
+
+export async function searchCode(
+  uid: string,
+  workspaceId: string,
+  query: string,
+  opts: import("./codron-search").SearchOptions = {},
+) {
+  const search = await import("./codron-search");
+  const problem = search.searchProblem(query, opts);
+  if (problem) throw new Error(problem);
+  const run = await sandbox(uid, workspaceId);
+  const r = await run(search.searchScript(query, opts), 60);
+  const hits = search.parseSearch(r.output);
+  return { hits, truncated: hits.length >= search.SEARCH_MAX_RESULTS };
+}

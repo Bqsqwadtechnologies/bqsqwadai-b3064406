@@ -79,6 +79,7 @@ export const CODRON_ACTION_PERMISSION: Record<string, CodronPermission> = {
   changes: "view",
   site: "view",
   checkpoints: "view",
+  search: "view",
   setup_log: "view",
   settings: "view",
   secrets: "view",

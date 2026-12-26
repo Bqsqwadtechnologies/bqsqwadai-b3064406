@@ -439,18 +439,6 @@ async function buildAllCodronTools(ctx: CodronAgentContext): Promise<ToolSet> {
         );
       },
     }),
-    search_code: tool({
-      description: "Search the project for a regex pattern. Returns matching lines.",
-      inputSchema: z.object({ pattern: z.string(), glob: z.string().optional() }),
-      execute: async ({ pattern, glob }) => {
-        const g = glob ? ` --include=${JSON.stringify(glob)}` : "";
-        const cmd = `grep -rnI -E ${JSON.stringify(pattern)}${g} --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.venv --exclude-dir=dist --exclude-dir=tools . | head -n 200`;
-        return (
-          short((await dt.execCommand(await toolbox(), cmd, { timeoutSec: 30 })).output) ||
-          "No matches."
-        );
-      },
-    }),
     search_web: tool({
       description:
         "Search the web for documentation, examples, current versions or facts. Returns titles, links and short extracts. Uses the user's web search credits (per website returned), so search with a precise query and only when it helps.",
@@ -622,6 +610,27 @@ async function buildAllCodronTools(ctx: CodronAgentContext): Promise<ToolSet> {
         const devtools = await import("@/lib/codron-devtools.server");
         await devtools.restoreCheckpoint(uid, workspaceId, version);
         return `Restored files to v${version}. Reinstall dependencies or restart the dev server if needed.`;
+      },
+    }),
+    search_code: tool({
+      description:
+        "Find text in every file of the workspace (like Find in files). Returns matching lines grouped by file with line numbers. Use it to locate where something is defined or used before editing. Skips node_modules, .git and build output.",
+      inputSchema: z.object({
+        query: z.string().min(1).max(200),
+        regex: z.boolean().optional().describe("Treat query as an extended regular expression"),
+        matchCase: z.boolean().optional(),
+        glob: z.string().max(60).optional().describe("Only files matching, e.g. *.tsx"),
+        folder: z.string().max(200).optional(),
+      }),
+      execute: async ({ query, regex, matchCase, glob, folder }) => {
+        const devtools = await import("@/lib/codron-devtools.server");
+        const { formatHits } = await import("@/lib/codron-search");
+        try {
+          const r = await devtools.searchCode(uid, workspaceId, query, { regex, matchCase, glob, folder });
+          return short(formatHits(r.hits));
+        } catch (e) {
+          return e instanceof Error ? e.message : "Search failed.";
+        }
       },
     }),
     run_tests: tool({

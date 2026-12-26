@@ -133,6 +133,7 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
           "settings",
           "settings_set",
           "screenshot",
+          "search",
         ]),
         path: z.string().max(500).optional(),
         content: z.string().max(1_000_000).optional(),
@@ -154,6 +155,10 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
         value: z.string().max(8000).optional(),
         device: z.enum(["desktop", "laptop", "tablet", "phone"]).optional(),
         settings: z.record(z.string(), z.unknown()).optional(),
+        query: z.string().max(200).optional(),
+        regex: z.boolean().optional(),
+        matchCase: z.boolean().optional(),
+        glob: z.string().max(60).optional(),
       })
       .parse(d),
   )
@@ -224,6 +229,13 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
       switch (data.action) {
         case "checkpoints":
           return { checkpoints: await devtools.listCheckpoints(uid, data.workspaceId) };
+        case "search":
+          return await devtools.searchCode(uid, data.workspaceId, data.query ?? "", {
+            regex: data.regex,
+            matchCase: data.matchCase,
+            glob: data.glob,
+            folder: data.folder,
+          });
         case "checkpoint":
           return { checkpoint: await devtools.createCheckpoint(uid, data.workspaceId, data.label) };
         case "restore":
