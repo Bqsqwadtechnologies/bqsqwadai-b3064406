@@ -310,3 +310,9 @@ Free: notifications, rollback, search in files, autosave, retries, settings, sha
 
 ### 7.6 Continuation point
 - Last update: 26 Dec 2026. The plan was written and pushed. Next: 7.3 removals, then work through A-items in order, interleaving cheap F-items.
+
+#### Progress log (26 Dec 2026)
+- Website + app: A4 exact-line search, A18 autosave, read-only editor for viewers.
+- Website: A39 add-credits banner in Main Chat; Animation Studio / video generation removed from user-facing pages.
+- Prices: `screenshot_preview` = **0.1 credits per device snapshot** is now live in `codron-pricing.ts` (editable in Admin → BQ-Codron pricing, charged only after a snapshot succeeds). Other prices in the table above are still suggestions — add each one only when the feature it charges for exists.
+- **Next:** A5 (Problems panel from lint/typecheck), A20 (full-text search in chat history), A38 Android broadcast gate check, then the F-sections in order. Push after every item.

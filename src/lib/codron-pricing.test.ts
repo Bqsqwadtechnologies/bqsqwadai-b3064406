@@ -13,6 +13,7 @@ describe("BQ-Codron exact pricing", () => {
     expect(i.sandbox_gpu_minute.credits).toBe(4);
     expect(i.workspace_create.credits).toBe(1.5);
     expect(i.preview_link.credits).toBe(0.75);
+    expect(i.screenshot_preview.credits).toBe(0.1);
   });
   it("uses the exact BQ-Codron agent token rates", () => {
     const i = DEFAULT_CODRON_PRICING.items;

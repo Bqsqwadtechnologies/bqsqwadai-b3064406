@@ -24,6 +24,7 @@ export type CodronPriceKey =
   | "workspace_create"
   | "preview_link"
   | "publish_site"
+  | "screenshot_preview"
   | "agent_input_token"
   | "agent_cached_input_token"
   | "agent_output_token";
@@ -106,6 +107,14 @@ export const DEFAULT_CODRON_PRICING: CodronPricingConfig = {
       2,
       true,
       "Builds the project and puts it live at a public BQ-Codron web address. Republishing creates a new version.",
+    ),
+    screenshot_preview: item(
+      "screenshot_preview",
+      "Device preview snapshot",
+      "per snapshot",
+      0.1,
+      true,
+      "A phone, tablet, laptop or desktop picture of the running app, with any page errors.",
     ),
     agent_input_token: item(
       "agent_input_token",

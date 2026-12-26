@@ -315,6 +315,9 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
             ).saveProjectSettings(uid, data.workspaceId, data.settings ?? {}),
           };
         case "screenshot": {
+          const { readCodronPricing } = await import("./codron-pricing.server");
+          const snapPrice = (await readCodronPricing()).items.screenshot_preview;
+          if (!snapPrice.enabled) throw new Error("Device previews are currently unavailable.");
           const shot = await (
             await import("./codron-extras.server")
           ).screenshotPreview(uid, data.workspaceId, {
@@ -322,6 +325,14 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
             path: data.path,
             device: data.device,
           });
+          // Charge only for a snapshot that was actually taken.
+          await ws.chargeCodron(
+            uid,
+            snapPrice.credits,
+            `BQ-Codron device preview (${shot.device})`,
+            `codron:${data.workspaceId}:shot:${Date.now()}`,
+            { workspaceId: data.workspaceId, device: shot.device },
+          );
           return {
             image: `data:image/png;base64,${shot.base64}`,
             errors: shot.errors,
