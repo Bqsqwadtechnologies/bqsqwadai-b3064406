@@ -97,6 +97,91 @@ export const codronCreateWorkspace = createServerFn({ method: "POST" })
     return createWorkspace(uid, data).catch(friendly);
   });
 
+/** A11: save a PDF, ZIP or text attachment into the workspace's uploads/ folder. */
+export const codronUploadFile = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        idToken: token,
+        workspaceId: wsId,
+        filename: z.string().min(1).max(200),
+        mediaType: z.string().max(100).optional(),
+        base64: z.string().max(14_500_000),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const user = await userFrom(data.idToken);
+    const up = await import("./codron-uploads");
+    const kind = up.uploadKind(data.filename, data.mediaType);
+    if (!kind) throw new Error("Attach a PDF, a ZIP or a text/code file.");
+    const bytes = Buffer.from(data.base64, "base64");
+    if (bytes.byteLength > up.MAX_UPLOAD_BYTES) throw new Error("Files can be up to 10 MB.");
+    try {
+      const accessLib = await import("./codron-access.server");
+      const access = await accessLib.requireWorkspaceAccess(user, data.workspaceId, "edit");
+      const { openWorkspace } = await import("./codron-workspace.server");
+      const dt = await import("./daytona.server");
+      const { toolbox } = await openWorkspace(access.ownerUid, data.workspaceId);
+      const name = up.safeUploadName(data.filename);
+      const rel = `${up.UPLOAD_DIR}/${name}`;
+      await dt.execCommand(toolbox, `mkdir -p ${up.UPLOAD_DIR}`, { timeoutSec: 15 });
+      await dt.writeFileBytes(toolbox, rel, new Uint8Array(bytes));
+      const result: import("./codron-uploads").UploadResult = {
+        name: data.filename,
+        kind,
+        path: rel,
+      };
+      if (kind === "zip") {
+        const dir = up.zipFolder(name);
+        // Python's zipfile drops absolute paths and ".." so nothing lands outside the folder.
+        const r = await dt.execCommand(
+          toolbox,
+          `python3 - <<'PY'
+import zipfile, os, json
+src, dst = ${JSON.stringify(rel)}, ${JSON.stringify(dir)}
+os.makedirs(dst, exist_ok=True)
+with zipfile.ZipFile(src) as z:
+    total = sum(i.file_size for i in z.infolist())
+    if total > 200 * 1024 * 1024: raise SystemExit("too big")
+    z.extractall(dst)
+    names = [n for n in z.namelist() if not n.endswith("/") and "__MACOSX" not in n][:40]
+print(json.dumps(names))
+PY`,
+          { timeoutSec: 120 },
+        );
+        if (r.exitCode !== 0) result.note = "The ZIP could not be unpacked; it is saved as is.";
+        else {
+          result.extracted = dir;
+          try {
+            result.entries = JSON.parse(r.output.trim().split("\n").pop() ?? "[]") as string[];
+          } catch {
+            result.entries = [];
+          }
+        }
+      }
+      if (kind === "pdf") {
+        const txt = `${rel}.txt`;
+        const r = await dt.execCommand(
+          toolbox,
+          `if command -v pdftotext >/dev/null; then pdftotext -layout ${JSON.stringify(rel)} ${JSON.stringify(txt)}; else
+python3 -c "import pypdf" 2>/dev/null || pip install -q pypdf >/dev/null 2>&1
+python3 - <<'PY'
+import pypdf
+r = pypdf.PdfReader(${JSON.stringify(rel)})
+open(${JSON.stringify(txt)}, "w").write("\\n\\n".join((p.extract_text() or "") for p in r.pages))
+PY
+fi`,
+          { timeoutSec: 150 },
+        );
+        if (r.exitCode === 0) result.extracted = txt;
+      }
+      return result;
+    } catch (e) {
+      return friendly(e);
+    }
+  });
+
 /** A30: rename or move a workspace to a folder (owner only, does not wake it). */
 export const codronOrganizeWorkspace = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>

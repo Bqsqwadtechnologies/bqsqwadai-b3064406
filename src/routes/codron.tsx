@@ -76,6 +76,7 @@ import {
   codronListWorkspaces,
   codronCreateWorkspace,
   codronOrganizeWorkspace,
+  codronUploadFile,
   codronWorkspaceAction,
   codronSession,
   codronAccounts,
@@ -87,6 +88,7 @@ import { CodeSearch } from "@/components/codron/CodeSearch";
 import { VersionsPanel } from "@/components/codron/VersionsPanel";
 import { ToolsPanel } from "@/components/codron/ToolsPanel";
 import { CommandPalette, type PaletteAction } from "@/components/codron/CommandPalette";
+import { describeUploads, type UploadResult } from "@/lib/codron-uploads";
 import { CODRON_SORTS, filterWorkspaces, foldersOf, type CodronSort } from "@/lib/codron-list";
 import {
   Bell,
@@ -1761,18 +1763,51 @@ function AgentPanel({
     return () => clearInterval(t);
   }, [session?.autopilot, session?.status, fetchSession]);
 
+  const [uploading, setUploading] = useState(false);
   const send = (
     text: string,
     files: FileUIPart[] = [],
     opts: { mode?: ComposerMode; publish?: boolean } = {},
   ) => {
     const t = text.trim();
-    if ((!t && !files.length) || busy) return;
-    setBusyElsewhere(false);
-    settings.current.mode = opts.mode ?? mode;
-    settings.current.publish = opts.publish === true;
-    void sendMessage(files.length ? { text: t, files } : { text: t });
-    settings.current.publish = false;
+    if ((!t && !files.length) || busy || uploading) return;
+    const images = files.filter((f) => f.mediaType.startsWith("image/"));
+    const docs = files.filter((f) => !f.mediaType.startsWith("image/"));
+    const go = (body: string) => {
+      setBusyElsewhere(false);
+      settings.current.mode = opts.mode ?? mode;
+      settings.current.publish = opts.publish === true;
+      void sendMessage(images.length ? { text: body, files: images } : { text: body });
+      settings.current.publish = false;
+    };
+    if (!docs.length) return go(t);
+    // A11: PDFs/ZIPs/text files are saved into uploads/ first, then the agent is told where.
+    setUploading(true);
+    void (async () => {
+      const done: UploadResult[] = [];
+      try {
+        const tok = await idToken();
+        for (const f of docs) {
+          const base64 = f.url.slice(f.url.indexOf(",") + 1);
+          const r = await codronUploadFile({
+            data: {
+              idToken: tok,
+              workspaceId: workspaceId,
+              filename: f.filename ?? "file",
+              mediaType: f.mediaType,
+              base64,
+            },
+          });
+          if (r.note) toast.message(r.note);
+          done.push(r);
+        }
+        go(t + describeUploads(done));
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Could not attach the files.");
+      } finally {
+        setUploading(false);
+      }
+    })();
   };
   const pending = session?.status === "needs_account" ? session.pendingAccount : null;
   const pendingSecret = session?.pendingSecret ?? null;
@@ -2064,7 +2099,7 @@ function AgentPanel({
           </div>
         ) : (
           <CodronComposer
-            busy={busy}
+            busy={busy || uploading}
             mode={mode}
             onModeChange={setMode}
             autopilot={autopilot}

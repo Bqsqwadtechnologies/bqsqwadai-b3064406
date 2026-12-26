@@ -16,11 +16,13 @@ import {
   Mic,
   Square,
   Sparkles,
+  FileText,
   X,
   XCircle,
   Zap,
 } from "lucide-react";
 import type { FileUIPart } from "ai";
+import { MAX_UPLOAD_BYTES, MAX_UPLOADS, uploadKind } from "@/lib/codron-uploads";
 import { Button } from "@/components/ui/button";
 import { activityLabel } from "@/lib/codron-extras";
 import { DictationBar } from "@/components/chat/DictationBar";
@@ -153,6 +155,7 @@ export function SuggestionChips({
 
 const MAX_IMAGES = 3;
 const MAX_IMAGE_BYTES = 2.5 * 1024 * 1024;
+// A11: PDFs, ZIPs and text/code files are saved into the workspace (uploads/).
 
 function readAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -223,13 +226,37 @@ export function CodronComposer({
     if (!list) return;
     const next = [...files];
     for (const f of Array.from(list)) {
-      if (next.length >= MAX_IMAGES) {
+      if (!f.type.startsWith("image/")) {
+        const kind = uploadKind(f.name, f.type);
+        if (!kind) {
+          onError?.("Attach images, PDFs, ZIPs or text/code files.");
+          continue;
+        }
+        if (next.filter((x) => !x.mediaType.startsWith("image/")).length >= MAX_UPLOADS) {
+          onError?.(`You can attach up to ${MAX_UPLOADS} files at once.`);
+          break;
+        }
+        if (f.size > MAX_UPLOAD_BYTES) {
+          onError?.(`${f.name} is larger than 10 MB.`);
+          continue;
+        }
+        next.push({
+          type: "file",
+          mediaType:
+            f.type ||
+            (kind === "pdf"
+              ? "application/pdf"
+              : kind === "zip"
+                ? "application/zip"
+                : "text/plain"),
+          filename: f.name,
+          url: await readAsDataUrl(f),
+        });
+        continue;
+      }
+      if (next.filter((x) => x.mediaType.startsWith("image/")).length >= MAX_IMAGES) {
         onError?.(`You can attach up to ${MAX_IMAGES} images.`);
         break;
-      }
-      if (!f.type.startsWith("image/")) {
-        onError?.("Attach images (screenshots, sketches or designs).");
-        continue;
       }
       if (f.size > MAX_IMAGE_BYTES) {
         onError?.(`${f.name} is larger than 2.5 MB.`);
@@ -243,7 +270,13 @@ export function CodronComposer({
   const submit = () => {
     const t = input.trim();
     if ((!t && !files.length) || busy) return;
-    onSend(t || "Build what you see in this image.", files);
+    onSend(
+      t ||
+        (files.some((f) => f.mediaType.startsWith("image/"))
+          ? "Build what you see in this image."
+          : "Take a look at the attached files."),
+      files,
+    );
     setInput("");
     setFiles([]);
   };
@@ -262,14 +295,24 @@ export function CodronComposer({
           <div className="mb-1 flex flex-wrap gap-2 px-1 pt-1">
             {files.map((f, i) => (
               <div key={i} className="relative">
-                <img
-                  src={f.url}
-                  alt={f.filename ?? "Attached image"}
-                  className="size-14 rounded-xl border border-border object-cover"
-                />
+                {f.mediaType.startsWith("image/") ? (
+                  <img
+                    src={f.url}
+                    alt={f.filename ?? "Attached image"}
+                    className="size-14 rounded-xl border border-border object-cover"
+                  />
+                ) : (
+                  <div
+                    className="flex h-14 max-w-40 items-center gap-1.5 rounded-xl border border-border bg-muted px-2 text-xs"
+                    title={f.filename}
+                  >
+                    <FileText className="size-4 shrink-0 text-primary" />
+                    <span className="truncate">{f.filename}</span>
+                  </div>
+                )}
                 <button
                   type="button"
-                  aria-label="Remove image"
+                  aria-label="Remove attachment"
                   onClick={() => setFiles(files.filter((_, j) => j !== i))}
                   className="absolute -right-1.5 -top-1.5 rounded-full bg-foreground p-0.5 text-background"
                 >
@@ -309,7 +352,7 @@ export function CodronComposer({
             <input
               ref={fileRef}
               type="file"
-              accept="image/*"
+              accept="image/*,application/pdf,.pdf,application/zip,.zip,text/*,.md,.csv,.json,.yaml,.yml,.ts,.tsx,.js,.jsx,.py,.kt,.gd,.html,.css,.sql"
               multiple
               className="hidden"
               onChange={(e) => {
