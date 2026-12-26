@@ -23,7 +23,6 @@ import {
   Save,
   Loader2,
   Send,
-  Coins,
   ChevronLeft,
   ExternalLink,
   Folder,
@@ -81,7 +80,6 @@ import { CODRON_ACCOUNT_SERVICES, findAccountService } from "@/lib/codron-accoun
 import { CodeEditor } from "@/components/codron/CodeEditor";
 import { PublishPanel } from "@/components/codron/PublishPanel";
 import type { UIMessage } from "ai";
-import { CODRON_BILLING_BLOCK_MINUTES } from "@/lib/codron-pricing";
 
 export const Route = createFileRoute("/codron")({
   head: () => ({
@@ -110,16 +108,12 @@ type Pricing = Awaited<ReturnType<typeof codronGetPricing>>;
 type Workspace = Awaited<ReturnType<typeof codronListWorkspaces>>[number];
 type Entry = { path: string; dir: boolean };
 
-const fmt = (n: number) =>
-  n >= 1 ? n.toFixed(n % 1 ? 1 : 0) : n >= 0.01 ? n.toFixed(2) : n.toPrecision(2);
-
 function CodronPage() {
   const [pricing, setPricing] = useState<Pricing | null>(null);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [loading, setLoading] = useState(true);
   const [active, setActive] = useState<Workspace | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [pricingOpen, setPricingOpen] = useState(false);
   // Request handed over from Main Chat after the user chose "Open workspace".
   const [handoff, setHandoff] = useState<CodronHandoff | null>(null);
   const [initialPrompt, setInitialPrompt] = useState<string | null>(null);
@@ -184,15 +178,12 @@ function CodronPage() {
               BQ-Codron Workspace
             </h1>
             <p className="mt-2 max-w-2xl text-muted-foreground">
-              Build apps, games, 3D models and trained models with an AI engineer that writes code,
-              runs it, tests it and gives you a live preview.
+              Build websites, web and mobile apps, APIs, games, 3D models and trained models with an
+              AI engineer that plans, writes code, runs it, tests it, previews it and publishes it to
+              the web.
             </p>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setPricingOpen(true)}>
-              <Coins className="mr-2 h-4 w-4" />
-              Prices
-            </Button>
             <Button onClick={() => setCreateOpen(true)} disabled={!pricing?.available}>
               <Plus className="mr-2 h-4 w-4" />
               New workspace
@@ -269,7 +260,7 @@ function CodronPage() {
               </div>
               <div className="mt-3 text-xs text-muted-foreground">
                 {pricing?.templates.find((t) => t.id === ws.template)?.label ?? ws.template} ·{" "}
-                {ws.size} · {fmt(ws.creditsSpent)} credits used
+                {ws.size}
               </div>
               <div className="mt-1 text-xs text-muted-foreground">
                 Last active {new Date(ws.lastActiveAt).toLocaleString()}
@@ -290,52 +281,7 @@ function CodronPage() {
           openWorkspace(ws);
         }}
       />
-      <PricingDialog open={pricingOpen} onOpenChange={setPricingOpen} pricing={pricing} />
     </div>
-  );
-}
-
-function PricingDialog({
-  open,
-  onOpenChange,
-  pricing,
-}: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  pricing: Pricing | null;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>BQ-Codron prices</DialogTitle>
-          <DialogDescription>
-            Exact prices, charged from your credit balance. Running time is paid in{" "}
-            {CODRON_BILLING_BLOCK_MINUTES}-minute blocks before it is used; agent steps are charged
-            for the tokens they actually used. Workspaces stop automatically after 10 idle minutes.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="divide-y divide-border text-sm">
-          {pricing?.items
-            .filter((i) => i.enabled)
-            .map((i) => (
-              <div key={i.key} className="flex items-start justify-between gap-4 py-2">
-                <div>
-                  <div className="font-medium">{i.label}</div>
-                  <div className="text-xs text-muted-foreground">{i.note}</div>
-                </div>
-                <div className="whitespace-nowrap text-right font-semibold">
-                  {i.key.startsWith("agent_")
-                    ? `${fmt(i.credits * 1_000_000)} credits / 1M tokens`
-                    : i.unit === "per minute"
-                      ? `${fmt(i.credits)} credits / min (${fmt(i.credits * CODRON_BILLING_BLOCK_MINUTES)} per ${CODRON_BILLING_BLOCK_MINUTES}-min block)`
-                      : `${fmt(i.credits)} credits ${i.unit}`}
-                </div>
-              </div>
-            ))}
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -364,12 +310,6 @@ function CreateDialog({
   }, [open, initialName, initialTemplate, pricing]);
   const [busy, setBusy] = useState(false);
   const t = pricing?.templates.find((x) => x.id === template);
-  const minute = pricing?.items.find(
-    (i) =>
-      i.key ===
-      (t?.size === "performance" ? "sandbox_performance_minute" : "sandbox_standard_minute"),
-  );
-  const setup = pricing?.items.find((i) => i.key === "workspace_create");
 
   const create = async () => {
     setBusy(true);
@@ -423,14 +363,9 @@ function CreateDialog({
             </Select>
             {t && <p className="mt-1 text-xs text-muted-foreground">{t.description}</p>}
           </div>
-          {minute && setup && (
-            <div className="rounded-lg bg-muted p-3 text-xs text-muted-foreground">
-              Setup {fmt(setup.credits)} credits, then {fmt(minute.credits)} credits per minute
-              while running ({minute.label}), paid in {CODRON_BILLING_BLOCK_MINUTES}-minute blocks
-              of {fmt(minute.credits * CODRON_BILLING_BLOCK_MINUTES)} credits. Agent work is billed
-              by the tokens actually used.
-            </div>
-          )}
+          <div className="rounded-lg bg-muted p-3 text-xs text-muted-foreground">
+            The workspace stops on its own after 10 idle minutes and keeps your files.
+          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
@@ -656,15 +591,6 @@ function WorkspaceView({
     }
   };
 
-  const minute = pricing?.items.find(
-    (i) =>
-      i.key ===
-      (ws.size === "performance"
-        ? "sandbox_performance_minute"
-        : ws.size === "gpu"
-          ? "sandbox_gpu_minute"
-          : "sandbox_standard_minute"),
-  );
 
   return (
     <div className="flex h-[100dvh] flex-col bg-background text-foreground">
@@ -677,11 +603,6 @@ function WorkspaceView({
           <Code2 className="h-4 w-4 text-primary" />
           <span className="truncate">{ws.name}</span>
         </div>
-        {minute && (
-          <Badge variant="secondary" className="hidden sm:inline-flex">
-            {fmt(minute.credits)} credits/min while running
-          </Badge>
-        )}
         <div className="ml-auto flex gap-1">
           <Button
             variant="outline"
@@ -966,7 +887,6 @@ function WorkspaceView({
             <TabsContent value="publish" className="flex min-h-0 flex-1 flex-col overflow-auto px-3 pb-3">
               <PublishPanel
                 act={act}
-                price={pricing?.items.find((i) => i.key === "publish_site")?.credits}
               />
             </TabsContent>
 
@@ -1290,7 +1210,6 @@ function AgentPanel({
     setBusyElsewhere(false);
     void sendMessage({ text: t });
   };
-  const outRate = pricing?.items.find((i) => i.key === "agent_output_token");
   const pending = session?.status === "needs_account" ? session.pendingAccount : null;
 
   const stopTask = async () => {
@@ -1337,10 +1256,8 @@ function AgentPanel({
               )}
               <span className="truncate text-muted-foreground">{session.statusLine}</span>
               <span className="ml-auto text-xs text-muted-foreground">
-                {fmt(session.creditsUsed)}
-                {session.maxCredits > 0 ? ` / ${fmt(session.maxCredits)}` : ""} credits
                 {session.autopilot && deadlineLeft > 0
-                  ? ` · ${Math.floor(deadlineLeft / 3_600_000)}h ${Math.floor((deadlineLeft % 3_600_000) / 60_000)}m left`
+                  ? `${Math.floor(deadlineLeft / 3_600_000)}h ${Math.floor((deadlineLeft % 3_600_000) / 60_000)}m left`
                   : ""}
               </span>
             </div>
@@ -1611,11 +1528,7 @@ function AgentPanel({
           )}
         </div>
         <div className="mt-1 flex justify-between text-[11px] text-muted-foreground">
-          <span>
-            Agent work is billed by tokens used
-            {outRate ? ` (output ${fmt(outRate.credits * 1_000_000)} credits / 1M)` : ""}; running
-            time in {CODRON_BILLING_BLOCK_MINUTES}-minute blocks.
-          </span>
+          <span>BQ-Codron can make mistakes. Review changes before you publish.</span>
           {messages.length > 0 && !busy && (
             <button className="underline" onClick={() => void newChat()}>
               New chat
@@ -1690,8 +1603,7 @@ function AccountConnectCard({
       </div>
       <p className="mt-1 text-muted-foreground">{reason || svc.purpose}</p>
       <p className="mt-1 text-xs text-muted-foreground">
-        Cost: {svc.cost} You use your own account — BQ Sqwad never charges you for it. BQ-Codron
-        credits still apply for the agent's work.
+        You use your own account with this service.
       </p>
       <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs">
         <li>

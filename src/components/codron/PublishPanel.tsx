@@ -24,7 +24,7 @@ type Act = (payload: Record<string, unknown>) => Promise<Record<string, unknown>
 const fmtBytes = (n: number) =>
   n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 
-export function PublishPanel({ act, price }: { act: Act; price?: number }) {
+export function PublishPanel({ act }: { act: Act }) {
   const [site, setSite] = useState<PublishedSite | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<"publish" | "unpublish" | null>(null);
@@ -184,7 +184,7 @@ export function PublishPanel({ act, price }: { act: Act; price?: number }) {
             </Button>
           )}
           <span className="text-xs text-muted-foreground">
-            {price != null ? `${price} credits per published version. ` : ""}Up to 15 MB.
+            Up to 15 MB.
           </span>
         </div>
         <p className="text-xs text-muted-foreground">
