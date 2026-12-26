@@ -80,7 +80,7 @@ import {
   codronAccounts,
 } from "@/lib/codron.functions";
 import { CODRON_ACCOUNT_SERVICES, findAccountService } from "@/lib/codron-accounts";
-import { CodeEditor } from "@/components/codron/CodeEditor";
+import { CodeEditor, type CodeEditorJump } from "@/components/codron/CodeEditor";
 import { PublishPanel } from "@/components/codron/PublishPanel";
 import { CodeSearch } from "@/components/codron/CodeSearch";
 import { VersionsPanel } from "@/components/codron/VersionsPanel";
@@ -517,6 +517,8 @@ function WorkspaceView({
   const [openPath, setOpenPath] = useState<string | null>(null);
   const [content, setContent] = useState("");
   const [dirty, setDirty] = useState(false);
+  const [jump, setJump] = useState<CodeEditorJump | null>(null);
+  const [autosave, setAutosave] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const [fileBusy, setFileBusy] = useState(false);
   const [cmd, setCmd] = useState("");
   const [termLog, setTermLog] = useState<string>("");
@@ -559,7 +561,14 @@ function WorkspaceView({
     void loadTree();
   }, [loadTree]);
 
-  const openFile = async (path: string) => {
+  const openFile = async (path: string, line?: number) => {
+    const at = line && line > 0 ? { line, nonce: Date.now() } : null;
+    // Same file already open: just jump, keep any unsaved edits.
+    if (path === openPath) {
+      if (at) setJump(at);
+      setTab("code");
+      return;
+    }
     if (dirty && !window.confirm("Discard unsaved changes?")) return;
     setFileBusy(true);
     try {
@@ -567,6 +576,8 @@ function WorkspaceView({
       setOpenPath(path);
       setContent(String(r.content ?? ""));
       setDirty(false);
+      setAutosave("idle");
+      setJump(at);
       setTab("code");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not open file.");
@@ -580,6 +591,7 @@ function WorkspaceView({
     try {
       await act({ action: "write", path: openPath, content });
       setDirty(false);
+      setAutosave("saved");
       toast.success("Saved");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not save.");
@@ -587,6 +599,26 @@ function WorkspaceView({
       setFileBusy(false);
     }
   };
+  // Autosave: quietly save 1.5 s after the last keystroke (editors and above only).
+  const canEdit = can("edit");
+  const contentRef = useRef(content);
+  contentRef.current = content;
+  useEffect(() => {
+    if (!dirty || !openPath || !canEdit) return;
+    const path = openPath;
+    const text = content;
+    const t = window.setTimeout(() => {
+      setAutosave("saving");
+      act({ action: "write", path, content: text })
+        .then(() => {
+          // Only clear "unsaved" if nothing changed while saving.
+          if (contentRef.current === text) setDirty(false);
+          setAutosave("saved");
+        })
+        .catch(() => setAutosave("failed"));
+    }, 1500);
+    return () => window.clearTimeout(t);
+  }, [content, dirty, openPath, canEdit, act]);
   const newFile = async () => {
     const path = window.prompt("New file path (relative to the workspace)", "src/new-file.ts");
     if (!path) return;
@@ -892,7 +924,7 @@ function WorkspaceView({
               </button>
             </span>
           </div>
-          <CodeSearch act={act} onOpen={(p) => void openFile(p)} />
+          <CodeSearch act={act} onOpen={(p, line) => void openFile(p, line)} />
           <FileTree entries={entries} active={openPath} onOpen={openFile} />
         </aside>
 
@@ -974,7 +1006,17 @@ function WorkspaceView({
                   <div className="flex items-center gap-2 py-2 text-sm">
                     <FileCode2 className="h-4 w-4 text-muted-foreground" />
                     <span className="truncate font-mono">{openPath}</span>
-                    {dirty && <Badge variant="secondary">Unsaved</Badge>}
+                    <span className="text-xs text-muted-foreground" aria-live="polite">
+                      {autosave === "saving"
+                        ? "Saving…"
+                        : autosave === "failed"
+                          ? "Couldn't save automatically — tap Save"
+                          : dirty
+                            ? "Unsaved"
+                            : autosave === "saved"
+                              ? "All changes saved"
+                              : ""}
+                    </span>
                     <Button
                       size="sm"
                       className="ml-auto"
@@ -997,6 +1039,8 @@ function WorkspaceView({
                       setDirty(true);
                     }}
                     onSave={() => void saveFile()}
+                    jump={jump}
+                    readOnly={!canEdit}
                   />
                 </>
               ) : (
@@ -1209,7 +1253,7 @@ function WorkspaceView({
                   Refresh
                 </Button>
               </div>
-              <CodeSearch act={act} onOpen={(p) => void openFile(p)} />
+              <CodeSearch act={act} onOpen={(p, line) => void openFile(p, line)} />
               <FileTree entries={entries} active={openPath} onOpen={openFile} />
             </TabsContent>
           </Tabs>
