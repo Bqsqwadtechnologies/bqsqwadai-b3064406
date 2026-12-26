@@ -12,7 +12,6 @@ import {
   RotateCcw,
   Code2,
 } from "lucide-react";
-import { codronGetPricing } from "@/lib/codron.functions";
 import { toast } from "sonner";
 import { AppMenu } from "@/components/AppMenu";
 import { useChat } from "@ai-sdk/react";
@@ -100,27 +99,12 @@ export function ChatWindow({ chatId }: { chatId: string }) {
   const historyPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const historyLongPressTriggered = useRef(false);
   const [showCodronHint, setShowCodronHint] = useState(false);
-  const [codronPrice, setCodronPrice] = useState<{ start: number; minute: number } | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const attachments = useComposerAttachments();
   const { selectedModelKey, setSelectedModel } = useSelectedModelKey("bq-7-star");
-  useEffect(() => {
-    if (selectedModelKey !== "bq-codron" || codronPrice) return;
-    void codronGetPricing()
-      .then((p) => {
-        const get = (k: string) => p.items.find((i) => i.key === k);
-        const start = get("workspace_create");
-        const minute = get("sandbox_standard_minute");
-        setCodronPrice({
-          start: start?.enabled ? start.credits : 0,
-          minute: minute?.enabled ? minute.credits : 0,
-        });
-      })
-      .catch(() => undefined);
-  }, [selectedModelKey, codronPrice]);
 
   const transport = useMemo(
     () =>
@@ -740,9 +724,7 @@ export function ChatWindow({ chatId }: { chatId: string }) {
               goes straight there and work starts.
               {chatWorkspace(chatId)
                 ? " This chat continues in its workspace."
-                : codronPrice
-                  ? ` A new workspace is started for this chat (${codronPrice.start} credits to start, then ${codronPrice.minute} credits per minute while it runs).`
-                  : " A new workspace is started for this chat."}
+                : " A new workspace is started for this chat."}
             </span>
           </div>
         </div>
