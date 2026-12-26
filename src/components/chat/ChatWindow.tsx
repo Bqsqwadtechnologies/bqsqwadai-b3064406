@@ -11,6 +11,7 @@ import {
   FolderPlus,
   RotateCcw,
   Code2,
+  Globe,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppMenu } from "@/components/AppMenu";
@@ -54,7 +55,12 @@ import { useDictation } from "@/hooks/use-dictation";
 import { useComposerAttachments } from "@/hooks/use-composer-attachments";
 import { useCredits } from "@/lib/credits-context";
 import { CreditReloadBanner } from "@/components/CreditReloadBanner";
-import { chatWorkspace, saveHandoff } from "@/lib/codron-handoff";
+import {
+  chatWorkspace,
+  codeHandoffPrompt,
+  hasProjectCode,
+  saveHandoff,
+} from "@/lib/codron-handoff";
 
 async function idToken(): Promise<string> {
   const current = getFirebaseAuth().currentUser;
@@ -649,6 +655,44 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                   </MessageContent>
                   {isLiveAssistant ? (
                     <BqLoader size={16} className="mb-1" label="BQ Sqwad AI is responding" />
+                  ) : null}
+                  {m.role === "assistant" && !isLiveAssistant && hasProjectCode(text) ? (
+                    <div className="mb-1 flex flex-wrap gap-2">
+                      {[false, true].map((publish) => (
+                        <Button
+                          key={String(publish)}
+                          size="sm"
+                          variant="outline"
+                          className="h-7 gap-1 rounded-full text-xs"
+                          disabled={isBusy}
+                          onClick={() => {
+                            // A22: hand the code to a BQ-Codron workspace (the chat's own one if linked).
+                            const idx = messages.findIndex((x) => x.id === m.id);
+                            const question = [...messages.slice(0, idx)]
+                              .reverse()
+                              .find((x) => x.role === "user");
+                            const q =
+                              (question?.parts as any[] | undefined)
+                                ?.filter((part) => part.type === "text")
+                                .map((part) => part.text)
+                                .join("") ?? "";
+                            saveHandoff(codeHandoffPrompt(text, { publish, question: q }), {
+                              auto: true,
+                              chatId,
+                              workspaceId: chatWorkspace(chatId),
+                            });
+                            void navigate({ to: "/codron" as any });
+                          }}
+                        >
+                          {publish ? (
+                            <Globe className="size-3.5" />
+                          ) : (
+                            <Code2 className="size-3.5" />
+                          )}
+                          {publish ? "Publish" : "Open in BQ-Codron"}
+                        </Button>
+                      ))}
+                    </div>
                   ) : null}
                   {text.trim() && !isLiveAssistant ? (
                     <MessageToolbar
