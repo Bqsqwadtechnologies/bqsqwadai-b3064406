@@ -39,6 +39,12 @@ export type CodronSession = {
   statusLine: string;
   pendingAccount: { service: string; reason: string; alternative: string } | null;
   question: string;
+  /** Secret the agent asked the user to add, if any. */
+  pendingSecret: { name: string; reason: string } | null;
+  /** Follow-up ideas from the last finished task. */
+  suggestions: string[];
+  /** Plan mode: the last reply is a plan waiting for the user to press Build. */
+  planPending: boolean;
   leaseOwner: string;
   leaseUntil: string;
   heartbeatAt: string;
@@ -101,6 +107,15 @@ function toSession(
           }
         : null,
     question: String(r.question ?? ""),
+    pendingSecret:
+      r.pendingSecret && typeof r.pendingSecret === "object" && (r.pendingSecret as { name?: unknown }).name
+        ? {
+            name: String((r.pendingSecret as { name: unknown }).name),
+            reason: String((r.pendingSecret as { reason?: unknown }).reason ?? ""),
+          }
+        : null,
+    suggestions: Array.isArray(r.suggestions) ? (r.suggestions as unknown[]).map(String).slice(0, 4) : [],
+    planPending: r.planPending === true,
     leaseOwner: String(r.leaseOwner ?? ""),
     leaseUntil: String(r.leaseUntil ?? ""),
     heartbeatAt: String(r.heartbeatAt ?? ""),
@@ -146,6 +161,9 @@ export async function deleteSessionMessages(workspaceId: string, uid: string) {
     statusLine: "",
     goal: "",
     pendingAccount: null,
+    pendingSecret: null,
+    suggestions: [],
+    planPending: false,
     question: "",
     creditsUsed: 0,
     computeCredits: 0,

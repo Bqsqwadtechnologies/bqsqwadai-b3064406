@@ -9,7 +9,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { streamText, type UIMessage } from "ai";
 
-const MAX_BODY = 2 * 1024 * 1024;
+/** Room for a couple of screenshots or design images attached to a message. */
+const MAX_BODY = 8 * 1024 * 1024;
 /** Steps per streamed segment; autopilot chains segments for long tasks. */
 const MAX_STEPS = 40;
 /** Keep a single segment well inside request limits. */
@@ -23,6 +24,10 @@ type Body = {
   workspaceId?: string;
   requestId?: string;
   autopilot?: { enabled?: boolean; hours?: number; maxCredits?: number };
+  /** "plan" inspects and proposes a plan only; "build" (default) makes the changes. */
+  mode?: "plan" | "build";
+  /** Set by the Publish button: allows the agent to publish in this message. */
+  publish?: boolean;
 };
 
 export const Route = createFileRoute("/api/codron/agent")({
@@ -120,6 +125,9 @@ export const Route = createFileRoute("/api/codron/agent")({
           status: "running",
           question: "",
           pendingAccount: null,
+          pendingSecret: null,
+          suggestions: [],
+          planPending: false,
         };
         // A task only starts fresh when there is no ongoing autopilot task.
         // Answering a question, connecting an account or pressing Continue keeps
@@ -180,6 +188,18 @@ export const Route = createFileRoute("/api/codron/agent")({
         const abort = new AbortController();
         request.signal?.addEventListener?.("abort", () => abort.abort());
         const autopilotOn = Boolean(patch.autopilot ?? current.autopilot);
+        const extrasLib = await import("@/lib/codron-extras");
+        const planOnly = body.mode === "plan" && !autopilotOn && !isContinue;
+        const allowPublish = body.publish === true || extrasLib.isPublishIntent(lastText);
+        if (planOnly) await session.patchSession(workspaceId, uid, { planPending: true });
+        const extrasServer = await import("@/lib/codron-extras.server");
+        const [projectSettings, secretList] = await Promise.all([
+          extrasServer.readProjectSettings(uid, workspaceId).catch(() => null),
+          extrasServer.listSecrets(uid, workspaceId).catch(() => []),
+        ]);
+        const settingsNote = projectSettings
+          ? extrasLib.settingsPrompt(projectSettings, secretList.map((x) => x.name))
+          : "";
         const ctx: import("@/lib/codron-agent.server").CodronAgentContext = {
           uid,
           workspaceId,
@@ -187,6 +207,9 @@ export const Route = createFileRoute("/api/codron/agent")({
           pricing,
           stop: { reason: null },
           abort,
+          planOnly,
+          allowPublish,
+          idToken,
           deadline: autopilotOn
             ? String(patch.deadline ?? current.deadline ?? "") || undefined
             : undefined,
@@ -216,7 +239,7 @@ export const Route = createFileRoute("/api/codron/agent")({
 
         const result = streamText({
           model,
-          system: `${CODRON_AGENT_SYSTEM}\n\nWorkspace id: ${workspaceId}.${autopilotOn ? " Autopilot is ON: keep working through the plan until it is finished, without asking unless truly blocked." : ""}`,
+          system: `${CODRON_AGENT_SYSTEM}\n\nWorkspace id: ${workspaceId}.${autopilotOn ? " Autopilot is ON: keep working through the plan until it is finished, without asking unless truly blocked." : ""}${allowPublish ? "\n\nThe user asked to publish in this message: build, verify, then call publish_site." : ""}${settingsNote}${planOnly ? `\n\n${extrasLib.CODRON_PLAN_MODE_NOTE}` : ""}`,
           messages: await agent.modelMessages(messages, tools),
           tools,
           stopWhen: agent.stopConditions(ctx, MAX_STEPS, MAX_SEGMENT_MS),

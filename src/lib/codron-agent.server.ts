@@ -14,6 +14,7 @@ import {
   type UIMessage,
 } from "ai";
 import { z } from "zod";
+import { CODRON_PLAN_BLOCKED_TOOLS, cleanSuggestions, normalizeSecretName } from "@/lib/codron-extras";
 import type { CodronPricingConfig } from "@/lib/codron-pricing";
 import {
   CODRON_ACCOUNT_IDS,
@@ -22,7 +23,7 @@ import {
 } from "@/lib/codron-accounts";
 
 /** Tools that hand control back to the user and end the current segment. */
-export const CODRON_STOP_TOOLS = ["finish_task", "request_account", "ask_user"] as const;
+export const CODRON_STOP_TOOLS = ["finish_task", "request_account", "ask_user", "request_secret"] as const;
 export const CODRON_AUTOPILOT_CONTINUE =
   "[autopilot] Continue the task. Re-read .codron/TASK.md for the plan and progress, then carry out the next steps. Call finish_task when everything is done and verified.";
 
@@ -43,6 +44,12 @@ export type CodronAgentContext = {
   checkedAt?: number;
   /** Last balance read, reused for a few seconds between tool calls. */
   fundsCache?: { at: number; balance: number };
+  /** Plan mode: inspect and plan only, no file changes. */
+  planOnly?: boolean;
+  /** True only when the user explicitly asked to publish in this message. */
+  allowPublish?: boolean;
+  /** The caller's sign-in token, for features billed through other services (images). */
+  idToken?: string;
 };
 
 /** Smallest balance needed before another agent step or tool is allowed to run. */
@@ -135,6 +142,8 @@ function guardTools(ctx: CodronAgentContext, tools: ToolSet): ToolSet {
     out[name] = {
       ...t,
       execute: async (...args: unknown[]) => {
+        if (ctx.planOnly && (CODRON_PLAN_BLOCKED_TOOLS as readonly string[]).includes(name))
+          return "Not run: Plan mode is on. Only read and plan; the user will press Build to start the changes.";
         if (!(await checkTaskActive(ctx)))
           return `Not run: the task is ${ctx.stop.reason ?? "stopped"}. Stop now.`;
         if (!(await ensureFundsForNextStep(ctx)))
@@ -258,6 +267,7 @@ export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet
   const dt = await import("@/lib/daytona.server");
   const session = await import("@/lib/codron-session.server");
   const accounts = await import("@/lib/codron-accounts.server");
+  const extras = await import("@/lib/codron-extras.server");
   const { uid, workspaceId } = ctx;
   const toolbox = async () => (await wsLib.openWorkspace(uid, workspaceId)).toolbox;
 
@@ -314,10 +324,12 @@ export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet
         timeout_seconds: z.number().int().min(5).max(600).optional(),
       }),
       execute: async ({ command, timeout_seconds }) => {
+        const env = await extras.secretEnv(uid, workspaceId);
         const r = await dt.execCommand(await toolbox(), command, {
           timeoutSec: timeout_seconds ?? 120,
+          env,
         });
-        return `exit ${r.exitCode}\n${short(r.output)}`;
+        return `exit ${r.exitCode}\n${short(accounts.redactSecrets(r.output, env))}`;
       },
     }),
     start_background: tool({
@@ -328,7 +340,11 @@ export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet
         const tb = await toolbox();
         const log = `.codron-logs/${Date.now()}.log`;
         await dt.execCommand(tb, "mkdir -p .codron-logs", { timeoutSec: 10 });
-        await dt.execBackground(tb, command, `${dt.WORKSPACE_ROOT}/${log}`);
+        const env = await extras.secretEnv(uid, workspaceId);
+        const exports = Object.entries(env)
+          .map(([k, v]) => `export ${k}='${v.replace(/'/g, "'\\''")}'`)
+          .join("\n");
+        await dt.execBackground(tb, exports ? `${exports}\n${command}` : command, `${dt.WORKSPACE_ROOT}/${log}`);
         return `Started. Logs: ${log}. Use read_log to check progress.`;
       },
     }),
@@ -386,14 +402,33 @@ export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet
       },
     }),
     search_web: tool({
-      description: "Free web search for documentation and examples. Returns titles and URLs.",
-      inputSchema: z.object({ query: z.string().min(2) }),
-      execute: async ({ query }) => {
-        const script = `python3 - <<'PY'\nimport urllib.request,urllib.parse,re,html\nq=${JSON.stringify(query)}\nreq=urllib.request.Request('https://html.duckduckgo.com/html/?q='+urllib.parse.quote(q),headers={'User-Agent':'Mozilla/5.0'})\nt=urllib.request.urlopen(req,timeout=20).read().decode('utf8','ignore')\nfor m in list(re.finditer(r'class="result__a" href="([^"]+)"[^>]*>(.*?)</a>',t))[:8]:\n  u=m.group(1)\n  if 'uddg=' in u: u=urllib.parse.unquote(u.split('uddg=')[1].split('&')[0])\n  print(html.unescape(re.sub('<[^>]+>','',m.group(2))),'-',u)\nPY`;
-        return (
-          short((await dt.execCommand(await toolbox(), script, { timeoutSec: 40 })).output) ||
-          "No results."
-        );
+      description:
+        "Search the web for documentation, examples, current versions or facts. Returns titles, links and short extracts. Uses the user's web search credits (per website returned), so search with a precise query and only when it helps.",
+      inputSchema: z.object({
+        query: z.string().min(2).max(300),
+        deep: z.boolean().optional().describe("True for a deeper research search (more sources)."),
+      }),
+      execute: async ({ query, deep }) => {
+        const { searchWebCharged } = await import("@/lib/search.server");
+        try {
+          const res = await searchWebCharged({
+            uid,
+            query,
+            limit: deep ? 8 : 5,
+            deep: deep === true,
+            feature: "codron",
+            requestId: `codron:${workspaceId}:${ctx.requestId}:search:${query.slice(0, 80)}`,
+          });
+          if (!res.results.length) return "No results.";
+          return short(
+            res.results
+              .map((r, n) => `${n + 1}. ${r.title}\n${r.url}\n${(r.snippet ?? "").slice(0, 600)}`)
+              .join("\n\n"),
+            12_000,
+          );
+        } catch (e) {
+          return `Search unavailable: ${e instanceof Error ? e.message : "try again later"}.`;
+        }
       },
     }),
     fetch_url: tool({
@@ -418,15 +453,74 @@ export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet
     }),
     publish_site: tool({
       description:
-        "Publish the project to the web at a permanent public BQ-Codron address (bqsqwadai.com/sites/<slug>/). Runs the production build and uploads the static output (index.html required, max 15 MB). Costs the user publish credits per version, so only call it when the user asked to publish, deploy or put the site live, and after the build passes.",
+        "Publish the project to the web at a permanent public BQ-Codron address (bqsqwadai.com/sites/<slug>/). Runs the production build and uploads the static output (index.html required, max 15 MB). Costs the user publish credits per version. NEVER call it on your own initiative: only when the user's latest message explicitly asks to publish, deploy or go live, and after the build passes.",
       inputSchema: z.object({
         slug: z.string().max(40).optional().describe("Lowercase web address; omit to keep the current one."),
         folder: z.string().max(200).optional().describe("Project folder, if not found automatically."),
       }),
       execute: async ({ slug, folder }) => {
+        if (!ctx.allowPublish)
+          return "Not published. Publishing only happens when the user presses Publish (or clearly asks you to publish in their message). Tell them the project is ready and they can press Publish at the top of the workspace.";
         const pub = await import("@/lib/codron-publish.server");
         const site = await pub.publishSite(uid, workspaceId, { slug, folder });
         return `Published v${site.version} (${site.files} files): ${site.url}`;
+      },
+    }),
+    screenshot_preview: tool({
+      description:
+        "Look at the running app like the user would: takes a screenshot of a local server (for example port 5173) on a desktop, tablet or phone screen and returns the image plus any page errors. Use it after UI changes to check layout, spacing and that nothing is broken. The first use installs a headless browser (about a minute).",
+      inputSchema: z.object({
+        port: z.number().int().min(1024).max(65535).optional(),
+        path: z.string().max(300).optional().describe("Page path, e.g. / or /settings"),
+        device: z.enum(["desktop", "laptop", "tablet", "phone"]).optional(),
+      }),
+      execute: async ({ port, path, device }) => {
+        try {
+          const shot = await extras.screenshotPreview(uid, workspaceId, { port, path, device });
+          return { ok: true, device: shot.device, errors: shot.errors, image: shot.base64 };
+        } catch (e) {
+          return { ok: false, error: e instanceof Error ? e.message : "Screenshot failed." };
+        }
+      },
+      toModelOutput: ({ output }) => {
+        const o = output as { ok: boolean; device?: string; errors?: string[]; image?: string; error?: string };
+        if (!o?.ok || !o.image) return { type: "text", value: o?.error ?? "Screenshot failed." };
+        return {
+          type: "content",
+          value: [
+            {
+              type: "text",
+              text: `Screenshot (${o.device}).${o.errors?.length ? ` Page errors:\n${o.errors.join("\n")}` : " No page errors."}`,
+            },
+            { type: "image-data", data: o.image, mediaType: "image/png" },
+          ],
+        };
+      },
+    }),
+    generate_asset: tool({
+      description:
+        "Create a real image for the project (logo, app icon, hero illustration, background, game sprite or texture) and save it into the workspace. Charged at the normal image creation price. Describe style, colours and subject; ask for a plain background for sprites and icons.",
+      inputSchema: z.object({
+        prompt: z.string().min(5).max(2000),
+        path: z.string().max(200).describe("Where to save it, e.g. public/logo.png"),
+        quality: z.enum(["standard", "hd"]).optional(),
+      }),
+      execute: async ({ prompt, path, quality }) => {
+        try {
+          const r = await extras.generateAsset(uid, workspaceId, ctx.idToken, { prompt, path, quality });
+          return `Saved image to ${r.path} (${Math.round(r.bytes / 1024)} KB).`;
+        } catch (e) {
+          return `Image not created: ${e instanceof Error ? e.message : "try again"}`;
+        }
+      },
+    }),
+    list_secrets: tool({
+      description:
+        "List the names of the project secrets (API keys the user saved for this project). Values are never shown; they are available as environment variables in run_command and start_background.",
+      inputSchema: z.object({}),
+      execute: async () => {
+        const list = await extras.listSecrets(uid, workspaceId);
+        return list.length ? list.map((x) => x.name).join("\n") : "No project secrets saved yet.";
       },
     }),
     checkpoint_create: tool({
@@ -580,9 +674,17 @@ export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet
     finish_task: tool({
       description:
         "Call once the whole task is complete and verified. Ends autopilot. Include what was built, how it was verified and anything left for the user.",
-      inputSchema: z.object({ summary: z.string().max(4000) }),
-      execute: async ({ summary }) => {
+      inputSchema: z.object({
+        summary: z.string().max(4000),
+        suggestions: z
+          .array(z.string().max(140))
+          .max(4)
+          .optional()
+          .describe("Up to 4 short next things the user might ask for, written as the user would type them."),
+      }),
+      execute: async ({ summary, suggestions }) => {
         await session.patchSession(workspaceId, uid, {
+          suggestions: cleanSuggestions(suggestions),
           status: "done",
           autopilot: false,
           statusLine: "Task complete.",
@@ -605,6 +707,27 @@ export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet
         });
         ctx.stop.reason = "waiting_user";
         return "Question shown to the user. Stop now and wait for their reply.";
+      },
+    }),
+    request_secret: tool({
+      description:
+        "Ask the user to add a project secret (an API key or password for a service THEY chose, e.g. STRIPE_SECRET_KEY). Pauses until they save it in the workspace's Secrets panel. Never ask them to paste keys into the chat.",
+      inputSchema: z.object({
+        name: z.string().max(64).describe("Environment variable name, e.g. OPENWEATHER_API_KEY"),
+        reason: z.string().max(500).describe("What it is for and where they can get it, in plain words."),
+      }),
+      execute: async ({ name, reason }) => {
+        const clean = normalizeSecretName(name);
+        const have = (await extras.listSecrets(uid, workspaceId)).some((x) => x.name === clean);
+        if (have) return `${clean} is already saved and available as an environment variable.`;
+        await session.patchSession(workspaceId, uid, {
+          status: "waiting_user",
+          question: `Please add the secret ${clean} in Secrets. ${reason}`.slice(0, 1000),
+          pendingSecret: { name: clean, reason },
+          statusLine: `Waiting for you to add ${clean}.`,
+        });
+        ctx.stop.reason = "waiting_user";
+        return `The user was asked to add ${clean} in the Secrets panel. Stop now and wait.`;
       },
     }),
     connected_accounts: tool({
