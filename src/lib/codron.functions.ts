@@ -97,6 +97,31 @@ export const codronCreateWorkspace = createServerFn({ method: "POST" })
     return createWorkspace(uid, data).catch(friendly);
   });
 
+/** A30: rename or move a workspace to a folder (owner only, does not wake it). */
+export const codronOrganizeWorkspace = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        idToken: token,
+        workspaceId: wsId,
+        name: z.string().max(80).optional(),
+        folder: z.string().max(60).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const user = await userFrom(data.idToken);
+    const { organizeWorkspace } = await import("./codron-workspace.server");
+    const res = await organizeWorkspace(user.uid, data.workspaceId, data).catch(friendly);
+    if (data.name !== undefined) {
+      const accessLib = await import("./codron-access.server");
+      void accessLib
+        .logActivity(data.workspaceId, user, "renamed", res.workspace.name)
+        .catch(() => undefined);
+    }
+    return res;
+  });
+
 export const codronWorkspaceAction = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z

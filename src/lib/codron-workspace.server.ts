@@ -31,6 +31,8 @@ export type CodronWorkspace = {
   lastActiveAt: string;
   paidUntil: string;
   creditsSpent: number;
+  /** A30: owner's folder label ("" = none). */
+  folder?: string;
 };
 
 const path = (id: string) => `codronWorkspaces/${id}`;
@@ -54,7 +56,28 @@ function toWorkspace(row: Record<string, unknown> | null, id: string): CodronWor
     lastActiveAt: String(row.lastActiveAt ?? ""),
     paidUntil: String(row.paidUntil ?? ""),
     creditsSpent: Number(row.creditsSpent ?? 0),
+    folder: typeof row.folder === "string" ? row.folder : "",
   };
+}
+
+/** A30: rename a workspace or move it to a folder without waking the machine. Owner only. */
+export async function organizeWorkspace(
+  uid: string,
+  id: string,
+  input: { name?: string; folder?: string },
+) {
+  const ws = await getOwned(uid, id);
+  const { cleanFolder } = await import("@/lib/codron-list");
+  const patch: Record<string, unknown> = {};
+  if (input.name !== undefined) {
+    const name = input.name.replace(/\s+/g, " ").trim().slice(0, 80);
+    if (!name) throw new Error("Give the workspace a name.");
+    patch.name = name;
+  }
+  if (input.folder !== undefined) patch.folder = cleanFolder(input.folder);
+  if (!Object.keys(patch).length) return { workspace: ws };
+  await adminSetDoc(path(id), patch);
+  return { workspace: { ...ws, ...patch } as CodronWorkspace };
 }
 
 export async function listWorkspaces(uid: string): Promise<CodronWorkspace[]> {

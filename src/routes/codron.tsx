@@ -75,6 +75,7 @@ import {
   codronGetPricing,
   codronListWorkspaces,
   codronCreateWorkspace,
+  codronOrganizeWorkspace,
   codronWorkspaceAction,
   codronSession,
   codronAccounts,
@@ -86,7 +87,17 @@ import { CodeSearch } from "@/components/codron/CodeSearch";
 import { VersionsPanel } from "@/components/codron/VersionsPanel";
 import { ToolsPanel } from "@/components/codron/ToolsPanel";
 import { CommandPalette, type PaletteAction } from "@/components/codron/CommandPalette";
-import { Bell, Copy, History as HistoryIcon, ScrollText, Users, Wrench } from "lucide-react";
+import { CODRON_SORTS, filterWorkspaces, foldersOf, type CodronSort } from "@/lib/codron-list";
+import {
+  Bell,
+  Copy,
+  FolderInput,
+  History as HistoryIcon,
+  Pencil,
+  ScrollText,
+  Users,
+  Wrench,
+} from "lucide-react";
 import { IdleNotice, useCodronIdle } from "@/components/codron/IdleNotice";
 import { ConsolePanel } from "@/components/codron/ConsolePanel";
 import { ChangesReview } from "@/components/codron/ChangesReview";
@@ -222,6 +233,47 @@ function CodronPage() {
       }
     })();
   }, [handoff, loading, pricing?.available, workspaces]);
+  // A30: search, sort and folders (sort remembered on this device).
+  const [listQuery, setListQuery] = useState("");
+  const [listSort, setListSort] = useState<CodronSort>(() =>
+    typeof window === "undefined"
+      ? "recent"
+      : ((localStorage.getItem("codron:sort") as CodronSort | null) ?? "recent"),
+  );
+  const [listFolder, setListFolder] = useState<string | null>(null);
+  useEffect(() => {
+    localStorage.setItem("codron:sort", listSort);
+  }, [listSort]);
+  const folders = useMemo(() => foldersOf(workspaces), [workspaces]);
+  const shown = useMemo(
+    () =>
+      filterWorkspaces(workspaces, {
+        query: listQuery,
+        folder: listFolder,
+        sort: listSort,
+        label: (t) => pricing?.templates.find((x) => x.id === t)?.label ?? t,
+      }),
+    [workspaces, listQuery, listFolder, listSort, pricing],
+  );
+  const organize = async (ws: Workspace, change: "name" | "folder") => {
+    const current = change === "name" ? ws.name : (ws.folder ?? "");
+    const next = window.prompt(
+      change === "name"
+        ? "New name for this workspace"
+        : `Folder for “${ws.name}” (leave empty to take it out of its folder)${folders.length ? `\nYour folders: ${folders.join(", ")}` : ""}`,
+      current,
+    );
+    if (next === null || next.trim() === current.trim()) return;
+    try {
+      await codronOrganizeWorkspace({
+        data: { idToken: await idToken(), workspaceId: ws.id, [change]: next },
+      });
+      await refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not update the workspace.");
+    }
+  };
+
   // A28: duplicate a workspace (same template and size, files and history copied).
   const [dupBusy, setDupBusy] = useState<string | null>(null);
   const duplicate = async (ws: Workspace) => {
@@ -330,7 +382,55 @@ function CodronPage() {
           </div>
         )}
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {workspaces.length > 0 && (
+          <div className="mt-8 flex flex-wrap items-center gap-2">
+            <Input
+              value={listQuery}
+              onChange={(e) => setListQuery(e.target.value)}
+              placeholder="Search workspaces"
+              aria-label="Search workspaces"
+              className="h-9 w-full sm:w-64"
+            />
+            <select
+              value={listSort}
+              onChange={(e) => setListSort(e.target.value as CodronSort)}
+              aria-label="Sort workspaces"
+              className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+            >
+              {CODRON_SORTS.map((o) => (
+                <option key={o.id} value={o.id}>
+                  Sort: {o.label}
+                </option>
+              ))}
+            </select>
+            {folders.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {[
+                  { id: null as string | null, label: "All" },
+                  ...folders.map((f) => ({ id: f as string | null, label: f })),
+                  { id: "" as string | null, label: "No folder" },
+                ].map((f) => (
+                  <Button
+                    key={f.label + String(f.id)}
+                    size="sm"
+                    variant={listFolder === f.id ? "default" : "outline"}
+                    className="h-8 gap-1 text-xs"
+                    onClick={() => setListFolder(f.id)}
+                  >
+                    {f.id ? <Folder className="h-3.5 w-3.5" /> : null}
+                    {f.label}
+                  </Button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {!loading && workspaces.length > 0 && shown.length === 0 && (
+            <div className="col-span-full rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+              No workspaces match. Try another search or folder.
+            </div>
+          )}
           {loading && (
             <div className="col-span-full flex items-center gap-2 text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -360,7 +460,7 @@ function CodronPage() {
               Your workspaces and workspaces shared with you
             </div>
           )}
-          {workspaces.map((ws) => (
+          {shown.map((ws) => (
             <div key={ws.id} className="relative">
               <button
                 onClick={() => openWorkspace(ws)}
@@ -398,26 +498,49 @@ function CodronPage() {
                   {pricing?.templates.find((t) => t.id === ws.template)?.label ?? ws.template} ·{" "}
                   {ws.size}
                 </div>
-                <div className="mt-1 text-xs text-muted-foreground">
+                <div className="mt-1 pr-40 text-xs text-muted-foreground">
                   Last active {new Date(ws.lastActiveAt).toLocaleString()}
+                  {ws.folder ? ` · ${ws.folder}` : ""}
                 </div>
               </button>
               {(ws.role ?? "owner") === "owner" && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="absolute bottom-3 right-3 h-7 gap-1 px-2 text-xs"
-                  disabled={dupBusy !== null || !pricing?.available}
-                  title="Make a copy of this workspace with all its files"
-                  onClick={() => void duplicate(ws)}
-                >
-                  {dupBusy === ws.id ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                  Duplicate
-                </Button>
+                <div className="absolute bottom-3 right-3 flex items-center gap-0.5">
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-7 w-7"
+                    title="Rename"
+                    aria-label="Rename workspace"
+                    onClick={() => void organize(ws, "name")}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-7 w-7"
+                    title={ws.folder ? `Folder: ${ws.folder}` : "Move to a folder"}
+                    aria-label="Move to a folder"
+                    onClick={() => void organize(ws, "folder")}
+                  >
+                    <FolderInput className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 gap-1 px-2 text-xs"
+                    disabled={dupBusy !== null || !pricing?.available}
+                    title="Make a copy of this workspace with all its files"
+                    onClick={() => void duplicate(ws)}
+                  >
+                    {dupBusy === ws.id ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    Duplicate
+                  </Button>
+                </div>
               )}
             </div>
           ))}
