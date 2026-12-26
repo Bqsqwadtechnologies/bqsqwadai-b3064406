@@ -43,6 +43,7 @@ import {
 } from "lucide-react";
 import { LogoMark } from "@/components/Logo";
 import { TrashDialog } from "@/components/codron/TrashDialog";
+import { FileComments } from "@/components/codron/FileComments";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -1259,6 +1260,13 @@ function WorkspaceView({
                     onSave={() => void saveFile()}
                     jump={jump}
                     readOnly={!canEdit}
+                  />
+                  <FileComments
+                    act={act}
+                    path={openPath}
+                    role={role}
+                    myUid={getFirebaseAuth().currentUser?.uid ?? ""}
+                    onJump={(line) => setJump({ line, nonce: Date.now() })}
                   />
                 </>
               ) : (

@@ -677,6 +677,21 @@ async function buildAllCodronTools(ctx: CodronAgentContext): Promise<ToolSet> {
           .join("\n");
       },
     }),
+    file_comments: tool({
+      description:
+        "Read the open comments people left on files and lines in this workspace (file, line, author, text). Use it when the user asks to address, fix or answer the comments.",
+      inputSchema: z.object({ path: z.string().max(300).optional() }),
+      execute: async ({ path }) => {
+        const cm = await import("@/lib/codron-comments.server");
+        const open = (await cm.listComments(workspaceId).catch(() => []))
+          .filter((c) => !c.resolved && (!path || c.path === path));
+        if (!open.length) return "There are no open comments.";
+        return open
+          .slice(0, 40)
+          .map((c) => `${c.path}${c.line ? `:${c.line}` : ""} — ${c.authorName}: ${c.text}`)
+          .join("\n");
+      },
+    }),
     read_console: tool({
       description:
         "Read the newest output of the running dev server or background command, with any errors and their file and line listed first.",

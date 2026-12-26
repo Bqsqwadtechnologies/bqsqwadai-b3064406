@@ -262,6 +262,10 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
           "site_stats",
           "site_errors",
           "site_errors_clear",
+          "comments",
+          "comment_add",
+          "comment_resolve",
+          "comment_delete",
           "checkpoints",
           "checkpoint",
           "restore",
@@ -311,6 +315,10 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
         glob: z.string().max(60).optional(),
         paths: z.array(z.string().max(300)).max(200).optional(),
         lines: z.number().int().min(20).max(400).optional(),
+        line: z.number().int().min(0).max(1_000_000).optional(),
+        text: z.string().max(2000).optional(),
+        commentId: z.string().max(40).optional(),
+        resolved: z.boolean().optional(),
       })
       .parse(d),
   )
@@ -392,6 +400,33 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
         case "site_errors_clear": {
           const pub = await import("./codron-publish.server");
           return await pub.clearSiteErrors(uid, data.workspaceId);
+        }
+        // A32: comments on files and lines (rules in codron-comments.ts).
+        case "comments": {
+          const cm = await import("./codron-comments.server");
+          return { comments: await cm.listComments(data.workspaceId) };
+        }
+        case "comment_add":
+        case "comment_resolve":
+        case "comment_delete": {
+          await ws.assertOwned(uid, data.workspaceId);
+          const cm = await import("./codron-comments.server");
+          const actor = { uid: user.uid, name: accessLib.actorName(user), role: access.role };
+          const id = data.commentId ?? "";
+          const op =
+            data.action === "comment_add"
+              ? {
+                  kind: "add" as const,
+                  id: crypto.randomUUID().slice(0, 12),
+                  path: data.path ?? "",
+                  line: data.line,
+                  text: data.text ?? "",
+                }
+              : data.action === "comment_resolve"
+                ? { kind: "resolve" as const, id, resolved: data.resolved !== false }
+                : { kind: "delete" as const, id };
+          const comments = await cm.changeComments(data.workspaceId, op, actor);
+          return { comments };
         }
       }
       // Developer tools: versions, tests, lint, packages, audit and GitHub (same on web and app).

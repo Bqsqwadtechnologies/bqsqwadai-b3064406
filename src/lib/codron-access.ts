@@ -108,6 +108,11 @@ export const CODRON_ACTION_PERMISSION: Record<string, CodronPermission> = {
   site_errors_clear: "publish",
   site_stats: "view",
   site_errors: "view",
+  // A32: anyone with access can comment; resolve/delete rules live in codron-comments.ts.
+  comments: "view",
+  comment_add: "view",
+  comment_resolve: "view",
+  comment_delete: "view",
   secret_set: "secrets",
   secret_delete: "secrets",
   settings_set: "settings",
