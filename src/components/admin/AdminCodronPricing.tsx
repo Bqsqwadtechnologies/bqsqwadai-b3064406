@@ -99,7 +99,7 @@ export function AdminCodronPricing() {
     <>
       <Section
         title="BQ-Codron workspace pricing"
-        description="Exact credits charged for coding workspaces and the BQ-Codron agent. Each price is charged exactly as entered; there is no multiplier."
+        description="Exact credits charged for coding workspaces and the BQ-Codron agent. Each price is charged exactly as entered; there is no multiplier. Turn an item off to make it free. Users never see this price list; they only see their balance. Web search inside BQ-Codron uses the normal web search price, and generated images use the normal image price. Screenshots, checks, tests, secrets, settings and versions are free."
       >
         {loading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -120,6 +120,7 @@ export function AdminCodronPricing() {
                   <tr>
                     <th className="py-2">Item</th>
                     <th>Credits per unit (exact)</th>
+                    <th>Default</th>
                     <th>On</th>
                   </tr>
                 </thead>
@@ -143,6 +144,29 @@ export function AdminCodronPricing() {
                             className="w-44"
                             inputMode="decimal"
                           />
+                        </td>
+                        <td className="pr-2 pt-2 text-xs text-muted-foreground">
+                          <div className="flex items-center gap-1.5">
+                            <span>{d.enabled ? d.credits : "Free"}</span>
+                            {(!r.enabled || Number(r.credits) === 0) && (
+                              <Badge variant="secondary">Free now</Badge>
+                            )}
+                            {(String(d.credits) !== r.credits || d.enabled !== r.enabled) && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-6 px-1.5 text-xs"
+                                onClick={() =>
+                                  setRows({
+                                    ...rows,
+                                    [k]: { credits: String(d.credits), enabled: d.enabled },
+                                  })
+                                }
+                              >
+                                Use default
+                              </Button>
+                            )}
+                          </div>
                         </td>
                         <td className="pt-2">
                           <Switch

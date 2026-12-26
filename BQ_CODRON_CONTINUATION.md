@@ -105,3 +105,60 @@ Done: 2 on web (Android search sheet still to do), 6 (Versions; published-versio
 - Friendly errors, loading and empty states, and confirmation before destructive actions.
 - Typecheck, tests and build pass; Android CI is green.
 - Commit message lists what changed on each platform.
+
+---
+
+## 5. Dec 26 — pass 2 (Main-Chat-style workspace chat)
+
+Website commits `c8146959e0`, `1b6652ce24`, `ad4940734e`; app branch `codron-chat-android` (merged to `main` after CI passed).
+
+**Behaviour rules added by the owner:**
+- Choosing the **BQ-Codron** model in Main Chat sends the message straight to the workspace, which starts working. The first message of a chat starts a new workspace. Later messages in that chat continue in the same one (linked per device: `localStorage` `bq-codron-chat-ws` / SharedPreferences `bq_codron_chat_ws`). No offer card and no price is shown.
+- The workspace chat **looks like Main Chat**: the same white, rounded, glowing composer, plain language and no raw tool or command rows. Steps are grouped into one "Worked through N steps" card.
+- **Publishing only happens from the Publish button.** The agent's `publish_site` tool is only allowed when the request has `publish: true` or the user's own message clearly asks to publish (`isPublishIntent`). Autopilot and background runs can never publish.
+
+**Done (both platforms unless noted):**
+- Plan / Build switch (`mode: "plan"` blocks every changing tool; "Plan ready → Build" card sends `CODRON_BUILD_APPROVED`).
+- Image attachments in the agent chat (max 3, about 2.5 MB each). They are removed from stored history (`stripInlineMedia`).
+- Follow-up suggestion chips (`session.suggestions`, fallback `DEFAULT_FOLLOW_UPS`) and starter ideas per template.
+- Encrypted project secrets (`secrets`, `secret_set`, `secret_delete`). They are injected into run commands, and the agent asks for one with `request_secret` and a secure form.
+- Project settings (`settings`, `settings_set`): folder, start and build command, output folder, port, standing instructions.
+- `screenshot_preview` agent tool plus a `screenshot` action. Web has Desktop/Laptop/Tablet/Phone preview frames; Android has a "Quick look" with phone/tablet/desktop.
+- `generate_asset` (charged as image generation) and `search_web` (now charged through `searchWebCharged`, the normal search credits).
+- Header Publish button and Settings, Stop renamed Pause, Agent tab renamed **Chat**.
+- Quick actions that auto-published were removed from Android.
+
+**Still to do:** see the roadmap below. Items marked ✅ are done.
+
+## 6. Feature roadmap (30 items; researched against leading AI app builders)
+
+1. ✅ Plan mode with approval before building
+2. ✅ Image/screenshot → app (attach images in chat)
+3. ✅ Encrypted secrets with a secure request form
+4. ✅ Project settings and standing instructions
+5. ✅ Agent looks at its own UI (screenshot tool)
+6. ✅ Device preview sizes
+7. ✅ Charged web search inside the agent
+8. ✅ Asset generation (icons and images)
+9. ✅ Follow-up suggestions
+10. ✅ Direct Main Chat → workspace hand-off
+11. ✅ Manual-only publishing
+12. ✅ Versions / checkpoints (earlier pass)
+13. ✅ GitHub import / push (earlier pass)
+14. ✅ Tests, lint/fix, package install, site audit (earlier pass)
+15. ☐ Visual edit: tap an element in the preview to change it
+16. ☐ Clickable console errors that jump to file and line
+17. ☐ Real Lighthouse against the running preview
+18. ☐ Per-project database setup with generated client code
+19. ☐ Published-version history with one-tap rollback
+20. ☐ Custom domains for published sites
+21. ☐ Share read-only link and invite collaborators
+22. ☐ Templates gallery with preview images
+23. ☐ PWA → Android package (TWA) download
+24. ☐ PDF and ZIP attachments in the agent chat
+25. ☐ Voice input in the workspace composer (reuse Main Chat dictation)
+26. ☐ "Update my site X" from Main Chat for an existing workspace (pick by name)
+27. ☐ Push notifications when an Autopilot task finishes or needs you
+28. ☐ Idle auto-pause notice and retry with backoff on sandbox start
+29. ☐ Offline handling and editor autosave on Android
+30. ☐ Usage analytics events (no personal data) for create, run, publish and errors
