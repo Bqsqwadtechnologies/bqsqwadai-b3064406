@@ -75,6 +75,7 @@ export function rolePermissions(role: CodronRole): CodronPermission[] {
 /** Permission needed for each workspace action (website and app use the same list). */
 export const CODRON_ACTION_PERMISSION: Record<string, CodronPermission> = {
   tree: "view",
+  keepalive: "view",
   read: "view",
   changes: "view",
   site: "view",

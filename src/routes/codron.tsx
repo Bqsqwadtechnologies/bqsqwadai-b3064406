@@ -87,6 +87,7 @@ import { VersionsPanel } from "@/components/codron/VersionsPanel";
 import { ToolsPanel } from "@/components/codron/ToolsPanel";
 import { CommandPalette, type PaletteAction } from "@/components/codron/CommandPalette";
 import { Bell, History as HistoryIcon, ScrollText, Users, Wrench } from "lucide-react";
+import { IdleNotice, useCodronIdle } from "@/components/codron/IdleNotice";
 import { ConsolePanel } from "@/components/codron/ConsolePanel";
 import { ChangesReview } from "@/components/codron/ChangesReview";
 import { ProblemsPanel } from "@/components/codron/ProblemsPanel";
@@ -541,6 +542,8 @@ function WorkspaceView({
     null,
   );
   const [changesBusy, setChangesBusy] = useState(false);
+  // A15: pause live panels and show a notice when nobody uses the page.
+  const idle = useCodronIdle();
 
   const act = useCallback(
     async (payload: Record<string, unknown>) =>
@@ -909,6 +912,12 @@ function WorkspaceView({
           )}
         </div>
       </header>
+      <IdleNotice
+        phase={idle.phase}
+        secondsLeft={idle.secondsLeft}
+        act={act}
+        onResumed={idle.touch}
+      />
 
       <div className="flex min-h-0 flex-1">
         <aside className="hidden w-64 shrink-0 flex-col border-r border-border md:flex">
@@ -1068,7 +1077,7 @@ function WorkspaceView({
             <TabsContent value="console" className="flex min-h-0 flex-1 flex-col px-3 pb-3">
               <ConsolePanel
                 act={act}
-                active={tab === "console"}
+                active={tab === "console" && idle.phase !== "idle"}
                 onOpen={(p, line) => void openFile(p, line)}
               />
             </TabsContent>

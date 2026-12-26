@@ -5,7 +5,7 @@
  * the Plan / Build switch. Used by the workspace page; the Android app mirrors
  * the same layout.
  */
-import { useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUp,
   CheckCircle2,
@@ -13,6 +13,7 @@ import {
   ImagePlus,
   ListChecks,
   Loader2,
+  Mic,
   Square,
   Sparkles,
   X,
@@ -22,6 +23,8 @@ import {
 import type { FileUIPart } from "ai";
 import { Button } from "@/components/ui/button";
 import { activityLabel } from "@/lib/codron-extras";
+import { DictationBar } from "@/components/chat/DictationBar";
+import { useDictation } from "@/hooks/use-dictation";
 
 export type ToolPart = {
   type: string;
@@ -189,6 +192,32 @@ export function CodronComposer({
   const [input, setInput] = useState("");
   const [files, setFiles] = useState<FileUIPart[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
+  // A12: voice input, same dictation as Main Chat (talk, then edit or send).
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const appendTranscript = useCallback((text: string) => {
+    setInput((cur) => [cur.trim(), text.trim()].filter(Boolean).join(" "));
+    setVoiceError(null);
+  }, []);
+  const filesRef = useRef(files);
+  filesRef.current = files;
+  const inputRef = useRef(input);
+  inputRef.current = input;
+  const dictation = useDictation({
+    manual: false,
+    autoTranscribe: true,
+    onTranscribed: appendTranscript,
+    onSend: (text) => {
+      const combined = [inputRef.current.trim(), text.trim()].filter(Boolean).join(" ");
+      if (!combined || busy) return;
+      onSend(combined, filesRef.current);
+      setInput("");
+      setFiles([]);
+    },
+    onError: (m) => {
+      setVoiceError(m);
+      onError?.(m);
+    },
+  });
 
   const addFiles = async (list: FileList | null) => {
     if (!list) return;
@@ -250,53 +279,84 @@ export function CodronComposer({
             ))}
           </div>
         )}
-        <div className="flex min-w-0 items-start gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="mt-0.5 size-8 shrink-0 rounded-full"
-            aria-label="Attach an image"
-            disabled={busy}
-            onClick={() => fileRef.current?.click()}
-          >
-            <ImagePlus className="size-5" />
-          </Button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            multiple
-            className="hidden"
-            onChange={(e) => {
-              void addFiles(e.target.files);
-              e.currentTarget.value = "";
-            }}
+        {dictation.state !== "idle" ? (
+          <DictationBar
+            state={dictation.state}
+            level={dictation.level}
+            seconds={dictation.seconds}
+            language={dictation.language}
+            onLanguageChange={dictation.setLanguage}
+            onStop={dictation.stop}
+            onTranscribe={() => dictation.finishAndTranscribe(false)}
+            onSend={() => dictation.finishAndTranscribe(true)}
+            onDiscard={dictation.cancel}
+            onRetry={dictation.retry}
+            errorMessage={voiceError}
           />
-          <textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onPaste={(e) => {
-              if (e.clipboardData.files.length) {
-                e.preventDefault();
-                void addFiles(e.clipboardData.files);
+        ) : (
+          <div className="flex min-w-0 items-start gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="mt-0.5 size-8 shrink-0 rounded-full"
+              aria-label="Attach an image"
+              disabled={busy}
+              onClick={() => fileRef.current?.click()}
+            >
+              <ImagePlus className="size-5" />
+            </Button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                void addFiles(e.target.files);
+                e.currentTarget.value = "";
+              }}
+            />
+            <textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onPaste={(e) => {
+                if (e.clipboardData.files.length) {
+                  e.preventDefault();
+                  void addFiles(e.clipboardData.files);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
+              rows={1}
+              placeholder={
+                mode === "plan"
+                  ? "Describe what you want — I'll suggest a plan first…"
+                  : "Describe what you want to build or change…"
               }
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                submit();
-              }
-            }}
-            rows={1}
-            placeholder={
-              mode === "plan"
-                ? "Describe what you want — I'll suggest a plan first…"
-                : "Describe what you want to build or change…"
-            }
-            className="max-h-40 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-base outline-none placeholder:text-muted-foreground [field-sizing:content]"
-          />
-        </div>
+              className="max-h-40 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-base outline-none placeholder:text-muted-foreground [field-sizing:content]"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="mt-0.5 size-8 shrink-0 rounded-full"
+              aria-label="Speak your request"
+              title="Speak your request"
+              disabled={busy}
+              onClick={() => {
+                setVoiceError(null);
+                void dictation.start();
+              }}
+            >
+              <Mic className="size-5" />
+            </Button>
+          </div>
+        )}
         <div className="mt-1 flex min-w-0 items-center gap-1.5 border-t border-border/40 px-1 pt-1">
           <div
             className="flex rounded-full border border-border/70 p-0.5 text-xs"

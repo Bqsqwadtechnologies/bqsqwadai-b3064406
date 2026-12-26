@@ -138,6 +138,7 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
           "console",
           "discard_file",
           "keep_files",
+          "keepalive",
         ]),
         path: z.string().max(500).optional(),
         content: z.string().max(1_000_000).optional(),
@@ -364,6 +365,9 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
       }
       const { toolbox } = await ws.openWorkspace(uid, data.workspaceId);
       switch (data.action) {
+        case "keepalive":
+          // openWorkspace above already started (or woke) the workspace.
+          return { ok: true };
         case "tree":
           return { entries: await dt.listTree(toolbox) };
         case "read":
