@@ -208,6 +208,7 @@ The owner approved everything below for the **website and the Android app**. Any
 
 ### 7.3 Removed — do NOT build or show
 - **Video generation** and **Animation Studio** are removed from the website and app (no API key yet, and features that don't work put the Google Play listing at risk). There are no entry points, tiles, sitemap entries or store copy for them. `/animation`, `/animation/official` and `/ai-video-generator` redirect to `/chat`. Server code stays dormant; don't delete pricing documents.
+- ✅ Done 26 Dec (website): Animation tile removed from the module grid, `/animation` + children redirect to `/chat`, sitemap entry removed, offline copy updated, video options hidden from the Enterprise builder (forced off on the server too) and Business Enterprise features, and video generation dropped from the AI-use and privacy legal copy. The Android app already had no video or animation screens (`CoreTest` guards this).
 - **Phone control** (the AI operating someone's phone, calling, texting, reading other apps' notifications or screens) won't be built. The model can't control a phone, and Google Play policy forbids it. Only the safe items in F18 below stay.
 
 ### 7.4 Default prices (credits, server-side only, editable on the admin pricing screen)

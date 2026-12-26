@@ -340,7 +340,7 @@ You keep the rights you already hold in what you submit. Subject to these terms 
       {
         id: "purpose",
         heading: "Purpose",
-        body: `This policy sets out how the AI features of BQ Sqwad AI — chat, live voice, live camera, image and video generation, transcription, translation, agents and business assistants — may be used. It works alongside our [Terms & Conditions](/terms) and [Community Guidelines](/community-guidelines).`,
+        body: `This policy sets out how the AI features of BQ Sqwad AI — chat, live voice, live camera, image generation, transcription, translation, agents and business assistants — may be used. It works alongside our [Terms & Conditions](/terms) and [Community Guidelines](/community-guidelines).`,
       },
       {
         id: "limits",

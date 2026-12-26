@@ -137,7 +137,7 @@ function softenAiProcessing(doc: LegalDocument): LegalDocument {
             s.body.includes("OpenAI") || s.body.includes("Gemini")
               ? `To answer you, relevant prompt content and context are sent to specialised processing services that act only as processors for that request. They are contractually restricted to handling the request and may not use your content to train their own models.
 
-Different features (chat, long-form analysis, image or video generation, speech and transcription) may use different specialised services. Service credentials are held only on our servers and are never shipped inside the Android app.`
+Different features (chat, long-form analysis, image generation, speech and transcription) may use different specialised services. Service credentials are held only on our servers and are never shipped inside the Android app.`
               : s.body,
           ),
         };

@@ -18,6 +18,7 @@ import { startEnterpriseCheckout } from "@/lib/business.functions";
 import {
   ENTERPRISE_DEFAULT_CONFIG,
   ENTERPRISE_FEATURE_KEYS,
+  ENTERPRISE_OFFERED_FEATURE_KEYS,
   ENTERPRISE_FEATURE_LABEL,
   ENTERPRISE_FEATURE_PRICE,
   ENTERPRISE_LIMITS,
@@ -152,7 +153,7 @@ export function EnterprisePlanBuilder({ signedIn, trialUsed }: Props) {
           ))}
 
           <div className="grid gap-2 sm:grid-cols-2">
-            {ENTERPRISE_FEATURE_KEYS.map((key) => (
+            {ENTERPRISE_OFFERED_FEATURE_KEYS.map((key) => (
               <label
                 key={key}
                 className="flex items-center justify-between gap-3 rounded-xl border border-border/50 bg-background/40 p-3 text-xs"

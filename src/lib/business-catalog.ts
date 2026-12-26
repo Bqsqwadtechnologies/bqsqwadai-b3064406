@@ -182,8 +182,7 @@ const PREMIUM_FEATURES: BusinessFeature[] = [
 const ENTERPRISE_FEATURES: BusinessFeature[] = [
   ...PREMIUM_FEATURES,
   "ai_studio",
-  "video_generation",
-  "video_editing",
+  // Video generation and editing are removed from the product (continuation 7.3).
   "live_camera",
   "music_generation",
   "white_label",

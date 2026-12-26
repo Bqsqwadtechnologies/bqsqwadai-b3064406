@@ -82,6 +82,17 @@ export const ENTERPRISE_FEATURE_PRICE: Record<EnterpriseFeatureKey, number> = {
 
 export type EnterpriseFeatureFlags = Record<EnterpriseFeatureKey, boolean>;
 
+/** Features not offered right now (continuation 7.3). Hidden in the builder and always off on the server. */
+export const ENTERPRISE_UNAVAILABLE_FEATURES: ReadonlySet<EnterpriseFeatureKey> = new Set<EnterpriseFeatureKey>([
+  "videoGeneration",
+  "videoEditing",
+]);
+
+/** Feature toggles shown to buyers. */
+export const ENTERPRISE_OFFERED_FEATURE_KEYS: EnterpriseFeatureKey[] = ENTERPRISE_FEATURE_KEYS.filter(
+  (key) => !ENTERPRISE_UNAVAILABLE_FEATURES.has(key),
+);
+
 export const ENTERPRISE_DEFAULT_FEATURES: EnterpriseFeatureFlags = ENTERPRISE_FEATURE_KEYS.reduce(
   (acc, key) => ({ ...acc, [key]: false }),
   {} as EnterpriseFeatureFlags,
@@ -144,7 +155,7 @@ export function clampEnterpriseConfig(input: unknown): EnterpriseConfig {
     Record<string, unknown>
   >;
   const features = ENTERPRISE_FEATURE_KEYS.reduce((acc, key) => {
-    acc[key] = rawFeatures[key] === true;
+    acc[key] = rawFeatures[key] === true && !ENTERPRISE_UNAVAILABLE_FEATURES.has(key);
     return acc;
   }, {} as EnterpriseFeatureFlags);
 

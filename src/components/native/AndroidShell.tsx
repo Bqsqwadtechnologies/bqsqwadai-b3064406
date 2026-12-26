@@ -91,7 +91,7 @@ export function AndroidShell() {
       role="status"
       className="fixed inset-x-0 bottom-0 z-[60] border-t border-border bg-card px-4 py-2 text-center text-xs text-muted-foreground"
     >
-      You are offline. Chat, voice, animation and payments need a connection —
+      You are offline. Chat, voice and payments need a connection —
       they will work again as soon as you are back online.
     </div>
   );
