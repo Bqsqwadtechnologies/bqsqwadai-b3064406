@@ -379,15 +379,16 @@ export async function addPerson(
     actor,
     "member_added",
     `${user?.name ?? email} as ${CODRON_ROLE_LABEL[role]}`,
+    { skipNotifyUids: user ? [user.uid] : [] },
   );
   if (user) {
-    const { notifyTaskComplete } = await import("@/lib/notifications.server");
-    void notifyTaskComplete({
+    const { notifyPerson } = await import("@/lib/codron-notify.server");
+    void notifyPerson({
+      workspaceId: wsId,
       uid: user.uid,
-      kind: "system",
+      topic: "sharing",
       title: "Workspace shared with you",
       body: `${actorName(actor)} gave you ${CODRON_ROLE_LABEL[role]} access to “${access.workspaceName}” in BQ-Codron.`,
-      link: `/codron?ws=${wsId}`,
     }).catch(() => undefined);
   }
   return { invited: !user };
@@ -416,13 +417,26 @@ export async function updatePerson(
     next.spendLimit = normalizeSpendLimit(patch.spendLimit);
   }
   await adminSetDoc(memberPath(wsId, key), next as never);
-  if (next.role && next.role !== current)
+  if (next.role && next.role !== current) {
+    const personUid = str(row.uid);
     await logActivity(
       wsId,
       actor,
       "member_role",
       `${str(row.name)} is now ${CODRON_ROLE_LABEL[next.role as CodronRole]}`,
+      { skipNotifyUids: personUid ? [personUid] : [] },
     );
+    if (personUid && str(row.status) === "active") {
+      const { notifyPerson } = await import("@/lib/codron-notify.server");
+      void notifyPerson({
+        workspaceId: wsId,
+        uid: personUid,
+        topic: "sharing",
+        title: "Your access changed",
+        body: `${actorName(actor)} made you ${CODRON_ROLE_LABEL[next.role as CodronRole]} on “${access.workspaceName}”.`,
+      }).catch(() => undefined);
+    }
+  }
   return { ok: true };
 }
 
@@ -440,6 +454,19 @@ export async function removePerson(actor: CodronActor, wsId: string, key: string
   assertCanGrant(access.role, current, current);
   await adminDeleteDoc(memberPath(wsId, key));
   await logActivity(wsId, actor, "member_removed", str(row.name) || str(row.email));
+  const removedUid = str(row.uid);
+  if (removedUid && str(row.status) === "active") {
+    // They can no longer open the workspace, so this goes straight to their inbox
+    // (not the workspace tab) and ignores the workspace's mute settings.
+    const { notifyTaskComplete } = await import("@/lib/notifications.server");
+    void notifyTaskComplete({
+      uid: removedUid,
+      kind: "codron",
+      title: "Workspace access removed",
+      body: `You no longer have access to “${access.workspaceName}” in BQ-Codron.`,
+      link: "/codron",
+    }).catch(() => undefined);
+  }
   return { ok: true };
 }
 
@@ -593,8 +620,10 @@ export async function logActivity(
   actor: CodronActor,
   kind: CodronActivityKind,
   detail = "",
+  opts: { skipNotifyUids?: string[] } = {},
 ) {
   const id = `${Date.now().toString(36)}${crypto.randomUUID().slice(0, 8)}`;
+  const text = activityText(kind, actorName(actor), detail.slice(0, 160));
   await adminSetDoc(
     `codronActivity/${id}`,
     {
@@ -602,11 +631,23 @@ export async function logActivity(
       actorUid: actor.uid,
       actorName: actorName(actor),
       kind,
-      text: activityText(kind, actorName(actor), detail.slice(0, 160)),
+      text,
       at: nowIso(),
     } as never,
     false,
   );
+  // Everyone else in the workspace hears about it in their Notifications tab (best effort).
+  void import("@/lib/codron-notify.server")
+    .then((n) =>
+      n.notifyActivity({
+        workspaceId: wsId,
+        actorUid: actor.uid,
+        kind,
+        text,
+        skipUids: opts.skipNotifyUids,
+      }),
+    )
+    .catch(() => undefined);
 }
 
 export async function listActivity(actor: CodronActor, wsId: string) {

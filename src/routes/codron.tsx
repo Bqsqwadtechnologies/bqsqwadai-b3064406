@@ -85,7 +85,7 @@ import { PublishPanel } from "@/components/codron/PublishPanel";
 import { VersionsPanel } from "@/components/codron/VersionsPanel";
 import { ToolsPanel } from "@/components/codron/ToolsPanel";
 import { CommandPalette, type PaletteAction } from "@/components/codron/CommandPalette";
-import { History as HistoryIcon, Users, Wrench } from "lucide-react";
+import { Bell, History as HistoryIcon, Users, Wrench } from "lucide-react";
 import type { FileUIPart, UIMessage } from "ai";
 import {
   ActivityGroup,
@@ -103,6 +103,8 @@ import {
 } from "@/lib/codron-extras";
 import { BqLoader } from "@/components/BqLoader";
 import { SharePanel } from "@/components/codron/SharePanel";
+import { NotificationsPanel, useWorkspaceUnread } from "@/components/codron/NotificationsPanel";
+import { deepLinkTab } from "@/lib/codron-notify";
 import { CODRON_ROLE_LABEL, roleCan, type CodronRole } from "@/lib/codron-access";
 
 export const Route = createFileRoute("/codron")({
@@ -502,7 +504,13 @@ function WorkspaceView({
   const role: CodronRole = (ws.role as CodronRole | undefined) ?? "owner";
   const can = (p: Parameters<typeof roleCan>[1]) => roleCan(role, p);
   const [shareOpen, setShareOpen] = useState(false);
-  const [tab, setTab] = useState("agent");
+  // Links from notifications can open a tab directly: /codron?ws=<id>&tab=notifications
+  const [tab, setTab] = useState(() =>
+    typeof window === "undefined"
+      ? "agent"
+      : (deepLinkTab(new URLSearchParams(window.location.search).get("tab")) ?? "agent"),
+  );
+  const { unread, setUnread } = useWorkspaceUnread(ws.id, tab === "notifications");
   const [entries, setEntries] = useState<Entry[]>([]);
   const [treeBusy, setTreeBusy] = useState(false);
   const [openPath, setOpenPath] = useState<string | null>(null);
@@ -718,6 +726,12 @@ function WorkspaceView({
       run: () => setTab("tools"),
     },
     { id: "go-publish", group: "Go to", label: "Publish", run: () => setTab("publish") },
+    {
+      id: "go-notifications",
+      group: "Go to",
+      label: "Notifications",
+      run: () => setTab("notifications"),
+    },
     { id: "new-file", group: "Actions", label: "New file", run: () => void newFile() },
     {
       id: "save-file",
@@ -919,6 +933,15 @@ function WorkspaceView({
               <TabsTrigger value="tools">
                 <Wrench className="mr-1 h-3.5 w-3.5" />
                 Tools
+              </TabsTrigger>
+              <TabsTrigger value="notifications" title="Notifications for this workspace">
+                <Bell className="mr-1 h-3.5 w-3.5" />
+                Notifications
+                {unread > 0 && (
+                  <span className="ml-1 rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground">
+                    {unread > 99 ? "99+" : unread}
+                  </span>
+                )}
               </TabsTrigger>
               <TabsTrigger value="files" className="md:hidden">
                 <FolderTree className="mr-1 h-3.5 w-3.5" />
@@ -1142,14 +1165,13 @@ function WorkspaceView({
               className="flex min-h-0 flex-1 flex-col overflow-auto px-3 pb-3"
             >
               <PublishPanel act={act} />
-              <SharePanel
-                open={shareOpen}
-                onOpenChange={setShareOpen}
-                workspaceId={ws.id}
-                workspaceName={ws.name}
-                onLeft={onBack}
-              />
-              <ProjectSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} act={act} />
+            </TabsContent>
+
+            <TabsContent
+              value="notifications"
+              className="flex min-h-0 flex-1 flex-col overflow-auto px-3 pb-3"
+            >
+              <NotificationsPanel workspaceId={ws.id} onUnreadChange={setUnread} />
             </TabsContent>
 
             <TabsContent
@@ -1191,6 +1213,15 @@ function WorkspaceView({
         </main>
       </div>
       <AccountsDialog open={accountsOpen} onOpenChange={setAccountsOpen} />
+      {/* Kept outside the tabs so Share and Settings open from every tab. */}
+      <SharePanel
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        workspaceId={ws.id}
+        workspaceName={ws.name}
+        onLeft={onBack}
+      />
+      <ProjectSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} act={act} />
     </div>
   );
 }

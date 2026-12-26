@@ -27,7 +27,8 @@ export type NotificationKind =
   | "task"
   | "sales"
   | "plan"
-  | "credits";
+  | "credits"
+  | "codron";
 
 export type AppNotification = {
   id: string;
@@ -37,13 +38,15 @@ export type AppNotification = {
   link: string;
   read: boolean;
   createdAt: string;
+  /** BQ-Codron workspace this notification belongs to, when there is one. */
+  workspaceId?: string;
 };
 
 const MAX_ROWS = 60;
 
 const NOTIFICATION_KINDS: NotificationKind[] = [
   "chat", "image", "video", "video-edit", "file", "training", "system",
-  "team_invite", "team_join", "team_message", "task", "sales", "plan", "credits",
+  "team_invite", "team_join", "team_message", "task", "sales", "plan", "credits", "codron",
 ];
 
 export type NotificationPreferences = {
@@ -97,6 +100,7 @@ export async function notifyTaskComplete(input: {
   title: string;
   body: string;
   link?: string;
+  workspaceId?: string;
 }): Promise<{ stored: boolean; pushed: number; note?: string }> {
   if (!input.uid || input.uid === "GUEST") return { stored: false, pushed: 0 };
   const preferences = await getNotificationPreferences(input.uid);
@@ -110,6 +114,9 @@ export async function notifyTaskComplete(input: {
     link: input.link && input.link.startsWith("/") ? input.link.slice(0, 300) : "/chat",
     read: false,
     createdAt: new Date().toISOString(),
+    ...(input.workspaceId && /^[A-Za-z0-9_-]{6,64}$/.test(input.workspaceId)
+      ? { workspaceId: input.workspaceId }
+      : {}),
   };
 
   let stored = false;
@@ -145,6 +152,11 @@ export async function notifyTaskComplete(input: {
 }
 
 export async function listNotifications(uid: string, limit = 40): Promise<AppNotification[]> {
+  return (await listAllNotifications(uid)).slice(0, Math.max(1, Math.min(limit, MAX_ROWS)));
+}
+
+/** Every stored notification (at most MAX_ROWS are kept), newest first. */
+export async function listAllNotifications(uid: string): Promise<AppNotification[]> {
   const rows = await adminListDocs(`notifications/${uid}/items`).catch(() => []);
   return rows
     .map((row) => ({
@@ -155,10 +167,12 @@ export async function listNotifications(uid: string, limit = 40): Promise<AppNot
       link: String(row.link ?? "/chat"),
       read: row.read === true,
       createdAt: String(row.createdAt ?? ""),
+      ...(typeof row.workspaceId === "string" && row.workspaceId
+        ? { workspaceId: row.workspaceId }
+        : {}),
     }))
     .filter((row) => row.id)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, Math.max(1, Math.min(limit, MAX_ROWS)));
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export async function markNotificationRead(uid: string, id: string): Promise<boolean> {

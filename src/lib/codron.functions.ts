@@ -560,7 +560,18 @@ export const codronSharing = createServerFn({ method: "POST" })
           "activity",
           "my_teams",
           "access",
+          "notifications",
+          "notifications_read",
+          "notify_prefs",
+          "notify_prefs_set",
         ]),
+        ids: z.array(z.string().max(80)).max(100).optional(),
+        prefs: z
+          .object({
+            muted: z.boolean().optional(),
+            topics: z.record(z.string(), z.boolean()).optional(),
+          })
+          .optional(),
         email: z.string().max(254).optional(),
         key: z.string().max(128).optional(),
         teamId: z.string().max(80).optional(),
@@ -626,6 +637,21 @@ export const codronSharing = createServerFn({ method: "POST" })
           return await a.removeTeam(user, id, data.teamId ?? "");
         case "activity":
           return { activity: await a.listActivity(user, id) };
+        case "notifications":
+        case "notifications_read":
+        case "notify_prefs":
+        case "notify_prefs_set": {
+          // Everyone who can open the workspace has their own notifications and choices.
+          await a.requireWorkspaceAccess(user, id, "view");
+          const n = await import("./codron-notify.server");
+          if (data.action === "notifications")
+            return await n.listWorkspaceNotifications(user.uid, id);
+          if (data.action === "notifications_read")
+            return await n.markWorkspaceNotificationsRead(user.uid, id, data.ids);
+          if (data.action === "notify_prefs")
+            return { prefs: await n.getWorkspaceNotifyPrefs(user.uid, id) };
+          return { prefs: await n.saveWorkspaceNotifyPrefs(user.uid, id, data.prefs ?? {}) };
+        }
       }
     } catch (error) {
       friendly(error);

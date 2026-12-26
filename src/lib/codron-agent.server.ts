@@ -1007,6 +1007,18 @@ export async function runBackgroundSegment(
       messages: waitingTask ? [...after.messages, reply] : [...after.messages, continueMsg, reply],
       segments: after.segments + 1,
     });
+    if (ctx.stop.reason) {
+      // Tell the owner (and whoever started it) that the task finished or needs them.
+      const notify = await import("@/lib/codron-notify.server");
+      void notify
+        .notifyTaskStopped({
+          workspaceId,
+          ownerUid: uid,
+          startedBy: s.startedBy && s.startedBy !== uid ? s.startedBy : null,
+          reason: ctx.stop.reason,
+        })
+        .catch(() => undefined);
+    }
     return { workspaceId, result: ctx.stop.reason ?? "continued", steps: n };
   } catch (error) {
     await session

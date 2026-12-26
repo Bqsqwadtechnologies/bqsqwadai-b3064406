@@ -46,6 +46,7 @@ const KIND_LABEL: Record<string, string> = {
   sales: "Sales",
   plan: "Plan",
   credits: "Credits",
+  codron: "BQ-Codron",
 };
 
 function when(iso: string): string {

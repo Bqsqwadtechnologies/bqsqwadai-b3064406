@@ -41,8 +41,8 @@ const preferenceInput = auth.extend({
   pushEnabled: z.boolean().optional(),
   mutedKinds: z.array(z.enum([
     "chat", "image", "video", "video-edit", "file", "training", "system",
-    "team_invite", "team_join", "team_message", "task", "sales", "plan", "credits",
-  ])).max(14).optional(),
+    "team_invite", "team_join", "team_message", "task", "sales", "plan", "credits", "codron",
+  ])).max(15).optional(),
 });
 
 export const getMyNotificationPreferences = createServerFn({ method: "POST" })
