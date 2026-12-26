@@ -163,3 +163,52 @@ export async function searchCode(
   const hits = search.parseSearch(r.output);
   return { hits, truncated: hits.length >= search.SEARCH_MAX_RESULTS };
 }
+
+/* ------------- A2/A3/A5 Problems + Console, A24 per-file review ------------- */
+
+export async function problems(uid: string, workspaceId: string, folder?: string) {
+  const diag = await import("./codron-diagnostics");
+  const run = await sandbox(uid, workspaceId);
+  const r = await run(diag.problemsScript(folder), 300);
+  if (diag.noCheckers(r.output))
+    return {
+      problems: [],
+      summary: "This project has no type checker or linter set up yet.",
+      checked: false,
+    };
+  const list = diag.parseProblems(r.output);
+  return { problems: list, summary: diag.summarizeProblems(list).text, checked: true };
+}
+
+export async function consoleOutput(uid: string, workspaceId: string, lines?: number) {
+  const diag = await import("./codron-diagnostics");
+  const run = await sandbox(uid, workspaceId);
+  const r = await run(diag.consoleScript(lines), 20);
+  return diag.parseConsole(r.output);
+}
+
+export async function discardFile(uid: string, workspaceId: string, path: string) {
+  const diag = await import("./codron-diagnostics");
+  const script = diag.discardFileScript(path);
+  const run = await sandbox(uid, workspaceId);
+  // Save the current state first so undoing a file can itself be undone from Versions.
+  await run(dev.checkpointCreateScript(`Before undoing ${path.slice(0, 80)}`), 60).catch(
+    () => undefined,
+  );
+  const r = await run(script, 60);
+  if (r.output.includes("__CODRON_NO_GIT__"))
+    throw new Error("There are no saved changes to undo yet.");
+  const done = diag.parseDiscard(r.output);
+  if (!done) throw new Error("That file could not be undone. Try again.");
+  return { undone: path, result: done };
+}
+
+export async function keepFiles(uid: string, workspaceId: string, paths: string[], label?: string) {
+  const diag = await import("./codron-diagnostics");
+  const script = diag.keepFilesScript(paths, label);
+  const run = await sandbox(uid, workspaceId);
+  const r = await run(script, 60);
+  const n = Number(r.output.match(/__CODRON_KEPT__(\d+)/)?.[1] ?? 0);
+  if (!n) throw new Error("Those files could not be kept. Try again.");
+  return { kept: n };
+}

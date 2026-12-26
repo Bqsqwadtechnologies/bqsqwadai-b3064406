@@ -86,7 +86,10 @@ import { CodeSearch } from "@/components/codron/CodeSearch";
 import { VersionsPanel } from "@/components/codron/VersionsPanel";
 import { ToolsPanel } from "@/components/codron/ToolsPanel";
 import { CommandPalette, type PaletteAction } from "@/components/codron/CommandPalette";
-import { Bell, History as HistoryIcon, Users, Wrench } from "lucide-react";
+import { Bell, History as HistoryIcon, ScrollText, Users, Wrench } from "lucide-react";
+import { ConsolePanel } from "@/components/codron/ConsolePanel";
+import { ChangesReview } from "@/components/codron/ChangesReview";
+import { ProblemsPanel } from "@/components/codron/ProblemsPanel";
 import type { FileUIPart, UIMessage } from "ai";
 import {
   ActivityGroup,
@@ -741,6 +744,13 @@ function WorkspaceView({
     { id: "go-agent", group: "Go to", label: "Agent", run: () => setTab("agent") },
     { id: "go-code", group: "Go to", label: "Code editor", run: () => setTab("code") },
     { id: "go-terminal", group: "Go to", label: "Terminal", run: () => setTab("terminal") },
+    { id: "go-console", group: "Go to", label: "Console", run: () => setTab("console") },
+    {
+      id: "check-problems",
+      group: "Actions",
+      label: "Check for problems",
+      run: () => setTab("tools"),
+    },
     { id: "go-preview", group: "Go to", label: "Preview", run: () => setTab("preview") },
     {
       id: "go-changes",
@@ -943,6 +953,10 @@ function WorkspaceView({
                 <Terminal className="mr-1 h-3.5 w-3.5" />
                 Terminal
               </TabsTrigger>
+              <TabsTrigger value="console" title="Live output and errors from your running app">
+                <ScrollText className="mr-1 h-3.5 w-3.5" />
+                Console
+              </TabsTrigger>
               <TabsTrigger value="preview">
                 <Globe className="mr-1 h-3.5 w-3.5" />
                 Preview
@@ -1049,6 +1063,14 @@ function WorkspaceView({
                   Pick a file from the file list, or ask the agent to build something.
                 </div>
               )}
+            </TabsContent>
+
+            <TabsContent value="console" className="flex min-h-0 flex-1 flex-col px-3 pb-3">
+              <ConsolePanel
+                act={act}
+                active={tab === "console"}
+                onOpen={(p, line) => void openFile(p, line)}
+              />
             </TabsContent>
 
             <TabsContent value="terminal" className="flex min-h-0 flex-1 flex-col px-3 pb-3">
@@ -1203,7 +1225,20 @@ function WorkspaceView({
                   Uncommitted changes across all files.
                 </span>
               </div>
-              <DiffView data={changes} />
+              {changes && !changes.git ? (
+                <DiffView data={changes} />
+              ) : (
+                <ChangesReview
+                  data={changes}
+                  act={act}
+                  canEdit={canEdit}
+                  onChanged={() => {
+                    void loadChanges();
+                    void loadTree();
+                  }}
+                  onOpen={(p) => void openFile(p)}
+                />
+              )}
             </TabsContent>
 
             <TabsContent
@@ -1239,6 +1274,9 @@ function WorkspaceView({
               value="tools"
               className="flex min-h-0 flex-1 flex-col overflow-auto px-3 pb-3"
             >
+              <div className="mx-auto w-full max-w-4xl pt-3">
+                <ProblemsPanel act={act} onOpen={(p, line) => void openFile(p, line)} />
+              </div>
               <ToolsPanel act={act} onChanged={() => void loadTree()} />
             </TabsContent>
 

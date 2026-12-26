@@ -161,7 +161,14 @@ export async function openWorkspace(
 ): Promise<{ ws: CodronWorkspace; toolbox: string }> {
   let ws = await getOwned(uid, id);
   ws = await ensurePaid(ws);
-  const toolbox = await daytona.ensureRunning(ws.sandboxId);
+  // A16: a sandbox that is slow or briefly unreachable while waking up gets retried.
+  const { withBackoff } = await import("./codron-retry");
+  const sandboxId = ws.sandboxId;
+  const toolbox = await withBackoff(() => daytona.ensureRunning(sandboxId), {
+    attempts: 3,
+    baseMs: 1500,
+    retryIf: (e) => !/could not start/i.test(e instanceof Error ? e.message : ""),
+  });
   return { ws, toolbox };
 }
 
@@ -305,5 +312,9 @@ export async function createPreview(uid: string, id: string, port: number) {
     `codron:${id}:preview:${port}:${hour}`,
     { workspaceId: id, port },
   );
-  return daytona.previewUrl(ws.sandboxId, port, 3600);
+  const { withBackoff } = await import("./codron-retry");
+  return withBackoff(() => daytona.previewUrl(ws.sandboxId, port, 3600), {
+    attempts: 3,
+    baseMs: 1000,
+  });
 }

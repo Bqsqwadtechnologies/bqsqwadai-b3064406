@@ -134,6 +134,10 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
           "settings_set",
           "screenshot",
           "search",
+          "problems",
+          "console",
+          "discard_file",
+          "keep_files",
         ]),
         path: z.string().max(500).optional(),
         content: z.string().max(1_000_000).optional(),
@@ -159,6 +163,8 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
         regex: z.boolean().optional(),
         matchCase: z.boolean().optional(),
         glob: z.string().max(60).optional(),
+        paths: z.array(z.string().max(300)).max(200).optional(),
+        lines: z.number().int().min(20).max(400).optional(),
       })
       .parse(d),
   )
@@ -229,6 +235,15 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
       switch (data.action) {
         case "checkpoints":
           return { checkpoints: await devtools.listCheckpoints(uid, data.workspaceId) };
+        case "problems":
+          return await devtools.problems(uid, data.workspaceId, data.folder);
+        case "console":
+          return { console: await devtools.consoleOutput(uid, data.workspaceId, data.lines) };
+        case "discard_file":
+          audit("file_undone", String(data.path ?? "").slice(0, 120));
+          return await devtools.discardFile(uid, data.workspaceId, data.path ?? "");
+        case "keep_files":
+          return await devtools.keepFiles(uid, data.workspaceId, data.paths ?? [], data.label);
         case "search":
           return await devtools.searchCode(uid, data.workspaceId, data.query ?? "", {
             regex: data.regex,

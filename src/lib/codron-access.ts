@@ -83,17 +83,21 @@ export const CODRON_ACTION_PERMISSION: Record<string, CodronPermission> = {
   setup_log: "view",
   settings: "view",
   secrets: "view",
+  console: "view",
   write: "edit",
   checkpoint: "edit",
   restore: "edit",
   install: "edit",
   lint: "edit",
+  discard_file: "edit",
+  keep_files: "edit",
   download_zip: "edit",
   run: "run",
   background: "run",
   preview: "run",
   stop: "run",
   run_tests: "run",
+  problems: "run",
   audit: "run",
   screenshot: "run",
   publish: "publish",
@@ -189,7 +193,8 @@ export type CodronActivityKind =
   | "restored"
   | "secret_changed"
   | "settings_changed"
-  | "renamed";
+  | "renamed"
+  | "file_undone";
 
 /** Plain-language line for the activity feed. */
 export function activityText(kind: CodronActivityKind, actor: string, detail = ""): string {
@@ -225,5 +230,7 @@ export function activityText(kind: CodronActivityKind, actor: string, detail = "
       return `${actor} updated project settings`;
     case "renamed":
       return `${actor} renamed the workspace${d}`;
+    case "file_undone":
+      return `${actor} undid the changes to${d}`;
   }
 }

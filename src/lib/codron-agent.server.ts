@@ -648,6 +648,35 @@ async function buildAllCodronTools(ctx: CodronAgentContext): Promise<ToolSet> {
         return `${t.passed ? "PASSED" : "FAILED"} (${t.runner}): ${t.passedCount} passed, ${t.failedCount} failed.\n${t.failures.join("\n")}\n--- last output ---\n${t.tail}`;
       },
     }),
+    check_problems: tool({
+      description:
+        "Type-check and lint the project without changing files. Returns every error and warning with file and line, so you can fix them one by one.",
+      inputSchema: z.object({ folder: z.string().max(200).optional() }),
+      execute: async ({ folder }) => {
+        const devtools = await import("@/lib/codron-devtools.server");
+        const r = await devtools.problems(uid, workspaceId, folder);
+        if (!r.problems.length) return r.summary;
+        return `${r.summary}\n${r.problems
+          .slice(0, 60)
+          .map((p) => `${p.file}:${p.line}:${p.column} [${p.severity}/${p.source}] ${p.message}`)
+          .join("\n")}`;
+      },
+    }),
+    read_console: tool({
+      description:
+        "Read the newest output of the running dev server or background command, with any errors and their file and line listed first.",
+      inputSchema: z.object({ lines: z.number().int().min(20).max(400).optional() }),
+      execute: async ({ lines }) => {
+        const devtools = await import("@/lib/codron-devtools.server");
+        const c = await devtools.consoleOutput(uid, workspaceId, lines ?? 120);
+        if (!c.log) return "Nothing is running yet. Start the app with start_background first.";
+        const errs = c.problems
+          .filter((p) => p.severity === "error")
+          .slice(0, 20)
+          .map((p) => `${p.file}:${p.line} ${p.message}`);
+        return `${errs.length ? `Errors:\n${errs.join("\n")}\n\n` : ""}--- output ---\n${short(c.lines.join("\n"))}`;
+      },
+    }),
     lint_and_fix: tool({
       description:
         "Run the project's linters/formatters (eslint, prettier, ruff, ktlint) and apply automatic fixes. Report what remains.",

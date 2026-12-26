@@ -144,6 +144,7 @@ export const CODRON_DEEP_LINK_TABS = [
   "tools",
   "search",
   "notifications",
+  "console",
 ] as const;
 
 export function deepLinkTab(raw: string | null | undefined): string | null {
