@@ -53,6 +53,7 @@ import { SecretChatSaveDialog } from "@/components/chat/SecretChatSaveDialog";
 import { useDictation } from "@/hooks/use-dictation";
 import { useComposerAttachments } from "@/hooks/use-composer-attachments";
 import { useCredits } from "@/lib/credits-context";
+import { CreditReloadBanner } from "@/components/CreditReloadBanner";
 import { chatWorkspace, saveHandoff } from "@/lib/codron-handoff";
 
 async function idToken(): Promise<string> {
@@ -63,7 +64,7 @@ async function idToken(): Promise<string> {
 
 export function ChatWindow({ chatId }: { chatId: string }) {
   const { user, profile } = useAuth();
-  const { openUpgrade, refresh } = useCredits();
+  const { openUpgrade, refresh, total: creditTotal } = useCredits();
   const navigate = useNavigate();
   const [input, setInput] = useState("");
   const [dictationError, setDictationError] = useState<string | null>(null);
@@ -817,6 +818,9 @@ export function ChatWindow({ chatId }: { chatId: string }) {
                     </div>
                   ))}
                 </div>
+              )}
+              {creditTotal !== null && creditTotal <= 0 && (
+                <CreditReloadBanner totalCredits={creditTotal} className="mb-2" />
               )}
               <PromptInput
                 className="w-full"

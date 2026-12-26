@@ -276,7 +276,7 @@ Free: notifications, rollback, search in files, autosave, retries, settings, sha
 - ☐ A36 Team settings: leave, transfer ownership, approve members
 - ☐ A37 "Contribute my credits" switch with daily limit
 - ☐ A38 Admin broadcast form + blocking notice on chat
-- ☐ A39 Credit reload banner above Main Chat and team composers at zero balance
+- ✅ A39 Credit reload banner above Main Chat and team composers at zero balance — web: banner with an Add credits link now shows above the Main Chat composer when the balance is 0
 - ☐ A40 Team invite by email with join link
 - ☐ A41 Live team messages without refresh
 - ☐ A42 Android team screens on the shared team API
