@@ -33,6 +33,8 @@ export type CodronWorkspace = {
   creditsSpent: number;
   /** A30: owner's folder label ("" = none). */
   folder?: string;
+  /** A29: set while the workspace is in Trash (restorable for 30 days). */
+  trashedAt?: string;
 };
 
 const path = (id: string) => `codronWorkspaces/${id}`;
@@ -57,6 +59,7 @@ function toWorkspace(row: Record<string, unknown> | null, id: string): CodronWor
     paidUntil: String(row.paidUntil ?? ""),
     creditsSpent: Number(row.creditsSpent ?? 0),
     folder: typeof row.folder === "string" ? row.folder : "",
+    trashedAt: typeof row.trashedAt === "string" ? row.trashedAt : "",
   };
 }
 
@@ -81,12 +84,16 @@ export async function organizeWorkspace(
 }
 
 export async function listWorkspaces(uid: string): Promise<CodronWorkspace[]> {
+  return (await listAllOwned(uid)).filter((w) => !w.trashedAt);
+}
+
+async function listAllOwned(uid: string): Promise<CodronWorkspace[]> {
   const rows = await adminQuery({
     from: [{ collectionId: "codronWorkspaces" }],
     where: {
       fieldFilter: { field: { fieldPath: "uid" }, op: "EQUAL", value: { stringValue: uid } },
     },
-    limit: 50,
+    limit: 80,
   });
   return rows
     .map((r) => toWorkspace(r, String(r.id))!)
@@ -100,15 +107,17 @@ export async function listWorkspacesByIds(ids: string[]): Promise<CodronWorkspac
   for (const id of ids.slice(0, 100)) {
     if (!/^[A-Za-z0-9_-]{6,64}$/.test(id)) continue;
     const ws = toWorkspace(await adminGetDoc(path(id)).catch(() => null), id);
-    if (ws) out.push(ws);
+    if (ws && !ws.trashedAt) out.push(ws);
   }
   return out.sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
 }
 
-async function getOwned(uid: string, id: string): Promise<CodronWorkspace> {
+async function getOwned(uid: string, id: string, allowTrashed = false): Promise<CodronWorkspace> {
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(id)) throw new Error("Workspace not found.");
   const ws = toWorkspace(await adminGetDoc(path(id)), id);
   if (!ws || ws.uid !== uid) throw new Error("Workspace not found.");
+  if (ws.trashedAt && !allowTrashed)
+    throw new Error("This workspace is in Trash. Restore it to keep working.");
   return ws;
 }
 
@@ -316,11 +325,51 @@ export async function stopWorkspace(uid: string, id: string) {
   await adminSetDoc(path(id), { status: "stopped", lastActiveAt: nowIso() });
 }
 
+/** A29: "Delete" moves the workspace to Trash: the machine stops, files stay for 30 days. */
 export async function deleteWorkspace(uid: string, id: string) {
   const ws = await getOwned(uid, id);
+  await daytona.stopSandbox(ws.sandboxId).catch(() => undefined);
+  // The published site goes offline with it (its record and versions stay).
+  const pub = await import("@/lib/codron-publish.server");
+  await pub.unpublishSite(uid, id).catch(() => undefined);
+  await adminSetDoc(path(id), { trashedAt: nowIso(), status: "stopped" });
+}
+
+/** Removes a workspace and its machine for good (from Trash, or when 30 days are up). */
+export async function deleteWorkspaceForever(uid: string, id: string) {
+  const ws = await getOwned(uid, id, true);
   await daytona.deleteSandbox(ws.sandboxId).catch(() => undefined);
   await adminDeleteDoc(path(id));
   await adminDeleteDoc(`codronSessions/${id}`).catch(() => undefined);
+  const access = await import("@/lib/codron-access.server");
+  await access.removeAllAccess(id).catch(() => undefined);
+}
+
+/** A29: workspaces in Trash, newest first. Expired ones are removed on the way. */
+export async function listTrash(uid: string) {
+  const { isTrashExpired, trashDaysLeft } = await import("@/lib/codron-trash");
+  const now = Date.now();
+  const out: Array<CodronWorkspace & { daysLeft: number }> = [];
+  for (const ws of await listAllOwned(uid)) {
+    if (!ws.trashedAt) continue;
+    if (isTrashExpired(ws.trashedAt, now)) {
+      await deleteWorkspaceForever(uid, ws.id).catch(() => undefined);
+      continue;
+    }
+    out.push({ ...ws, daysLeft: trashDaysLeft(ws.trashedAt, now) });
+  }
+  return out.sort((a, b) => (b.trashedAt ?? "").localeCompare(a.trashedAt ?? ""));
+}
+
+export async function restoreWorkspace(uid: string, id: string) {
+  const ws = await getOwned(uid, id, true);
+  if (!ws.trashedAt) return { workspace: ws };
+  if ((await listWorkspaces(uid)).length >= MAX_WORKSPACES_PER_USER)
+    throw new Error(
+      `You can keep up to ${MAX_WORKSPACES_PER_USER} workspaces. Delete one to restore this one.`,
+    );
+  await adminSetDoc(path(id), { trashedAt: "", lastActiveAt: nowIso() });
+  return { workspace: { ...ws, trashedAt: "" } };
 }
 
 /** Ownership check without starting the machine or charging (for read-only status calls). */

@@ -97,6 +97,35 @@ export const codronCreateWorkspace = createServerFn({ method: "POST" })
     return createWorkspace(uid, data).catch(friendly);
   });
 
+/** A29 Trash: list, restore or delete for good (owner only). */
+export const codronTrash = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        idToken: token,
+        action: z.enum(["list", "restore", "delete_forever", "empty"]),
+        workspaceId: wsId.optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const uid = await uidFrom(data.idToken);
+    const ws = await import("./codron-workspace.server");
+    try {
+      if (data.action === "list") return { trash: await ws.listTrash(uid) };
+      if (data.action === "empty") {
+        for (const w of await ws.listTrash(uid)) await ws.deleteWorkspaceForever(uid, w.id);
+        return { trash: [] };
+      }
+      if (!data.workspaceId) throw new Error("Choose a workspace.");
+      if (data.action === "restore") return await ws.restoreWorkspace(uid, data.workspaceId);
+      await ws.deleteWorkspaceForever(uid, data.workspaceId);
+      return { ok: true };
+    } catch (error) {
+      friendly(error);
+    }
+  });
+
 /** A11: save a PDF, ZIP or text attachment into the workspace's uploads/ folder. */
 export const codronUploadFile = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
@@ -316,9 +345,10 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
           await ws.stopWorkspace(uid, data.workspaceId);
           return { ok: true };
         case "delete":
+          // A29: goes to Trash for 30 days; people keep their access if it's restored.
           await ws.deleteWorkspace(uid, data.workspaceId);
-          await accessLib.removeAllAccess(data.workspaceId).catch(() => undefined);
-          return { ok: true };
+          audit("settings_changed", "moved to Trash");
+          return { ok: true, trashed: true };
         case "preview":
           return { url: await ws.createPreview(uid, data.workspaceId, data.port ?? 5173) };
         case "download_zip":

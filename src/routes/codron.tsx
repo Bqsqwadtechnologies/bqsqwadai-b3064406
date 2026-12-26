@@ -42,6 +42,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { LogoMark } from "@/components/Logo";
+import { TrashDialog } from "@/components/codron/TrashDialog";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -158,6 +159,7 @@ function CodronPage() {
   const [loading, setLoading] = useState(true);
   const [active, setActive] = useState<Workspace | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
   // Request handed over from Main Chat after the user chose "Open workspace".
   const [handoff, setHandoff] = useState<CodronHandoff | null>(null);
   const [initialPrompt, setInitialPrompt] = useState<string | null>(null);
@@ -344,11 +346,21 @@ function CodronPage() {
             </p>
           </div>
           <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setTrashOpen(true)}>
+              <Trash2 className="mr-2 h-4 w-4" />
+              Trash
+            </Button>
             <Button onClick={() => setCreateOpen(true)} disabled={!pricing?.available}>
               <Plus className="mr-2 h-4 w-4" />
               New workspace
             </Button>
           </div>
+          <TrashDialog
+            open={trashOpen}
+            onOpenChange={setTrashOpen}
+            idToken={idToken}
+            onRestored={() => void refresh()}
+          />
         </div>
 
         {autoStarting && (
@@ -911,10 +923,15 @@ function WorkspaceView({
     }
   };
   const remove = async () => {
-    if (!window.confirm(`Delete "${ws.name}" and all its files? This cannot be undone.`)) return;
+    if (
+      !window.confirm(
+        `Move "${ws.name}" to Trash? You can restore it with all its files for 30 days.`,
+      )
+    )
+      return;
     try {
       await act({ action: "delete" });
-      toast.success("Workspace deleted.");
+      toast.success("Moved to Trash. Restore it from Trash within 30 days.");
       onBack();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not delete.");

@@ -34,6 +34,8 @@ export const Route = createFileRoute("/api/native/codron")({
               return Response.json(await fns.codronCreateWorkspace({ data }));
             case "upload":
               return Response.json(await fns.codronUploadFile({ data }));
+            case "trash":
+              return Response.json((await fns.codronTrash({ data })) ?? {});
             case "organize":
               return Response.json(await fns.codronOrganizeWorkspace({ data }));
             case "action":
