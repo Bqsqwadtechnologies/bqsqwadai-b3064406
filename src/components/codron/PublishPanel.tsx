@@ -4,7 +4,17 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, Copy, ExternalLink, Globe, Loader2, Rocket, Trash2 } from "lucide-react";
+import {
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  Globe,
+  History,
+  Loader2,
+  Rocket,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +23,9 @@ export type PublishedSite = {
   slug: string;
   title: string;
   version: number;
+  /** Version visitors see; lower than `version` after a rollback. */
+  liveVersion?: number;
+  history?: Array<{ version: number; publishedAt: string; files: number; bytes: number }>;
   files: number;
   bytes: number;
   publishedAt: string;
@@ -27,7 +40,7 @@ const fmtBytes = (n: number) =>
 export function PublishPanel({ act }: { act: Act }) {
   const [site, setSite] = useState<PublishedSite | null>(null);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState<"publish" | "unpublish" | null>(null);
+  const [busy, setBusy] = useState<"publish" | "unpublish" | "rollback" | null>(null);
   const [slug, setSlug] = useState("");
   const [folder, setFolder] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +96,27 @@ export function PublishPanel({ act }: { act: Act }) {
     }
   };
 
+  const rollback = async (version: number) => {
+    if (
+      !window.confirm(
+        `Put version ${version} back live? Visitors will see it right away. You can switch back at any time.`,
+      )
+    )
+      return;
+    setBusy("rollback");
+    try {
+      const r = await act({ action: "site_rollback", version });
+      setSite(r.site as PublishedSite);
+      toast.success(`Version ${version} is live`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not switch versions. Try again.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const live = site ? (site.liveVersion ?? site.version) : 0;
+
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4 overflow-auto py-4">
       <div className="rounded-xl border border-border bg-gradient-to-br from-primary/10 via-background to-background p-5">
@@ -93,8 +127,8 @@ export function PublishPanel({ act }: { act: Act }) {
           <div className="min-w-0 flex-1">
             <h3 className="text-base font-semibold">Publish to the web</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              BQ-Codron builds your project for production and puts it live at a public web
-              address. Works for websites, web apps, PWAs and browser games.
+              BQ-Codron builds your project for production and puts it live at a public web address.
+              Works for websites, web apps, PWAs and browser games.
             </p>
           </div>
         </div>
@@ -108,7 +142,12 @@ export function PublishPanel({ act }: { act: Act }) {
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <CheckCircle2 className="h-4 w-4 text-emerald-500" />
               <span className="font-medium">Live</span>
-              <Badge variant="secondary">v{site.version}</Badge>
+              <Badge variant="secondary">v{live}</Badge>
+              {live < site.version && (
+                <Badge variant="outline" className="text-amber-600">
+                  Earlier version (newest is v{site.version})
+                </Badge>
+              )}
               <span className="text-xs text-muted-foreground">
                 {site.files} files · {fmtBytes(site.bytes)} ·{" "}
                 {site.publishedAt ? new Date(site.publishedAt).toLocaleString() : ""}
@@ -144,6 +183,45 @@ export function PublishPanel({ act }: { act: Act }) {
           <div className="mt-4 text-sm text-muted-foreground">Not published yet.</div>
         )}
       </div>
+
+      {site && (site.history?.length ?? 0) > 0 && (
+        <div className="space-y-2 rounded-xl border border-border p-5">
+          <div className="flex items-center gap-2">
+            <History className="h-4 w-4 text-muted-foreground" />
+            <h4 className="text-sm font-semibold">Published versions</h4>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Something went wrong after an update? Put an earlier version back live in one tap.
+          </p>
+          <ul className="divide-y divide-border">
+            {site.history!.map((v) => (
+              <li key={v.version} className="flex items-center gap-2 py-2 text-sm">
+                <span className="font-medium">v{v.version}</span>
+                {v.version === live && <Badge className="bg-emerald-600">Live</Badge>}
+                <span className="flex-1 truncate text-xs text-muted-foreground">
+                  {v.publishedAt ? new Date(v.publishedAt).toLocaleString() : ""} · {v.files} files
+                  · {fmtBytes(v.bytes)}
+                </span>
+                {v.version !== live && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy !== null}
+                    onClick={() => void rollback(v.version)}
+                  >
+                    {busy === "rollback" ? (
+                      <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <RotateCcw className="mr-1 h-3.5 w-3.5" />
+                    )}
+                    Make live
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="space-y-3 rounded-xl border border-border p-5">
         <label className="block text-sm font-medium">Web address</label>
@@ -183,9 +261,7 @@ export function PublishPanel({ act }: { act: Act }) {
               <Trash2 className="mr-1 h-4 w-4" /> Unpublish
             </Button>
           )}
-          <span className="text-xs text-muted-foreground">
-            Up to 15 MB.
-          </span>
+          <span className="text-xs text-muted-foreground">Up to 15 MB.</span>
         </div>
         <p className="text-xs text-muted-foreground">
           Published pages run in a secure sandbox, separate from your BQ Sqwad AI account. For a

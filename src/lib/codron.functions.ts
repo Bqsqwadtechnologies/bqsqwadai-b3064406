@@ -117,6 +117,7 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
           "publish",
           "unpublish",
           "site",
+          "site_rollback",
           "checkpoints",
           "checkpoint",
           "restore",
@@ -175,6 +176,8 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
         void accessLib.logActivity(data.workspaceId, user, kind, detail).catch(() => undefined);
       if (data.action === "publish") audit("published");
       if (data.action === "unpublish") audit("unpublished");
+      if (data.action === "site_rollback")
+        audit("published", data.version ? `(back to version ${data.version})` : "");
       if (data.action === "restore")
         audit("restored", data.version ? `to version ${data.version}` : "");
       if (data.action === "secret_set" || data.action === "secret_delete")
@@ -209,6 +212,11 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
         case "site": {
           const pub = await import("./codron-publish.server");
           return { site: await pub.siteForWorkspace(uid, data.workspaceId) };
+        }
+        case "site_rollback": {
+          if (!data.version) throw new Error("Choose a version to put live.");
+          const pub = await import("./codron-publish.server");
+          return { site: await pub.rollbackSite(uid, data.workspaceId, data.version) };
         }
       }
       // Developer tools: versions, tests, lint, packages, audit and GitHub (same on web and app).

@@ -32,7 +32,7 @@ async function serve(request: Request, slug: string, splat: string): Promise<Res
     return Response.redirect(`${url.origin}/sites/${slug}/${url.search}`, 301);
   }
   const site = await pub.getSite(slug).catch(() => null);
-  if (!site || site.version < 1) return notFound();
+  if (!site || site.offline || site.liveVersion < 1) return notFound();
   let decoded = splat || "";
   try {
     decoded = decodeURIComponent(decoded);
@@ -45,7 +45,7 @@ async function serve(request: Request, slug: string, splat: string): Promise<Res
   let path = parts.join("/");
   if (!path || splat.endsWith("/")) path = path ? `${path}/index.html` : "index.html";
   const { downloadObject } = await import("@/lib/gcs-storage.server");
-  const prefix = pub.siteObjectPrefix(slug, site.version);
+  const prefix = pub.siteObjectPrefix(slug, site.liveVersion);
   let body: ArrayBuffer | null = await downloadObject(`${prefix}/${path}`).catch(() => null);
   // Single-page apps: unknown routes without a file extension fall back to index.html.
   if (!body && !/\.[a-z0-9]{1,8}$/i.test(path)) {

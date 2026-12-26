@@ -97,6 +97,7 @@ export const CODRON_ACTION_PERMISSION: Record<string, CodronPermission> = {
   screenshot: "run",
   publish: "publish",
   unpublish: "publish",
+  site_rollback: "publish",
   secret_set: "secrets",
   secret_delete: "secrets",
   settings_set: "settings",

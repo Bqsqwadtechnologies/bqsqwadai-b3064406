@@ -11,6 +11,13 @@ import { adminDeleteDoc, adminGetDoc, adminSetDoc } from "@/lib/firebase-admin.s
 import { readCodronPricing } from "@/lib/codron-pricing.server";
 import { chargeCodron, openWorkspace } from "@/lib/codron-workspace.server";
 import * as daytona from "@/lib/daytona.server";
+import {
+  liveVersionOf,
+  normalizeHistory,
+  recordVersion,
+  rollbackProblem,
+  type SiteVersion,
+} from "@/lib/codron-site-history";
 
 export const SITE_SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 const MAX_SITE_FILES = 1500;
@@ -22,7 +29,13 @@ export type CodronSite = {
   uid: string;
   workspaceId: string;
   title: string;
+  /** Newest published version number. */
   version: number;
+  /** Version visitors see (lower than `version` after a rollback). */
+  liveVersion: number;
+  /** Taken offline by the owner; the record stays so version numbers keep counting. */
+  offline: boolean;
+  history: SiteVersion[];
   files: number;
   bytes: number;
   publishedAt: string;
@@ -54,6 +67,9 @@ function toSite(row: Record<string, unknown> | null, slug: string): CodronSite |
     workspaceId: String(row.workspaceId ?? ""),
     title: String(row.title ?? slug),
     version: Number(row.version ?? 0),
+    liveVersion: liveVersionOf(row),
+    offline: row.offline === true,
+    history: normalizeHistory(row.history),
     files: Number(row.files ?? 0),
     bytes: Number(row.bytes ?? 0),
     publishedAt: String(row.publishedAt ?? ""),
@@ -73,7 +89,7 @@ export async function siteForWorkspace(uid: string, workspaceId: string): Promis
   const slug = String(ws.publishedSlug ?? "");
   if (!slug) return null;
   const site = await getSite(slug);
-  return site && site.uid === uid ? site : null;
+  return site && site.uid === uid && !site.offline ? site : null;
 }
 
 const BUNDLE_SCRIPT = (folder: string, out: string) => `python3 - <<'PY'
@@ -246,14 +262,24 @@ export async function publishSite(
   });
   await Promise.all(workers);
 
+  const publishedAt = new Date().toISOString();
+  const history = recordVersion(owner?.history ?? [], {
+    version,
+    publishedAt,
+    files: bundle.files.length,
+    bytes: bundle.bytes,
+  });
   const site = {
     uid,
     workspaceId: ws.id,
     title: (input.title ?? "").trim().slice(0, 80) || ws.name,
     version,
+    liveVersion: version,
+    offline: false,
+    history,
     files: bundle.files.length,
     bytes: bundle.bytes,
-    publishedAt: new Date().toISOString(),
+    publishedAt,
   };
   await adminSetDoc(sitePath(slug), site, false);
   await adminSetDoc(`codronWorkspaces/${ws.id}`, { publishedSlug: slug });
@@ -261,9 +287,29 @@ export async function publishSite(
   return { slug, ...site, url: siteUrl(slug) };
 }
 
+/**
+ * Puts an earlier published version back live. Free and instant: every
+ * version is still stored, so only the served version changes.
+ */
+export async function rollbackSite(uid: string, workspaceId: string, target: number): Promise<CodronSite> {
+  const site = await siteForWorkspace(uid, workspaceId);
+  if (!site || site.offline) throw new Error("Publish the site first.");
+  const problem = rollbackProblem(site.history, site.liveVersion, target);
+  if (problem) throw new Error(problem);
+  const entry = site.history.find((v) => v.version === target)!;
+  await adminSetDoc(sitePath(site.slug), {
+    liveVersion: target,
+    files: entry.files,
+    bytes: entry.bytes,
+  });
+  return { ...site, liveVersion: target, files: entry.files, bytes: entry.bytes };
+}
+
 export async function unpublishSite(uid: string, workspaceId: string) {
   const site = await siteForWorkspace(uid, workspaceId);
-  if (site) await adminDeleteDoc(sitePath(site.slug));
+  // Keep the record (marked offline) so the next publish continues the version
+  // numbers and the address stays reserved for this owner.
+  if (site) await adminSetDoc(sitePath(site.slug), { offline: true });
   await adminSetDoc(`codronWorkspaces/${workspaceId}`, { publishedSlug: "" });
   return { ok: true };
 }
