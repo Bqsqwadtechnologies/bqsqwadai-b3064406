@@ -87,6 +87,7 @@ export const codronCreateWorkspace = createServerFn({ method: "POST" })
         name: z.string().max(80),
         template: z.string().max(40),
         size: z.enum(["standard", "performance", "gpu"]).optional(),
+        copyFrom: wsId.optional(),
       })
       .parse(d),
   )

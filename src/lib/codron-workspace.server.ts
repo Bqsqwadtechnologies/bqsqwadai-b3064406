@@ -174,9 +174,18 @@ export async function openWorkspace(
 
 export async function createWorkspace(
   uid: string,
-  input: { name: string; template: string; size?: CodronWorkspaceSize },
+  input: { name: string; template: string; size?: CodronWorkspaceSize; copyFrom?: string },
 ) {
   if (!daytona.sandboxConfigured()) throw new daytona.SandboxUnavailableError();
+  // A28: duplicate — only the owner can copy a workspace; it keeps the template and size.
+  const source = input.copyFrom ? await getOwned(uid, input.copyFrom) : null;
+  if (source) {
+    input = {
+      name: input.name.trim() || `Copy of ${source.name}`.slice(0, 80),
+      template: source.template,
+      size: source.size,
+    };
+  }
   const existing = await listWorkspaces(uid);
   if (existing.length >= MAX_WORKSPACES_PER_USER) {
     throw new Error(
@@ -246,6 +255,28 @@ export async function createWorkspace(
     cwd: "/home/daytona",
     timeoutSec: 20,
   });
+  if (source) {
+    const copied = await copyWorkspaceFiles(uid, source.id, toolbox).then(
+      () => true,
+      (e: unknown) => {
+        console.error("[codron] duplicate copy failed", e instanceof Error ? e.message : e);
+        return false;
+      },
+    );
+    await daytona.execBackground(
+      toolbox,
+      copied
+        ? `${DUPLICATE_SETUP}; echo "[setup finished]"`
+        : `${template.setup}; echo "[setup finished]"`,
+      `${daytona.WORKSPACE_ROOT}/.codron-setup.log`,
+    );
+    return {
+      workspace: ws,
+      notice: copied
+        ? `Copied ${source.name}. Dependencies are installing in the background.`
+        : "The new workspace is ready, but the files could not be copied. Try Download ZIP on the original and upload it here.",
+    };
+  }
   // Template setup (installs, engine downloads) runs in the background so the
   // workspace opens immediately; progress is written to .codron-setup.log.
   await daytona.execBackground(
@@ -272,6 +303,53 @@ export async function deleteWorkspace(uid: string, id: string) {
 /** Ownership check without starting the machine or charging (for read-only status calls). */
 export async function assertOwned(uid: string, id: string) {
   await getOwned(uid, id);
+}
+
+/** Reinstall dependencies after a duplicate (they are not copied, to keep it fast). */
+const DUPLICATE_SETUP = [
+  "cd " + daytona.WORKSPACE_ROOT,
+  "if [ -f bun.lockb ] || [ -f bun.lock ]; then (bun install || npm install); elif [ -f pnpm-lock.yaml ]; then (pnpm install || npm install); elif [ -f yarn.lock ]; then (yarn install || npm install); elif [ -f package.json ]; then npm install; fi",
+  "if [ -f requirements.txt ]; then pip install -r requirements.txt; fi",
+].join("; ");
+
+/**
+ * A28: copy a workspace's files (history included, dependencies and build
+ * caches left out) into a new machine. Max 25 MB packed.
+ */
+async function copyWorkspaceFiles(uid: string, sourceId: string, target: string) {
+  const { ws, toolbox } = await openWorkspace(uid, sourceId);
+  const out = `/tmp/codron-copy-${ws.id}.tgz`;
+  const script = `python3 - <<'PY'
+import os, tarfile
+root = ${JSON.stringify(daytona.WORKSPACE_ROOT)}
+skip = {"node_modules", ".venv", "__pycache__", ".codron-logs", "dist", ".next", ".output", "build", ".cache"}
+def keep(t):
+    parts = t.name.split("/")
+    return None if any(p in skip for p in parts) else t
+with tarfile.open(${JSON.stringify(out)}, "w:gz") as z:
+    for name in os.listdir(root):
+        if name in skip: continue
+        z.add(os.path.join(root, name), arcname=name, filter=keep)
+print(os.path.getsize(${JSON.stringify(out)}))
+PY`;
+  const r = await daytona.execCommand(toolbox, script, { timeoutSec: 240 });
+  if (r.exitCode !== 0) throw new Error("Could not package the project.");
+  try {
+    const file = await daytona.readFileBase64(toolbox, out);
+    await daytona.writeFileBytes(
+      target,
+      "/tmp/codron-copy.tgz",
+      Buffer.from(file.base64, "base64"),
+    );
+  } finally {
+    await daytona.execCommand(toolbox, `rm -f ${out}`, { timeoutSec: 10 }).catch(() => undefined);
+  }
+  const x = await daytona.execCommand(
+    target,
+    `mkdir -p ${daytona.WORKSPACE_ROOT} && tar -xzf /tmp/codron-copy.tgz -C ${daytona.WORKSPACE_ROOT} && rm -f /tmp/codron-copy.tgz`,
+    { cwd: "/home/daytona", timeoutSec: 180 },
+  );
+  if (x.exitCode !== 0) throw new Error("Could not unpack the copy.");
 }
 
 /** Zip the project (without dependencies/build caches) and return it for download. */

@@ -86,7 +86,7 @@ import { CodeSearch } from "@/components/codron/CodeSearch";
 import { VersionsPanel } from "@/components/codron/VersionsPanel";
 import { ToolsPanel } from "@/components/codron/ToolsPanel";
 import { CommandPalette, type PaletteAction } from "@/components/codron/CommandPalette";
-import { Bell, History as HistoryIcon, ScrollText, Users, Wrench } from "lucide-react";
+import { Bell, Copy, History as HistoryIcon, ScrollText, Users, Wrench } from "lucide-react";
 import { IdleNotice, useCodronIdle } from "@/components/codron/IdleNotice";
 import { ConsolePanel } from "@/components/codron/ConsolePanel";
 import { ChangesReview } from "@/components/codron/ChangesReview";
@@ -222,6 +222,34 @@ function CodronPage() {
       }
     })();
   }, [handoff, loading, pricing?.available, workspaces]);
+  // A28: duplicate a workspace (same template and size, files and history copied).
+  const [dupBusy, setDupBusy] = useState<string | null>(null);
+  const duplicate = async (ws: Workspace) => {
+    if (
+      !window.confirm(
+        `Make a copy of “${ws.name}”? The copy is a new workspace and uses the same credits as creating one.`,
+      )
+    )
+      return;
+    setDupBusy(ws.id);
+    try {
+      const res = (await codronCreateWorkspace({
+        data: {
+          idToken: await idToken(),
+          name: `Copy of ${ws.name}`.slice(0, 80),
+          template: ws.template,
+          copyFrom: ws.id,
+        },
+      })) as { workspace: Workspace; notice?: string };
+      if (res.notice) toast.success(res.notice);
+      await refresh();
+      setActive(res.workspace);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not duplicate the workspace.");
+    } finally {
+      setDupBusy(null);
+    }
+  };
   const openWorkspace = (ws: Workspace) => {
     if (handoff) {
       setInitialPrompt(handoff.prompt);
@@ -333,47 +361,65 @@ function CodronPage() {
             </div>
           )}
           {workspaces.map((ws) => (
-            <button
-              key={ws.id}
-              onClick={() => openWorkspace(ws)}
-              className="group rounded-2xl border border-border bg-card p-5 text-left transition hover:border-primary/60 hover:shadow-lg"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2 font-semibold">
-                  <Folder className="h-4 w-4 text-primary" />
-                  {ws.name}
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  {(ws.role ?? "owner") !== "owner" && (
-                    <Badge variant="outline" className="gap-1">
-                      <Users className="h-3 w-3" />
-                      {CODRON_ROLE_LABEL[ws.role as CodronRole]}
+            <div key={ws.id} className="relative">
+              <button
+                onClick={() => openWorkspace(ws)}
+                className="group rounded-2xl border border-border bg-card p-5 text-left transition hover:border-primary/60 hover:shadow-lg"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2 font-semibold">
+                    <Folder className="h-4 w-4 text-primary" />
+                    {ws.name}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {(ws.role ?? "owner") !== "owner" && (
+                      <Badge variant="outline" className="gap-1">
+                        <Users className="h-3 w-3" />
+                        {CODRON_ROLE_LABEL[ws.role as CodronRole]}
+                      </Badge>
+                    )}
+                    <Badge variant={ws.status === "ready" ? "default" : "secondary"}>
+                      {ws.status === "ready"
+                        ? "Active"
+                        : ws.status === "stopped"
+                          ? "Stopped"
+                          : "Error"}
                     </Badge>
+                  </div>
+                </div>
+                {(ws.role ?? "owner") !== "owner" && (
+                  <div className="mt-2 text-xs text-primary">
+                    {ws.sharedVia === "team" && ws.teamName
+                      ? `Shared with your team ${ws.teamName}`
+                      : "Shared with you"}
+                  </div>
+                )}
+                <div className="mt-3 text-xs text-muted-foreground">
+                  {pricing?.templates.find((t) => t.id === ws.template)?.label ?? ws.template} ·{" "}
+                  {ws.size}
+                </div>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  Last active {new Date(ws.lastActiveAt).toLocaleString()}
+                </div>
+              </button>
+              {(ws.role ?? "owner") === "owner" && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="absolute bottom-3 right-3 h-7 gap-1 px-2 text-xs"
+                  disabled={dupBusy !== null || !pricing?.available}
+                  title="Make a copy of this workspace with all its files"
+                  onClick={() => void duplicate(ws)}
+                >
+                  {dupBusy === ws.id ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
                   )}
-                  <Badge variant={ws.status === "ready" ? "default" : "secondary"}>
-                    {ws.status === "ready"
-                      ? "Active"
-                      : ws.status === "stopped"
-                        ? "Stopped"
-                        : "Error"}
-                  </Badge>
-                </div>
-              </div>
-              {(ws.role ?? "owner") !== "owner" && (
-                <div className="mt-2 text-xs text-primary">
-                  {ws.sharedVia === "team" && ws.teamName
-                    ? `Shared with your team ${ws.teamName}`
-                    : "Shared with you"}
-                </div>
+                  Duplicate
+                </Button>
               )}
-              <div className="mt-3 text-xs text-muted-foreground">
-                {pricing?.templates.find((t) => t.id === ws.template)?.label ?? ws.template} ·{" "}
-                {ws.size}
-              </div>
-              <div className="mt-1 text-xs text-muted-foreground">
-                Last active {new Date(ws.lastActiveAt).toLocaleString()}
-              </div>
-            </button>
+            </div>
           ))}
         </div>
       </div>
