@@ -26,13 +26,17 @@ export const CODRON_PLAN_MODE_NOTE = `PLAN MODE IS ON for this message.
 - End by telling them to press Build when they are happy with the plan.`;
 
 /** The text the Build button sends after a plan was approved. */
-export const CODRON_BUILD_APPROVED = "The plan looks good. Build it now, step by step, and verify it works.";
+export const CODRON_BUILD_APPROVED =
+  "The plan looks good. Build it now, step by step, and verify it works.";
 
 /** Only an explicit request from the user may publish; the agent never publishes on its own. */
 export function isPublishIntent(text: string): boolean {
   const t = text.toLowerCase();
-  if (/\b(don'?t|do not|never|no need to|without)\s+(publish|deploy|go live|put .* live)/.test(t)) return false;
-  return /\b(publish|deploy|go live|put (it|this|the (site|app|game)) (live|online)|make it live|launch (it|the site|the app))\b/.test(t);
+  if (/\b(don'?t|do not|never|no need to|without)\s+(publish|deploy|go live|put .* live)/.test(t))
+    return false;
+  return /\b(publish|deploy|go live|put (it|this|the (site|app|game)) (live|online)|make it live|launch (it|the site|the app))\b/.test(
+    t,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -43,11 +47,17 @@ const RESERVED = new Set(["PATH", "HOME", "SHELL", "USER", "PWD", "LANG", "TERM"
 export const MAX_SECRETS = 40;
 
 export function normalizeSecretName(raw: string): string {
-  return raw.trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_").replace(/^_+/, "").slice(0, 64);
+  return raw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_]/g, "_")
+    .replace(/^_+/, "")
+    .slice(0, 64);
 }
 
 export function validateSecret(name: string, value: string): string | null {
-  if (!SECRET_NAME_RE.test(name)) return "Use capital letters, numbers and underscores, starting with a letter (for example API_KEY).";
+  if (!SECRET_NAME_RE.test(name))
+    return "Use capital letters, numbers and underscores, starting with a letter (for example API_KEY).";
   if (RESERVED.has(name)) return "That name is used by the workspace itself. Choose another name.";
   if (!value || value.length > 8000) return "Enter a value (up to 8,000 characters).";
   return null;
@@ -74,7 +84,11 @@ export const DEFAULT_PROJECT_SETTINGS: CodronProjectSettings = {
   instructions: "",
 };
 
-const clip = (v: unknown, n: number) => String(v ?? "").replace(/[\r\0]/g, "").slice(0, n).trim();
+const clip = (v: unknown, n: number) =>
+  String(v ?? "")
+    .replace(/[\r\0]/g, "")
+    .slice(0, n)
+    .trim();
 /** A relative folder inside the project: no leading slash, no "." or ".." parts. */
 const relFolder = (v: unknown) =>
   clip(v, 200)
@@ -108,14 +122,21 @@ export function settingsPrompt(s: CodronProjectSettings, secretNames: string[]):
     lines.push(
       `- Project secrets available as environment variables in run_command and start_background: ${secretNames.join(", ")}. Read them from the environment (process.env / os.environ); never print, log, commit or hard-code their values. Ask for a missing one with request_secret.`,
     );
-  if (s.instructions) lines.push(`- The user's standing instructions for this project:\n${s.instructions}`);
+  if (s.instructions)
+    lines.push(`- The user's standing instructions for this project:\n${s.instructions}`);
   return lines.length ? `\n\nPROJECT SETTINGS\n${lines.join("\n")}` : "";
 }
 
 // ---------------------------------------------------------------------------
 // Device preview presets (website frames; the agent screenshot tool uses the same sizes).
 
-export type DevicePreset = { id: string; label: string; width: number; height: number; mobile: boolean };
+export type DevicePreset = {
+  id: string;
+  label: string;
+  width: number;
+  height: number;
+  mobile: boolean;
+};
 
 export const DEVICE_PRESETS: DevicePreset[] = [
   { id: "desktop", label: "Desktop", width: 1440, height: 900, mobile: false },
@@ -135,7 +156,10 @@ export function cleanSuggestions(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   const out: string[] = [];
   for (const s of raw) {
-    const t = String(s ?? "").replace(/\s+/g, " ").trim().slice(0, 140);
+    const t = String(s ?? "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 140);
     if (t.length >= 4 && !out.some((o) => o.toLowerCase() === t.toLowerCase())) out.push(t);
     if (out.length >= 4) break;
   }
@@ -210,7 +234,8 @@ export const SCREENSHOT_PATH = ".codron/screenshots/latest.png";
  * __CODRON_SHOT_OK__ and any page errors (one per line, prefixed CONSOLE:).
  */
 export function screenshotScript(url: string, device: DevicePreset, out = SCREENSHOT_PATH): string {
-  if (!/^http:\/\/(localhost|127\.0\.0\.1):\d{2,5}(\/[^\s'"]*)?$/.test(url)) throw new Error("Only local preview addresses can be captured.");
+  if (!/^http:\/\/(localhost|127\.0\.0\.1):\d{2,5}(\/[^\s'"]*)?$/.test(url))
+    throw new Error("Only local preview addresses can be captured.");
   const py = `
 import asyncio, sys
 from playwright.async_api import async_playwright
@@ -279,5 +304,7 @@ export const CODRON_ACTIVITY_LABEL: Record<string, string> = {
 };
 
 export function activityLabel(tool: string): string {
-  return CODRON_ACTIVITY_LABEL[tool] ?? tool.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+  return (
+    CODRON_ACTIVITY_LABEL[tool] ?? tool.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())
+  );
 }

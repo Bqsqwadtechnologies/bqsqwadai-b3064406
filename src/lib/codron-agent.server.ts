@@ -14,7 +14,11 @@ import {
   type UIMessage,
 } from "ai";
 import { z } from "zod";
-import { CODRON_PLAN_BLOCKED_TOOLS, cleanSuggestions, normalizeSecretName } from "@/lib/codron-extras";
+import {
+  CODRON_PLAN_BLOCKED_TOOLS,
+  cleanSuggestions,
+  normalizeSecretName,
+} from "@/lib/codron-extras";
 import type { CodronPricingConfig } from "@/lib/codron-pricing";
 import {
   CODRON_ACCOUNT_IDS,
@@ -23,7 +27,12 @@ import {
 } from "@/lib/codron-accounts";
 
 /** Tools that hand control back to the user and end the current segment. */
-export const CODRON_STOP_TOOLS = ["finish_task", "request_account", "ask_user", "request_secret"] as const;
+export const CODRON_STOP_TOOLS = [
+  "finish_task",
+  "request_account",
+  "ask_user",
+  "request_secret",
+] as const;
 export const CODRON_AUTOPILOT_CONTINUE =
   "[autopilot] Continue the task. Re-read .codron/TASK.md for the plan and progress, then carry out the next steps. Call finish_task when everything is done and verified.";
 
@@ -344,7 +353,11 @@ export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet
         const exports = Object.entries(env)
           .map(([k, v]) => `export ${k}='${v.replace(/'/g, "'\\''")}'`)
           .join("\n");
-        await dt.execBackground(tb, exports ? `${exports}\n${command}` : command, `${dt.WORKSPACE_ROOT}/${log}`);
+        await dt.execBackground(
+          tb,
+          exports ? `${exports}\n${command}` : command,
+          `${dt.WORKSPACE_ROOT}/${log}`,
+        );
         return `Started. Logs: ${log}. Use read_log to check progress.`;
       },
     }),
@@ -455,8 +468,16 @@ export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet
       description:
         "Publish the project to the web at a permanent public BQ-Codron address (bqsqwadai.com/sites/<slug>/). Runs the production build and uploads the static output (index.html required, max 15 MB). Costs the user publish credits per version. NEVER call it on your own initiative: only when the user's latest message explicitly asks to publish, deploy or go live, and after the build passes.",
       inputSchema: z.object({
-        slug: z.string().max(40).optional().describe("Lowercase web address; omit to keep the current one."),
-        folder: z.string().max(200).optional().describe("Project folder, if not found automatically."),
+        slug: z
+          .string()
+          .max(40)
+          .optional()
+          .describe("Lowercase web address; omit to keep the current one."),
+        folder: z
+          .string()
+          .max(200)
+          .optional()
+          .describe("Project folder, if not found automatically."),
       }),
       execute: async ({ slug, folder }) => {
         if (!ctx.allowPublish)
@@ -483,7 +504,13 @@ export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet
         }
       },
       toModelOutput: ({ output }) => {
-        const o = output as { ok: boolean; device?: string; errors?: string[]; image?: string; error?: string };
+        const o = output as {
+          ok: boolean;
+          device?: string;
+          errors?: string[];
+          image?: string;
+          error?: string;
+        };
         if (!o?.ok || !o.image) return { type: "text", value: o?.error ?? "Screenshot failed." };
         return {
           type: "content",
@@ -507,7 +534,11 @@ export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet
       }),
       execute: async ({ prompt, path, quality }) => {
         try {
-          const r = await extras.generateAsset(uid, workspaceId, ctx.idToken, { prompt, path, quality });
+          const r = await extras.generateAsset(uid, workspaceId, ctx.idToken, {
+            prompt,
+            path,
+            quality,
+          });
           return `Saved image to ${r.path} (${Math.round(r.bytes / 1024)} KB).`;
         } catch (e) {
           return `Image not created: ${e instanceof Error ? e.message : "try again"}`;
@@ -526,7 +557,9 @@ export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet
     checkpoint_create: tool({
       description:
         "Save a version (checkpoint) of every file before a big or risky change, or after a working milestone. The user can restore it from the Versions list.",
-      inputSchema: z.object({ label: z.string().max(120).describe("Short description, e.g. 'Before adding payments'") }),
+      inputSchema: z.object({
+        label: z.string().max(120).describe("Short description, e.g. 'Before adding payments'"),
+      }),
       execute: async ({ label }) => {
         const devtools = await import("@/lib/codron-devtools.server");
         const cp = await devtools.createCheckpoint(uid, workspaceId, label);
@@ -564,13 +597,18 @@ export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet
       execute: async ({ folder, filter }) => {
         const devtools = await import("@/lib/codron-devtools.server");
         const t = await devtools.runTests(uid, workspaceId, { folder, filter });
-        if (t.noTests) return "No test runner found. Add tests (for example vitest for web projects, pytest for Python) and try again.";
+        if (t.noTests)
+          return "No test runner found. Add tests (for example vitest for web projects, pytest for Python) and try again.";
         return `${t.passed ? "PASSED" : "FAILED"} (${t.runner}): ${t.passedCount} passed, ${t.failedCount} failed.\n${t.failures.join("\n")}\n--- last output ---\n${t.tail}`;
       },
     }),
     lint_and_fix: tool({
-      description: "Run the project's linters/formatters (eslint, prettier, ruff, ktlint) and apply automatic fixes. Report what remains.",
-      inputSchema: z.object({ folder: z.string().max(200).optional(), fix: z.boolean().optional() }),
+      description:
+        "Run the project's linters/formatters (eslint, prettier, ruff, ktlint) and apply automatic fixes. Report what remains.",
+      inputSchema: z.object({
+        folder: z.string().max(200).optional(),
+        fix: z.boolean().optional(),
+      }),
       execute: async ({ folder, fix }) => {
         const devtools = await import("@/lib/codron-devtools.server");
         const l = await devtools.lint(uid, workspaceId, { folder, fix: fix ?? true });
@@ -602,7 +640,8 @@ export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet
       },
     }),
     github_import: tool({
-      description: "Clone one of the user's GitHub repositories into the workspace using their connected GitHub account.",
+      description:
+        "Clone one of the user's GitHub repositories into the workspace using their connected GitHub account.",
       inputSchema: z.object({
         repo: z.string().max(200).describe("owner/name or a github.com URL"),
         branch: z.string().max(100).optional(),
@@ -680,7 +719,9 @@ export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet
           .array(z.string().max(140))
           .max(4)
           .optional()
-          .describe("Up to 4 short next things the user might ask for, written as the user would type them."),
+          .describe(
+            "Up to 4 short next things the user might ask for, written as the user would type them.",
+          ),
       }),
       execute: async ({ summary, suggestions }) => {
         await session.patchSession(workspaceId, uid, {
@@ -714,7 +755,10 @@ export async function buildCodronTools(ctx: CodronAgentContext): Promise<ToolSet
         "Ask the user to add a project secret (an API key or password for a service THEY chose, e.g. STRIPE_SECRET_KEY). Pauses until they save it in the workspace's Secrets panel. Never ask them to paste keys into the chat.",
       inputSchema: z.object({
         name: z.string().max(64).describe("Environment variable name, e.g. OPENWEATHER_API_KEY"),
-        reason: z.string().max(500).describe("What it is for and where they can get it, in plain words."),
+        reason: z
+          .string()
+          .max(500)
+          .describe("What it is for and where they can get it, in plain words."),
       }),
       execute: async ({ name, reason }) => {
         const clean = normalizeSecretName(name);

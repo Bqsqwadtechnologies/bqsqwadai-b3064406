@@ -55,12 +55,18 @@ describe("project settings", () => {
 
 describe("suggestions", () => {
   it("dedupes, trims and caps at four", () => {
-    expect(cleanSuggestions(["Add dark mode", "add dark mode", "x", "A", "B b b", "C c c", "D d d", "E e e"])).toEqual([
-      "Add dark mode",
-      "B b b",
-      "C c c",
-      "D d d",
-    ]);
+    expect(
+      cleanSuggestions([
+        "Add dark mode",
+        "add dark mode",
+        "x",
+        "A",
+        "B b b",
+        "C c c",
+        "D d d",
+        "E e e",
+      ]),
+    ).toEqual(["Add dark mode", "B b b", "C c c", "D d d"]);
     expect(cleanSuggestions("nope")).toEqual([]);
   });
   it("has starters for every template and a default", () => {
@@ -83,4 +89,36 @@ it("plan mode blocks changes and labels are plain words", () => {
   expect(CODRON_PLAN_BLOCKED_TOOLS).toContain("publish_site");
   expect(activityLabel("write_file")).toBe("Wrote a file");
   expect(activityLabel("brand_new_tool")).toBe("Brand new tool");
+});
+
+describe("stored messages", () => {
+  it("drops inline images before saving", async () => {
+    const { stripInlineMedia } = await import("./codron-session.server");
+    const big = "data:image/png;base64," + "A".repeat(5000);
+    const out = stripInlineMedia([
+      {
+        id: "1",
+        role: "user",
+        parts: [
+          { type: "file", mediaType: "image/png", url: big },
+          { type: "text", text: "hi" },
+        ],
+      },
+      {
+        id: "2",
+        role: "assistant",
+        parts: [
+          {
+            type: "tool-screenshot_preview",
+            toolCallId: "t",
+            state: "output-available",
+            input: {},
+            output: { ok: true, image: "B".repeat(5000) },
+          } as never,
+        ],
+      },
+    ]);
+    expect(out[0]!.parts[0]).toEqual({ type: "text", text: "[An image was attached here]" });
+    expect((out[1]!.parts[0] as { output: { image: string } }).output.image).toBe("");
+  });
 });

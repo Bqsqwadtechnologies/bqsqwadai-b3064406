@@ -1,16 +1,27 @@
 /**
  * Hand-off from Main Chat (BQ-Codron model) to the BQ-Codron Workspace.
  *
- * The chat never creates a workspace on its own. When a BQ-Codron message looks
- * like a request to build something, the chat OFFERS a workspace; only if the
- * user accepts is the request stored here and the workspace page opened, where
- * the user confirms the workspace (and its price) before anything is created.
+ * Choosing the BQ-Codron model in Main Chat means "talk to my workspace": each
+ * message is handed straight to the workspace agent (auto hand-off). The first
+ * message of a chat starts a new workspace (its price is shown under the chat
+ * box before sending); later messages in the same chat go to that workspace.
  */
 
 const KEY = "bq-codron-handoff";
 const MAX_AGE_MS = 30 * 60 * 1000;
 
-export type CodronHandoff = { prompt: string; template: string; name: string; at: number };
+export type CodronHandoff = {
+  prompt: string;
+  template: string;
+  name: string;
+  at: number;
+  /** Start working right away (the user chose the BQ-Codron model and sent the message). */
+  auto?: boolean;
+  /** Workspace to continue in, when this chat already has one. */
+  workspaceId?: string;
+  /** Main Chat conversation the request came from. */
+  chatId?: string;
+};
 
 const BUILD_VERB =
   /\b(build|create|make|develop|code|program|write|generate|scaffold|set ?up|start|design|implement|deploy|train|model|rig|export|clone|fix|debug|refactor|add|port)\b/i;
@@ -68,12 +79,18 @@ export function suggestName(text: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1, 60);
 }
 
-export function saveHandoff(prompt: string): void {
+export function saveHandoff(
+  prompt: string,
+  opts: { auto?: boolean; workspaceId?: string | null; chatId?: string } = {},
+): void {
   const h: CodronHandoff = {
     prompt: prompt.slice(0, 8000),
     template: guessTemplate(prompt),
     name: suggestName(prompt),
     at: Date.now(),
+    ...(opts.auto ? { auto: true } : {}),
+    ...(opts.workspaceId ? { workspaceId: opts.workspaceId } : {}),
+    ...(opts.chatId ? { chatId: opts.chatId } : {}),
   };
   try {
     sessionStorage.setItem(KEY, JSON.stringify(h));
@@ -93,5 +110,31 @@ export function takeHandoff(): CodronHandoff | null {
     return h;
   } catch {
     return null;
+  }
+}
+
+const CHAT_WS_KEY = "bq-codron-chat-ws";
+
+/** Workspace that a Main Chat conversation is linked to (this browser). */
+export function chatWorkspace(chatId: string | undefined): string | null {
+  if (!chatId) return null;
+  try {
+    const map = JSON.parse(localStorage.getItem(CHAT_WS_KEY) || "{}") as Record<string, string>;
+    return typeof map[chatId] === "string" ? map[chatId]! : null;
+  } catch {
+    return null;
+  }
+}
+
+export function rememberChatWorkspace(chatId: string | undefined, workspaceId: string): void {
+  if (!chatId || !workspaceId) return;
+  try {
+    const map = JSON.parse(localStorage.getItem(CHAT_WS_KEY) || "{}") as Record<string, string>;
+    map[chatId] = workspaceId;
+    const keys = Object.keys(map);
+    for (const k of keys.slice(0, Math.max(0, keys.length - 100))) delete map[k];
+    localStorage.setItem(CHAT_WS_KEY, JSON.stringify(map));
+  } catch {
+    /* storage unavailable: each message simply starts in a new workspace */
   }
 }

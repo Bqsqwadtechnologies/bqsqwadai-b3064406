@@ -308,10 +308,18 @@ export async function writeFile(toolbox: string, path: string, content: string):
 }
 
 /** Upload binary bytes (images, generated assets) to a workspace path. */
-export async function writeFileBytes(toolbox: string, path: string, bytes: Uint8Array): Promise<void> {
+export async function writeFileBytes(
+  toolbox: string,
+  path: string,
+  bytes: Uint8Array,
+): Promise<void> {
   const p = safePath(path);
   const form = new FormData();
-  form.append("file", new Blob([bytes as BlobPart], { type: "application/octet-stream" }), p.split("/").pop() || "file");
+  form.append(
+    "file",
+    new Blob([bytes as BlobPart], { type: "application/octet-stream" }),
+    p.split("/").pop() || "file",
+  );
   await call<unknown>(`${toolbox}/files/upload-v2?path=${encodeURIComponent(p)}`, {
     method: "POST",
     body: form,

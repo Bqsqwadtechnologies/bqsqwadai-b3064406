@@ -16,7 +16,8 @@ async function uidFrom(idToken: string) {
 
 function friendly(error: unknown): never {
   // Never show internal errors to people: map them to plain language (website and app).
-  if (error instanceof Error) console.error("[codron]", error.message.replace(/Bearer\s+\S+/g, "").slice(0, 600));
+  if (error instanceof Error)
+    console.error("[codron]", error.message.replace(/Bearer\s+\S+/g, "").slice(0, 600));
   throw new Error(friendlyCodronMessage(error));
 }
 
@@ -176,9 +177,19 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
           if (!data.version) throw new Error("Choose a version to restore.");
           return await devtools.restoreCheckpoint(uid, data.workspaceId, data.version);
         case "run_tests":
-          return { tests: await devtools.runTests(uid, data.workspaceId, { folder: data.folder, filter: data.filter }) };
+          return {
+            tests: await devtools.runTests(uid, data.workspaceId, {
+              folder: data.folder,
+              filter: data.filter,
+            }),
+          };
         case "lint":
-          return { lint: await devtools.lint(uid, data.workspaceId, { fix: data.fix ?? true, folder: data.folder }) };
+          return {
+            lint: await devtools.lint(uid, data.workspaceId, {
+              fix: data.fix ?? true,
+              folder: data.folder,
+            }),
+          };
         case "install":
           return {
             install: await devtools.installPackages(uid, data.workspaceId, {
@@ -196,30 +207,61 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
             branch: data.branch,
           });
         case "secrets":
-          return { secrets: await (await import("./codron-extras.server")).listSecrets(uid, data.workspaceId) };
+          return {
+            secrets: await (
+              await import("./codron-extras.server")
+            ).listSecrets(uid, data.workspaceId),
+          };
         case "secret_set": {
           const ex = await import("./codron-extras.server");
-          const secrets = await ex.saveSecret(uid, data.workspaceId, data.name ?? "", data.value ?? "");
+          const secrets = await ex.saveSecret(
+            uid,
+            data.workspaceId,
+            data.name ?? "",
+            data.value ?? "",
+          );
           // A task waiting for this secret can continue now.
           const s = await import("./codron-session.server");
           const cur = await s.readSession(uid, data.workspaceId).catch(() => null);
           if (cur?.pendingSecret && secrets.some((x) => x.name === cur.pendingSecret?.name))
-            await s.patchSession(data.workspaceId, uid, { pendingSecret: null, question: "", statusLine: "Secret saved." });
+            await s.patchSession(data.workspaceId, uid, {
+              pendingSecret: null,
+              question: "",
+              statusLine: "Secret saved.",
+            });
           return { secrets };
         }
         case "secret_delete":
-          return { secrets: await (await import("./codron-extras.server")).deleteSecret(uid, data.workspaceId, data.name ?? "") };
+          return {
+            secrets: await (
+              await import("./codron-extras.server")
+            ).deleteSecret(uid, data.workspaceId, data.name ?? ""),
+          };
         case "settings":
-          return { settings: await (await import("./codron-extras.server")).readProjectSettings(uid, data.workspaceId) };
+          return {
+            settings: await (
+              await import("./codron-extras.server")
+            ).readProjectSettings(uid, data.workspaceId),
+          };
         case "settings_set":
-          return { settings: await (await import("./codron-extras.server")).saveProjectSettings(uid, data.workspaceId, data.settings ?? {}) };
+          return {
+            settings: await (
+              await import("./codron-extras.server")
+            ).saveProjectSettings(uid, data.workspaceId, data.settings ?? {}),
+          };
         case "screenshot": {
-          const shot = await (await import("./codron-extras.server")).screenshotPreview(uid, data.workspaceId, {
+          const shot = await (
+            await import("./codron-extras.server")
+          ).screenshotPreview(uid, data.workspaceId, {
             port: data.port,
             path: data.path,
             device: data.device,
           });
-          return { image: `data:image/png;base64,${shot.base64}`, errors: shot.errors, device: shot.device };
+          return {
+            image: `data:image/png;base64,${shot.base64}`,
+            errors: shot.errors,
+            device: shot.device,
+          };
         }
         case "github_push":
           return await devtools.githubPush(uid, data.workspaceId, {

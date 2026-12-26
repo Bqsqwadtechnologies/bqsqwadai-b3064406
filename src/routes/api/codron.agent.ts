@@ -198,7 +198,10 @@ export const Route = createFileRoute("/api/codron/agent")({
           extrasServer.listSecrets(uid, workspaceId).catch(() => []),
         ]);
         const settingsNote = projectSettings
-          ? extrasLib.settingsPrompt(projectSettings, secretList.map((x) => x.name))
+          ? extrasLib.settingsPrompt(
+              projectSettings,
+              secretList.map((x) => x.name),
+            )
           : "";
         const ctx: import("@/lib/codron-agent.server").CodronAgentContext = {
           uid,

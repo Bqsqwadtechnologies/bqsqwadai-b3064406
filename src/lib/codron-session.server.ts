@@ -108,13 +108,17 @@ function toSession(
         : null,
     question: String(r.question ?? ""),
     pendingSecret:
-      r.pendingSecret && typeof r.pendingSecret === "object" && (r.pendingSecret as { name?: unknown }).name
+      r.pendingSecret &&
+      typeof r.pendingSecret === "object" &&
+      (r.pendingSecret as { name?: unknown }).name
         ? {
             name: String((r.pendingSecret as { name: unknown }).name),
             reason: String((r.pendingSecret as { reason?: unknown }).reason ?? ""),
           }
         : null,
-    suggestions: Array.isArray(r.suggestions) ? (r.suggestions as unknown[]).map(String).slice(0, 4) : [],
+    suggestions: Array.isArray(r.suggestions)
+      ? (r.suggestions as unknown[]).map(String).slice(0, 4)
+      : [],
     planPending: r.planPending === true,
     leaseOwner: String(r.leaseOwner ?? ""),
     leaseUntil: String(r.leaseUntil ?? ""),
@@ -209,8 +213,38 @@ export function compactMessages(
   });
 }
 
+/**
+ * Drop large inline images before storing: attached images become a short
+ * note and screenshot data in tool results is removed (the agent already saw it).
+ */
+export function stripInlineMedia(messages: UIMessage[]): UIMessage[] {
+  return messages.map((m) => ({
+    ...m,
+    parts: m.parts.map((p) => {
+      if (p.type === "file") {
+        const url = String((p as { url?: unknown }).url ?? "");
+        if (url.startsWith("data:") && url.length > 2_000)
+          return { type: "text", text: "[An image was attached here]" } as unknown as typeof p;
+        return p;
+      }
+      if (p.type.startsWith("tool-")) {
+        const tp = p as Record<string, unknown>;
+        const out = tp.output as Record<string, unknown> | undefined;
+        if (
+          out &&
+          typeof out === "object" &&
+          typeof out.image === "string" &&
+          out.image.length > 2_000
+        )
+          return { ...tp, output: { ...out, image: "" } } as unknown as typeof p;
+      }
+      return p;
+    }),
+  }));
+}
+
 export function serializeMessages(messages: UIMessage[]): string {
-  let list = compactMessages(messages.slice(-STORED_MESSAGES), 4, 2_000, 1_500);
+  let list = compactMessages(stripInlineMedia(messages.slice(-STORED_MESSAGES)), 4, 2_000, 1_500);
   let json = JSON.stringify(list);
   while (json.length > MAX_STORED_CHARS && list.length > 2) {
     list = list.slice(Math.ceil(list.length / 4));

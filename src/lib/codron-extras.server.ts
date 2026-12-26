@@ -23,7 +23,8 @@ type StoredSecrets = { uid?: string; values?: Record<string, { v: string; at: st
 async function readSecrets(uid: string, workspaceId: string) {
   const ws = await import("@/lib/codron-workspace.server");
   await ws.assertOwned(uid, workspaceId);
-  const row = ((await adminGetDoc(secretsDoc(workspaceId)).catch(() => null)) ?? {}) as StoredSecrets;
+  const row = ((await adminGetDoc(secretsDoc(workspaceId)).catch(() => null)) ??
+    {}) as StoredSecrets;
   if (row.uid && row.uid !== uid) throw new Error("Workspace not found.");
   return row.values && typeof row.values === "object" ? row.values : {};
 }
@@ -45,7 +46,11 @@ export async function saveSecret(uid: string, workspaceId: string, rawName: stri
   if (!values[name] && Object.keys(values).length >= MAX_SECRETS)
     throw new Error(`A project can keep up to ${MAX_SECRETS} secrets.`);
   values[name] = { v: await encryptText(value), at: new Date().toISOString() };
-  await adminSetDoc(secretsDoc(workspaceId), { uid, values: values as never, updatedAt: new Date().toISOString() }, false);
+  await adminSetDoc(
+    secretsDoc(workspaceId),
+    { uid, values: values as never, updatedAt: new Date().toISOString() },
+    false,
+  );
   return listSecrets(uid, workspaceId);
 }
 
@@ -53,13 +58,19 @@ export async function deleteSecret(uid: string, workspaceId: string, rawName: st
   const name = normalizeSecretName(rawName);
   const values = await readSecrets(uid, workspaceId);
   delete values[name];
-  await adminSetDoc(secretsDoc(workspaceId), { uid, values: values as never, updatedAt: new Date().toISOString() }, false);
+  await adminSetDoc(
+    secretsDoc(workspaceId),
+    { uid, values: values as never, updatedAt: new Date().toISOString() },
+    false,
+  );
   return listSecrets(uid, workspaceId);
 }
 
 /** Decrypted secrets for one command's environment. Server use only. */
 export async function secretEnv(uid: string, workspaceId: string): Promise<Record<string, string>> {
-  const values = await readSecrets(uid, workspaceId).catch(() => ({}) as Record<string, { v: string; at: string }>);
+  const values = await readSecrets(uid, workspaceId).catch(
+    () => ({}) as Record<string, { v: string; at: string }>,
+  );
   const entries = Object.entries(values);
   if (!entries.length) return {};
   const { decryptText } = await import("@/lib/business.server");
@@ -74,10 +85,16 @@ export async function secretEnv(uid: string, workspaceId: string): Promise<Recor
   return env;
 }
 
-export async function readProjectSettings(uid: string, workspaceId: string): Promise<CodronProjectSettings> {
+export async function readProjectSettings(
+  uid: string,
+  workspaceId: string,
+): Promise<CodronProjectSettings> {
   const ws = await import("@/lib/codron-workspace.server");
   await ws.assertOwned(uid, workspaceId);
-  const row = (await adminGetDoc(settingsDoc(workspaceId)).catch(() => null)) as Record<string, unknown> | null;
+  const row = (await adminGetDoc(settingsDoc(workspaceId)).catch(() => null)) as Record<
+    string,
+    unknown
+  > | null;
   if (row?.uid && row.uid !== uid) throw new Error("Workspace not found.");
   return cleanProjectSettings(row ?? {});
 }
@@ -86,7 +103,11 @@ export async function saveProjectSettings(uid: string, workspaceId: string, raw:
   const ws = await import("@/lib/codron-workspace.server");
   await ws.assertOwned(uid, workspaceId);
   const clean = cleanProjectSettings(raw);
-  await adminSetDoc(settingsDoc(workspaceId), { ...clean, uid, updatedAt: new Date().toISOString() } as never, false);
+  await adminSetDoc(
+    settingsDoc(workspaceId),
+    { ...clean, uid, updatedAt: new Date().toISOString() } as never,
+    false,
+  );
   return clean;
 }
 
@@ -106,7 +127,11 @@ export async function screenshotPreview(
   const port = opts.port && opts.port >= 1024 && opts.port <= 65535 ? opts.port : 5173;
   const path = (opts.path ?? "/").startsWith("/") ? (opts.path ?? "/") : `/${opts.path}`;
   const device = devicePreset(opts.device);
-  const r = await dt.execCommand(toolbox, screenshotScript(`http://localhost:${port}${path}`, device), { timeoutSec: 420 });
+  const r = await dt.execCommand(
+    toolbox,
+    screenshotScript(`http://localhost:${port}${path}`, device),
+    { timeoutSec: 420 },
+  );
   if (!r.output.includes("__CODRON_SHOT_OK__")) {
     throw new Error(
       /ERR_CONNECTION_REFUSED|net::ERR/.test(r.output)
@@ -134,18 +159,26 @@ export async function generateAsset(
   idToken: string | undefined,
   input: { prompt: string; path: string; quality?: "standard" | "hd" },
 ): Promise<{ path: string; bytes: number }> {
-  if (!idToken) throw new Error("Image creation needs you to be here. Ask again while the workspace is open.");
+  if (!idToken)
+    throw new Error("Image creation needs you to be here. Ask again while the workspace is open.");
   const dt = await import("@/lib/daytona.server");
   const ws = await import("@/lib/codron-workspace.server");
   const safe = dt.resolveWorkspacePath(input.path);
   if (!/\.(png|jpe?g|webp)$/i.test(safe)) throw new Error("Save images as .png, .jpg or .webp.");
   const { runImageGeneration } = await import("@/lib/studio-actions.server");
-  const record = await runImageGeneration({ idToken, prompt: input.prompt.slice(0, 2000), quality: input.quality ?? "standard", attachments: [] });
+  const record = await runImageGeneration({
+    idToken,
+    prompt: input.prompt.slice(0, 2000),
+    quality: input.quality ?? "standard",
+    attachments: [],
+  });
   const res = await fetch(record.url);
   if (!res.ok) throw new Error("The image was created but could not be saved. Try again.");
   const bytes = new Uint8Array(await res.arrayBuffer());
   const { toolbox } = await ws.openWorkspace(uid, workspaceId);
-  await dt.execCommand(toolbox, `mkdir -p ${JSON.stringify(safe.replace(/\/[^/]+$/, ""))}`, { timeoutSec: 10 });
+  await dt.execCommand(toolbox, `mkdir -p ${JSON.stringify(safe.replace(/\/[^/]+$/, ""))}`, {
+    timeoutSec: 10,
+  });
   await dt.writeFileBytes(toolbox, safe, bytes);
   return { path: input.path, bytes: bytes.byteLength };
 }

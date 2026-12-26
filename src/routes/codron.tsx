@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { takeHandoff, type CodronHandoff } from "@/lib/codron-handoff";
+import { rememberChatWorkspace, takeHandoff, type CodronHandoff } from "@/lib/codron-handoff";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { toast } from "sonner";
@@ -38,7 +38,10 @@ import {
   PlayCircle,
   Gamepad2,
   FileDiff,
+  Settings2,
+  Sparkles,
 } from "lucide-react";
+import { LogoMark } from "@/components/Logo";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -83,7 +86,22 @@ import { VersionsPanel } from "@/components/codron/VersionsPanel";
 import { ToolsPanel } from "@/components/codron/ToolsPanel";
 import { CommandPalette, type PaletteAction } from "@/components/codron/CommandPalette";
 import { History as HistoryIcon, Wrench } from "lucide-react";
-import type { UIMessage } from "ai";
+import type { FileUIPart, UIMessage } from "ai";
+import {
+  ActivityGroup,
+  CodronComposer,
+  SuggestionChips,
+  type ComposerMode,
+  type ToolPart,
+} from "@/components/codron/CodronChat";
+import { ProjectSettingsDialog } from "@/components/codron/ProjectSettingsDialog";
+import {
+  CODRON_BUILD_APPROVED,
+  DEFAULT_FOLLOW_UPS,
+  DEVICE_PRESETS,
+  starterSuggestions,
+} from "@/lib/codron-extras";
+import { BqLoader } from "@/components/BqLoader";
 
 export const Route = createFileRoute("/codron")({
   head: () => ({
@@ -144,10 +162,46 @@ function CodronPage() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
-  // Ask the user to confirm the new workspace (with its price) for the handed-over request.
+  // A message sent with the BQ-Codron model in Main Chat: start working right away,
+  // in this chat's workspace or in a new one. Other hand-offs ask first.
+  const [autoStarting, setAutoStarting] = useState(false);
+  const autoRef = useRef(false);
   useEffect(() => {
-    if (handoff && !loading && pricing?.available) setCreateOpen(true);
-  }, [handoff, loading, pricing?.available]);
+    if (!handoff || loading || !pricing?.available) return;
+    if (!handoff.auto) {
+      setCreateOpen(true);
+      return;
+    }
+    if (autoRef.current) return;
+    autoRef.current = true;
+    const existing = handoff.workspaceId
+      ? workspaces.find((w) => w.id === handoff.workspaceId)
+      : undefined;
+    if (existing) {
+      setInitialPrompt(handoff.prompt);
+      setHandoff(null);
+      setActive(existing);
+      return;
+    }
+    setAutoStarting(true);
+    void (async () => {
+      try {
+        const res = await codronCreateWorkspace({
+          data: { idToken: await idToken(), name: handoff.name, template: handoff.template },
+        });
+        const ws = res.workspace as Workspace;
+        rememberChatWorkspace(handoff.chatId, ws.id);
+        setInitialPrompt(handoff.prompt);
+        setHandoff(null);
+        setActive(ws);
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Could not start a workspace.");
+        setCreateOpen(true);
+      } finally {
+        setAutoStarting(false);
+      }
+    })();
+  }, [handoff, loading, pricing?.available, workspaces]);
   const openWorkspace = (ws: Workspace) => {
     if (handoff) {
       setInitialPrompt(handoff.prompt);
@@ -183,8 +237,8 @@ function CodronPage() {
             </h1>
             <p className="mt-2 max-w-2xl text-muted-foreground">
               Build websites, web and mobile apps, APIs, games, 3D models and trained models with an
-              AI engineer that plans, writes code, runs it, tests it, previews it and publishes it to
-              the web.
+              AI engineer that plans, writes code, runs it, tests it, previews it and publishes it
+              to the web.
             </p>
           </div>
           <div className="flex gap-2">
@@ -195,7 +249,13 @@ function CodronPage() {
           </div>
         </div>
 
-        {handoff && (
+        {autoStarting && (
+          <div className="mt-6 flex items-center gap-3 rounded-xl border border-primary/40 bg-primary/5 p-4 text-sm">
+            <Loader2 className="h-4 w-4 animate-spin text-primary" />
+            Setting up your workspace — BQ-Codron starts on your request as soon as it's ready…
+          </div>
+        )}
+        {handoff && !autoStarting && (
           <div className="mt-6 flex flex-col gap-3 rounded-xl border border-primary/40 bg-primary/5 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
             <div>
               <div className="font-medium">Your request from chat is ready to start</div>
@@ -421,6 +481,8 @@ function WorkspaceView({
   const [histIdx, setHistIdx] = useState(-1);
   const [zipBusy, setZipBusy] = useState(false);
   const [accountsOpen, setAccountsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [device, setDevice] = useState("desktop");
   const [changes, setChanges] = useState<{ status: string; diff: string; git: boolean } | null>(
     null,
   );
@@ -599,12 +661,31 @@ function WorkspaceView({
     { id: "go-code", group: "Go to", label: "Code editor", run: () => setTab("code") },
     { id: "go-terminal", group: "Go to", label: "Terminal", run: () => setTab("terminal") },
     { id: "go-preview", group: "Go to", label: "Preview", run: () => setTab("preview") },
-    { id: "go-changes", group: "Go to", label: "Changes", run: () => { setTab("changes"); void loadChanges(); } },
+    {
+      id: "go-changes",
+      group: "Go to",
+      label: "Changes",
+      run: () => {
+        setTab("changes");
+        void loadChanges();
+      },
+    },
     { id: "go-versions", group: "Go to", label: "Versions", run: () => setTab("versions") },
-    { id: "go-tools", group: "Go to", label: "Tools (tests, lint, quality, GitHub)", run: () => setTab("tools") },
+    {
+      id: "go-tools",
+      group: "Go to",
+      label: "Tools (tests, lint, quality, GitHub)",
+      run: () => setTab("tools"),
+    },
     { id: "go-publish", group: "Go to", label: "Publish", run: () => setTab("publish") },
     { id: "new-file", group: "Actions", label: "New file", run: () => void newFile() },
-    { id: "save-file", group: "Actions", label: "Save file", shortcut: "Ctrl S", run: () => void saveFile() },
+    {
+      id: "save-file",
+      group: "Actions",
+      label: "Save file",
+      shortcut: "Ctrl S",
+      run: () => void saveFile(),
+    },
     { id: "refresh", group: "Actions", label: "Refresh files", run: () => void loadTree() },
     {
       id: "save-version",
@@ -612,16 +693,29 @@ function WorkspaceView({
       label: "Save a version",
       run: () =>
         void act({ action: "checkpoint", label: "Saved from command palette" })
-          .then((r) => toast.success(`Saved version v${(r.checkpoint as { version: number }).version}`))
+          .then((r) =>
+            toast.success(`Saved version v${(r.checkpoint as { version: number }).version}`),
+          )
           .catch((e) => toast.error(e instanceof Error ? e.message : "Could not save a version.")),
     },
     { id: "run-tests", group: "Actions", label: "Run tests", run: () => setTab("tools") },
-    { id: "open-preview", group: "Actions", label: "Open live preview", run: () => { setTab("preview"); void openPreview(); } },
+    {
+      id: "open-preview",
+      group: "Actions",
+      label: "Open live preview",
+      run: () => {
+        setTab("preview");
+        void openPreview();
+      },
+    },
     { id: "download", group: "Actions", label: "Download as ZIP", run: () => void downloadZip() },
-    { id: "accounts", group: "Actions", label: "Connected accounts", run: () => setAccountsOpen(true) },
+    {
+      id: "accounts",
+      group: "Actions",
+      label: "Connected accounts",
+      run: () => setAccountsOpen(true),
+    },
   ];
-
-
 
   return (
     <div className="flex h-[100dvh] flex-col bg-background text-foreground">
@@ -657,15 +751,37 @@ function WorkspaceView({
           <Button
             variant="outline"
             size="sm"
+            onClick={() => setSettingsOpen(true)}
+            title="Secrets and project settings"
+          >
+            <Settings2 className="h-3.5 w-3.5" />
+            <span className="ml-1 hidden sm:inline">Settings</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => setAccountsOpen(true)}
             title="Your connected accounts"
           >
             <KeyRound className="h-3.5 w-3.5" />
             <span className="ml-1 hidden sm:inline">Accounts</span>
           </Button>
-          <Button variant="outline" size="sm" onClick={stop}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={stop}
+            title="Pause the workspace to stop running time"
+          >
             <Square className="mr-1 h-3.5 w-3.5" />
-            Stop
+            <span className="hidden sm:inline">Pause</span>
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => setTab("publish")}
+            title="Put your project live on the web"
+          >
+            <Rocket className="mr-1 h-3.5 w-3.5" />
+            Publish
           </Button>
           <Button variant="outline" size="sm" onClick={remove} aria-label="Delete workspace">
             <Trash2 className="h-3.5 w-3.5" />
@@ -705,7 +821,7 @@ function WorkspaceView({
             <TabsList className="mx-3 mt-2 w-fit max-w-[calc(100%-1.5rem)] overflow-x-auto">
               <TabsTrigger value="agent">
                 <Bot className="mr-1 h-3.5 w-3.5" />
-                Agent
+                Chat
               </TabsTrigger>
               <TabsTrigger value="code">
                 <FileCode2 className="mr-1 h-3.5 w-3.5" />
@@ -757,6 +873,8 @@ function WorkspaceView({
                 onInitialPromptSent={onInitialPromptSent}
                 onFilesChanged={() => void loadTree()}
                 pricing={pricing}
+                template={ws.template}
+                onOpenPublish={() => setTab("publish")}
               />
             </TabsContent>
 
@@ -880,6 +998,24 @@ function WorkspaceView({
                   )}
                   Open preview
                 </Button>
+                <div
+                  className="flex rounded-lg border border-border p-0.5"
+                  role="radiogroup"
+                  aria-label="Screen size"
+                >
+                  {DEVICE_PRESETS.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={device === d.id}
+                      onClick={() => setDevice(d.id)}
+                      className={`rounded-md px-2 py-1 text-xs ${device === d.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
                 {preview && (
                   <a
                     href={preview}
@@ -895,7 +1031,15 @@ function WorkspaceView({
                 <iframe
                   src={preview}
                   title="Live preview"
-                  className="min-h-0 flex-1 rounded-lg border border-border bg-white"
+                  style={
+                    device === "desktop"
+                      ? undefined
+                      : {
+                          width: DEVICE_PRESETS.find((d) => d.id === device)?.width,
+                          maxWidth: "100%",
+                        }
+                  }
+                  className={`mx-auto min-h-0 w-full flex-1 rounded-lg border border-border bg-white ${device === "desktop" ? "" : "shadow-xl ring-4 ring-muted"}`}
                   sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups"
                 />
               ) : (
@@ -928,13 +1072,18 @@ function WorkspaceView({
               <DiffView data={changes} />
             </TabsContent>
 
-            <TabsContent value="publish" className="flex min-h-0 flex-1 flex-col overflow-auto px-3 pb-3">
-              <PublishPanel
-                act={act}
-              />
+            <TabsContent
+              value="publish"
+              className="flex min-h-0 flex-1 flex-col overflow-auto px-3 pb-3"
+            >
+              <PublishPanel act={act} />
+              <ProjectSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} act={act} />
             </TabsContent>
 
-            <TabsContent value="versions" className="flex min-h-0 flex-1 flex-col overflow-auto px-3 pb-3">
+            <TabsContent
+              value="versions"
+              className="flex min-h-0 flex-1 flex-col overflow-auto px-3 pb-3"
+            >
               <VersionsPanel
                 act={act}
                 onRestored={() => {
@@ -946,7 +1095,10 @@ function WorkspaceView({
               />
             </TabsContent>
 
-            <TabsContent value="tools" className="flex min-h-0 flex-1 flex-col overflow-auto px-3 pb-3">
+            <TabsContent
+              value="tools"
+              className="flex min-h-0 flex-1 flex-col overflow-auto px-3 pb-3"
+            >
               <ToolsPanel act={act} onChanged={() => void loadTree()} />
             </TabsContent>
 
@@ -1048,40 +1200,6 @@ function FileTree({
   );
 }
 
-const STARTERS = [
-  "Build a playable 2D platformer and give me a preview link.",
-  "Create a low-poly sci-fi crate as a 3D model and export it as GLB.",
-  "Train a small classifier on a sample dataset and report the accuracy.",
-  "Review this project, run the tests and fix anything that fails.",
-];
-
-const QUICK_ACTIONS: Array<{ label: string; icon: typeof Rocket; prompt: string }> = [
-  {
-    label: "Publish to web",
-    icon: Globe,
-    prompt:
-      "Get this project ready for production (fix any build errors, use relative asset paths), run the production build, then publish it to the web with publish_site and give me the live link.",
-  },
-  {
-    label: "Deploy to my host",
-    icon: Rocket,
-    prompt:
-      "Build this project for production and deploy it to a public URL. Use my connected hosting account if I have one; otherwise ask me to connect one and offer the free options (preview link or ZIP).",
-  },
-  {
-    label: "Push to GitHub",
-    icon: GitBranch,
-    prompt:
-      "Commit the current work and push it to my GitHub repository (ask me which repository and branch if it isn't set up yet), then open a pull request if it's not the default branch.",
-  },
-  {
-    label: "Export game",
-    icon: Gamepad2,
-    prompt:
-      "Export this game as a playable web build (and a desktop build if the engine supports it), check that it runs, and give me a preview link and a downloadable build.",
-  },
-];
-
 const AUTOPILOT_CONTINUE =
   "[autopilot] Continue the task. Re-read .codron/TASK.md for the plan and progress, then carry out the next steps. Call finish_task when everything is done and verified.";
 
@@ -1106,22 +1224,32 @@ function AgentPanel({
   pricing,
   initialPrompt,
   onInitialPromptSent,
+  template,
+  onOpenPublish,
 }: {
   workspaceId: string;
   onFilesChanged: () => void;
   pricing: Pricing | null;
   initialPrompt?: string | null;
   onInitialPromptSent?: () => void;
+  template?: string;
+  onOpenPublish?: () => void;
 }) {
   const initialRef = useRef(initialPrompt ?? null);
-  const [input, setInput] = useState("");
+  const [mode, setMode] = useState<ComposerMode>("build");
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [autopilot, setAutopilot] = useState(false);
   const [hours, setHours] = useState("10");
   const [maxCredits, setMaxCredits] = useState("");
   const [busyElsewhere, setBusyElsewhere] = useState(false);
-  const settings = useRef({ autopilot, hours, maxCredits });
-  settings.current = { autopilot, hours, maxCredits };
+  const settings = useRef<{
+    autopilot: boolean;
+    hours: string;
+    maxCredits: string;
+    mode: ComposerMode;
+    publish: boolean;
+  }>({ autopilot, hours, maxCredits, mode: "build", publish: false });
+  settings.current = { ...settings.current, autopilot, hours, maxCredits };
   const mounted = useRef(true);
   useEffect(
     () => () => {
@@ -1145,6 +1273,8 @@ function AgentPanel({
             hours: Number(settings.current.hours) || 10,
             maxCredits: Number(settings.current.maxCredits) || 0,
           },
+          mode: settings.current.mode,
+          publish: settings.current.publish,
         }),
       }),
     [workspaceId],
@@ -1263,14 +1393,21 @@ function AgentPanel({
     return () => clearInterval(t);
   }, [session?.autopilot, session?.status, fetchSession]);
 
-  const send = (text: string) => {
+  const send = (
+    text: string,
+    files: FileUIPart[] = [],
+    opts: { mode?: ComposerMode; publish?: boolean } = {},
+  ) => {
     const t = text.trim();
-    if (!t || busy) return;
-    setInput("");
+    if ((!t && !files.length) || busy) return;
     setBusyElsewhere(false);
-    void sendMessage({ text: t });
+    settings.current.mode = opts.mode ?? mode;
+    settings.current.publish = opts.publish === true;
+    void sendMessage(files.length ? { text: t, files } : { text: t });
+    settings.current.publish = false;
   };
   const pending = session?.status === "needs_account" ? session.pendingAccount : null;
+  const pendingSecret = session?.pendingSecret ?? null;
 
   const stopTask = async () => {
     void stop();
@@ -1280,12 +1417,12 @@ function AgentPanel({
   const resumeTask = async () => {
     await fetchSession(false, "resume").catch(() => undefined);
     setAutopilot(true);
-    send(AUTOPILOT_CONTINUE);
+    send(AUTOPILOT_CONTINUE, [], { mode: "build" });
   };
   const newChat = async () => {
     if (
       !window.confirm(
-        "Start a new chat? The current conversation and task plan will be cleared (your files stay).",
+        "Start a new chat? The conversation and plan are cleared; your project stays as it is.",
       )
     )
       return;
@@ -1297,13 +1434,26 @@ function AgentPanel({
   const deadlineLeft = session?.deadline
     ? Math.max(0, Date.parse(session.deadline) - Date.now())
     : 0;
+  const lastMsg = messages[messages.length - 1];
+  const showPlanApproval = !busy && Boolean(session?.planPending) && lastMsg?.role === "assistant";
+  const followUps =
+    !busy && lastMsg?.role === "assistant" && !pending && !pendingSecret && !showPlanApproval
+      ? session?.suggestions?.length
+        ? session.suggestions
+        : session?.status === "done"
+          ? DEFAULT_FOLLOW_UPS
+          : []
+      : [];
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       {session && (session.status !== "idle" || todo.length > 0) && (
         <div className="mx-auto mt-2 w-full max-w-3xl px-3">
-          <div className="rounded-xl border border-border bg-card p-3 text-sm">
-            <div className="flex flex-wrap items-center gap-2">
+          <details
+            className="group rounded-2xl border border-border bg-card/80 px-3 py-2 text-sm"
+            open={session.status === "running"}
+          >
+            <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2">
               <Badge variant={session.status === "running" ? "default" : "secondary"}>
                 {session.status === "running" && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
                 {STATUS_LABEL[session.status] ?? session.status}
@@ -1314,13 +1464,20 @@ function AgentPanel({
                   Autopilot
                 </Badge>
               )}
-              <span className="truncate text-muted-foreground">{session.statusLine}</span>
-              <span className="ml-auto text-xs text-muted-foreground">
-                {session.autopilot && deadlineLeft > 0
-                  ? `${Math.floor(deadlineLeft / 3_600_000)}h ${Math.floor((deadlineLeft % 3_600_000) / 60_000)}m left`
-                  : ""}
+              <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                {session.statusLine}
               </span>
-            </div>
+              {todo.length > 0 && (
+                <span className="text-xs text-muted-foreground">
+                  {todo.filter((t) => t.done).length}/{todo.length} done
+                </span>
+              )}
+              {session.autopilot && deadlineLeft > 0 && (
+                <span className="text-xs text-muted-foreground">
+                  {`${Math.floor(deadlineLeft / 3_600_000)}h ${Math.floor((deadlineLeft % 3_600_000) / 60_000)}m left`}
+                </span>
+              )}
+            </summary>
             {todo.length > 0 && (
               <ul className="mt-2 grid gap-1 sm:grid-cols-2">
                 {todo.map((t, i) => (
@@ -1360,37 +1517,32 @@ function AgentPanel({
                 </>
               ) : null}
             </div>
-            {session.status === "waiting_user" && session.question && (
-              <div className="mt-2 rounded-lg bg-muted p-2 text-sm">
-                <span className="font-medium">Question: </span>
-                {session.question}
-              </div>
-            )}
-          </div>
+          </details>
         </div>
       )}
 
       <Conversation className="min-h-0 flex-1">
-        <ConversationContent className="mx-auto w-full max-w-3xl">
+        <ConversationContent className="mx-auto w-full max-w-3xl space-y-4 p-4">
           {messages.length === 0 ? (
-            <ConversationEmptyState
-              title="What should BQ-Codron build?"
-              description="It plans, writes code, runs commands, tests and previews — inside this workspace. Turn on Autopilot for long tasks."
-            >
-              <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                {STARTERS.map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => send(s)}
-                    className="rounded-xl border border-border p-3 text-left text-sm hover:border-primary/60"
-                  >
-                    {s}
-                  </button>
-                ))}
+            <section className="mx-auto flex w-full max-w-xl flex-col items-center gap-4 py-8 text-center">
+              <LogoMark px={48} />
+              <div className="space-y-1">
+                <h2 className="text-lg font-semibold tracking-tight">
+                  What would you like to build?
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Describe it in your own words. I'll build it here, check it works and show you a
+                  live preview. Nothing goes live until you press Publish.
+                </p>
               </div>
-            </ConversationEmptyState>
+              <SuggestionChips
+                items={starterSuggestions(template ?? "")}
+                onPick={(s) => send(s)}
+                disabled={busy}
+              />
+            </section>
           ) : (
-            messages.map((m) => {
+            messages.map((m, mi) => {
               const firstText = m.parts.find((p) => p.type === "text") as
                 | { text?: string }
                 | undefined;
@@ -1398,79 +1550,110 @@ function AgentPanel({
                 return (
                   <div
                     key={m.id}
-                    className="flex items-center gap-2 text-[11px] uppercase tracking-wide text-muted-foreground"
+                    className="flex items-center justify-center gap-2 text-[11px] uppercase tracking-wide text-muted-foreground"
                   >
                     <Zap className="h-3 w-3" />
-                    Autopilot continued
+                    Kept working
                   </div>
                 );
               }
+              // Group consecutive tool steps into one plain-language activity block.
+              const blocks: Array<
+                | { kind: "text"; text: string }
+                | { kind: "tools"; parts: ToolPart[] }
+                | { kind: "image"; url: string }
+              > = [];
+              for (const part of m.parts) {
+                if (part.type === "text") {
+                  if (part.text.trim()) blocks.push({ kind: "text", text: part.text });
+                } else if (part.type === "file") {
+                  const fp = part as FileUIPart;
+                  if (fp.mediaType?.startsWith("image/") && fp.url)
+                    blocks.push({ kind: "image", url: fp.url });
+                } else if (part.type.startsWith("tool-")) {
+                  const prev = blocks[blocks.length - 1];
+                  if (prev?.kind === "tools") prev.parts.push(part as ToolPart);
+                  else blocks.push({ kind: "tools", parts: [part as ToolPart] });
+                }
+              }
+              const live = busy && mi === messages.length - 1;
               return (
                 <Message key={m.id} from={m.role}>
                   <MessageContent>
-                    {m.parts.map((part, i) => {
-                      if (part.type === "text")
-                        return m.role === "user" ? (
-                          <span key={i}>{part.text}</span>
+                    {blocks.map((b, i) =>
+                      b.kind === "text" ? (
+                        m.role === "user" ? (
+                          <span key={i} className="whitespace-pre-wrap">
+                            {b.text}
+                          </span>
                         ) : (
-                          <MessageResponse key={i}>{part.text}</MessageResponse>
-                        );
-                      if (part.type.startsWith("tool-")) {
-                        const p = part as {
-                          type: string;
-                          state?: string;
-                          input?: Record<string, unknown>;
-                        };
-                        const tname = p.type.slice(5);
-                        const label = TOOL_LABEL[tname] ?? tname.replace(/_/g, " ");
-                        const detail =
-                          tname === "update_plan"
-                            ? String(p.input?.status_line ?? "")
-                            : String(
-                                p.input?.path ??
-                                  p.input?.command ??
-                                  p.input?.query ??
-                                  p.input?.url ??
-                                  p.input?.port ??
-                                  p.input?.service ??
-                                  p.input?.question ??
-                                  "",
-                              );
-                        return (
-                          <div
-                            key={i}
-                            className="flex items-center gap-2 rounded-md border border-border bg-muted/40 px-2 py-1 font-mono text-xs text-muted-foreground"
-                          >
-                            {p.state === "output-available" ? (
-                              <span className="text-green-500">✓</span>
-                            ) : p.state === "output-error" ? (
-                              <span className="text-red-500">✕</span>
-                            ) : (
-                              <Loader2 className="h-3 w-3 animate-spin" />
-                            )}
-                            <span className="font-semibold">{label}</span>
-                            <span className="truncate">{detail.slice(0, 120)}</span>
-                          </div>
-                        );
-                      }
-                      return null;
-                    })}
+                          <MessageResponse key={i}>{b.text}</MessageResponse>
+                        )
+                      ) : b.kind === "image" ? (
+                        <img
+                          key={i}
+                          src={b.url}
+                          alt="Attached"
+                          className="max-h-48 rounded-xl border border-border"
+                        />
+                      ) : (
+                        <ActivityGroup key={i} parts={b.parts} live={live} />
+                      ),
+                    )}
                   </MessageContent>
                 </Message>
               );
             })
           )}
           {status === "submitted" && (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              BQ-Codron is starting…
-            </div>
+            <Message from="assistant">
+              <MessageContent>
+                <BqLoader size={18} label="BQ-Codron is getting started" />
+              </MessageContent>
+            </Message>
           )}
           {busyElsewhere && !busy && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
-              BQ-Codron is working in the background. Progress appears here.
+              Still working in the background — updates appear here.
             </div>
+          )}
+          {session?.status === "waiting_user" && session.question && !pendingSecret && !busy && (
+            <div className="rounded-2xl border border-primary/40 bg-primary/5 p-3 text-sm">
+              <div className="mb-1 font-medium">I need your answer</div>
+              {session.question}
+            </div>
+          )}
+          {showPlanApproval && (
+            <div className="flex flex-col gap-2 rounded-2xl border border-primary/40 bg-primary/5 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="font-medium">Happy with this plan?</div>
+                <div className="text-xs text-muted-foreground">
+                  Press Build to start, or reply with what to change.
+                </div>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setMode("build");
+                  send(CODRON_BUILD_APPROVED, [], { mode: "build" });
+                }}
+              >
+                <Sparkles className="mr-1 h-3.5 w-3.5" />
+                Build it
+              </Button>
+            </div>
+          )}
+          {pendingSecret && (
+            <SecretRequestCard
+              workspaceId={workspaceId}
+              name={pendingSecret.name}
+              reason={pendingSecret.reason}
+              onSaved={() => {
+                void fetchSession().catch(() => undefined);
+                send(`I added the secret ${pendingSecret.name}. Continue.`, [], { mode: "build" });
+              }}
+            />
           )}
           {pending && (
             <AccountConnectCard
@@ -1482,7 +1665,7 @@ function AgentPanel({
             />
           )}
           {error && !error.message.includes("AGENT_BUSY") && (
-            <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm">
+            <div className="rounded-2xl border border-red-500/40 bg-red-500/10 p-3 text-sm">
               {error.message.includes("INSUFFICIENT") ? (
                 <>
                   You're out of credits.{" "}
@@ -1493,82 +1676,37 @@ function AgentPanel({
                 </>
               ) : error.message.includes("AUTOPILOT_STOPPED") ? (
                 "Autopilot has stopped for this task. Press Continue to resume it."
+              ) : error.message.includes("too_large") ? (
+                "Those images are too large. Attach smaller screenshots and try again."
               ) : (
                 "BQ-Codron could not respond. Please try again."
               )}
             </div>
           )}
+          {followUps.length > 0 && (
+            <SuggestionChips items={followUps} onPick={(s) => send(s)} disabled={busy} />
+          )}
         </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
-      <div className="mx-auto w-full max-w-3xl px-3 pb-3">
-        <div className="mb-2 flex flex-wrap gap-1.5">
-          {QUICK_ACTIONS.map((q) => (
-            <Button
-              key={q.label}
-              size="sm"
-              variant="outline"
-              className="h-7 text-xs"
-              disabled={busy}
-              onClick={() => send(q.prompt)}
-            >
-              <q.icon className="mr-1 h-3.5 w-3.5" />
-              {q.label}
-            </Button>
-          ))}
-        </div>
-        <div className="flex items-end gap-2 rounded-2xl border border-border bg-card p-2">
-          <Textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            rows={2}
-            placeholder="Describe what to build, fix or test…"
-            className="min-h-[44px] flex-1 resize-none border-0 bg-transparent focus-visible:ring-0"
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                send(input);
-              }
-            }}
-          />
-          {busy ? (
-            <Button
-              size="icon"
-              variant="outline"
-              onClick={() => void stopTask()}
-              aria-label="Stop agent"
-            >
-              <Square className="h-4 w-4" />
-            </Button>
-          ) : (
-            <Button
-              size="icon"
-              onClick={() => send(input)}
-              disabled={!input.trim()}
-              aria-label="Send"
-            >
-              <Send className="h-4 w-4" />
-            </Button>
-          )}
-        </div>
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-          <label className="flex items-center gap-1.5">
-            <input
-              type="checkbox"
-              checked={autopilot}
-              onChange={(e) => setAutopilot(e.target.checked)}
-              className="h-3.5 w-3.5 accent-primary"
-            />
-            <Zap className="h-3 w-3" />
-            Autopilot — keep working until the task is done
-          </label>
-          {autopilot && (
+      <div className="mx-auto w-full max-w-3xl px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-1">
+        <CodronComposer
+          busy={busy}
+          mode={mode}
+          onModeChange={setMode}
+          autopilot={autopilot}
+          onAutopilotChange={setAutopilot}
+          onSend={(t, f) => send(t, f)}
+          onStop={() => void stopTask()}
+          onError={(m) => toast.error(m)}
+          autopilotExtras={
             <>
-              <span>for up to</span>
+              <span>Keep working for up to</span>
               <select
                 value={hours}
                 onChange={(e) => setHours(e.target.value)}
                 className="rounded border border-border bg-background px-1 py-0.5"
+                aria-label="Hours"
               >
                 {["1", "2", "4", "6", "10", "16", "24"].map((h) => (
                   <option key={h} value={h}>
@@ -1576,52 +1714,94 @@ function AgentPanel({
                   </option>
                 ))}
               </select>
-              <span>credit limit</span>
+              <span>with a credit limit of</span>
               <input
                 value={maxCredits}
                 onChange={(e) => setMaxCredits(e.target.value.replace(/[^\d.]/g, ""))}
                 placeholder="none"
                 inputMode="decimal"
+                aria-label="Credit limit"
                 className="w-16 rounded border border-border bg-background px-1 py-0.5"
               />
             </>
-          )}
-        </div>
-        <div className="mt-1 flex justify-between text-[11px] text-muted-foreground">
-          <span>BQ-Codron can make mistakes. Review changes before you publish.</span>
-          {messages.length > 0 && !busy && (
-            <button className="underline" onClick={() => void newChat()}>
-              New chat
-            </button>
-          )}
-        </div>
+          }
+          footer={
+            <div className="mt-1.5 flex items-center justify-between gap-2 px-1 text-[11px] text-muted-foreground">
+              <span>Nothing goes live until you press Publish.</span>
+              <span className="flex gap-3">
+                {onOpenPublish && (
+                  <button className="underline" onClick={onOpenPublish}>
+                    Publish
+                  </button>
+                )}
+                {messages.length > 0 && !busy && (
+                  <button className="underline" onClick={() => void newChat()}>
+                    New chat
+                  </button>
+                )}
+              </span>
+            </div>
+          }
+        />
       </div>
     </div>
   );
 }
 
-const TOOL_LABEL: Record<string, string> = {
-  list_files: "list files",
-  read_file: "read",
-  write_file: "write",
-  edit_file: "edit",
-  run_command: "run",
-  start_background: "start",
-  read_log: "log",
-  wait: "wait",
-  search_code: "search code",
-  search_web: "web search",
-  fetch_url: "read page",
-  preview_url: "preview",
-  publish_site: "publish",
-  search_knowledge: "library",
-  update_plan: "plan",
-  finish_task: "finished",
-  ask_user: "question",
-  connected_accounts: "accounts",
-  request_account: "needs account",
-  use_account: "run with your account",
-};
+/** Inline form for a secret the agent asked for (the value never enters the chat). */
+function SecretRequestCard({
+  workspaceId,
+  name,
+  reason,
+  onSaved,
+}: {
+  workspaceId: string;
+  name: string;
+  reason: string;
+  onSaved: () => void;
+}) {
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      await codronWorkspaceAction({
+        data: { idToken: await idToken(), workspaceId, action: "secret_set", name, value } as never,
+      });
+      setValue("");
+      toast.success(`${name} saved securely.`);
+      onSaved();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not save the secret.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="rounded-2xl border border-primary/40 bg-primary/5 p-3 text-sm">
+      <div className="flex items-center gap-1.5 font-medium">
+        <KeyRound className="h-4 w-4" /> Add {name}
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">{reason}</p>
+      <div className="mt-2 flex gap-2">
+        <Input
+          type="password"
+          value={value}
+          autoComplete="off"
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="Paste the value here"
+          aria-label={name}
+        />
+        <Button size="sm" onClick={() => void save()} disabled={busy || !value.trim()}>
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Save"}
+        </Button>
+      </div>
+      <p className="mt-1 text-[11px] text-muted-foreground">
+        Stored encrypted for this project only. It is never shown in the chat.
+      </p>
+    </div>
+  );
+}
 
 function AccountConnectCard({
   serviceId,
