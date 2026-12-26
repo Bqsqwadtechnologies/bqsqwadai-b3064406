@@ -76,3 +76,14 @@ describe("BQ-Codron sharing roles", () => {
     expect(activityText("member_left", "Jo")).toBe("Jo left the workspace");
   });
 });
+
+describe("AI-only files (owner rule)", () => {
+  it("refuses manual writes and terminal commands for every person", async () => {
+    const m = await import("./codron-access");
+    expect(m.CODRON_USERS_CAN_EDIT_FILES).toBe(false);
+    for (const a of ["write", "run", "background"]) expect(m.personMayCallAction(a)).toBe(false);
+    for (const a of ["read", "tree", "preview", "publish", "restore", "comment_add"])
+      expect(m.personMayCallAction(a)).toBe(true);
+    expect(m.CODRON_AI_ONLY_MESSAGE).toMatch(/BQ-Codron/);
+  });
+});

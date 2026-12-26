@@ -2,6 +2,7 @@
  * BQ-Codron Workspace — professional cloud coding workspace with an AI
  * engineering agent, file editor, terminal and live previews.
  */
+import { CODRON_USERS_CAN_EDIT_FILES } from "@/lib/codron-access";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { rememberChatWorkspace, takeHandoff, type CodronHandoff } from "@/lib/codron-handoff";
@@ -797,7 +798,7 @@ function WorkspaceView({
     }
   };
   // Autosave: quietly save 1.5 s after the last keystroke (editors and above only).
-  const canEdit = can("edit");
+  const canEdit = CODRON_USERS_CAN_EDIT_FILES && can("edit");
   const contentRef = useRef(content);
   contentRef.current = content;
   useEffect(() => {
@@ -942,7 +943,7 @@ function WorkspaceView({
   const paletteActions: PaletteAction[] = [
     { id: "go-agent", group: "Go to", label: "Agent", run: () => setTab("agent") },
     { id: "go-code", group: "Go to", label: "Code editor", run: () => setTab("code") },
-    { id: "go-terminal", group: "Go to", label: "Terminal", run: () => setTab("terminal") },
+    { id: "go-terminal", group: "Go to", label: canEdit ? "Terminal" : "Setup log", run: () => setTab("terminal") },
     { id: "go-console", group: "Go to", label: "Console", run: () => setTab("console") },
     {
       id: "check-problems",
@@ -974,14 +975,20 @@ function WorkspaceView({
       label: "Notifications",
       run: () => setTab("notifications"),
     },
-    { id: "new-file", group: "Actions", label: "New file", run: () => void newFile() },
-    {
-      id: "save-file",
-      group: "Actions",
-      label: "Save file",
-      shortcut: "Ctrl S",
-      run: () => void saveFile(),
-    },
+    ...(canEdit
+      ? [{ id: "new-file", group: "Actions" as const, label: "New file", run: () => void newFile() }]
+      : []),
+    ...(canEdit
+      ? [
+          {
+            id: "save-file",
+            group: "Actions" as const,
+            label: "Save file",
+            shortcut: "Ctrl S",
+            run: () => void saveFile(),
+          },
+        ]
+      : []),
     { id: "refresh", group: "Actions", label: "Refresh files", run: () => void loadTree() },
     {
       id: "save-version",
@@ -1123,13 +1130,15 @@ function WorkspaceView({
               Files
             </span>
             <span className="flex gap-1">
-              <button
-                onClick={newFile}
-                aria-label="New file"
-                className="rounded p-1 hover:bg-muted"
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </button>
+              {canEdit && (
+                <button
+                  onClick={newFile}
+                  aria-label="New file"
+                  className="rounded p-1 hover:bg-muted"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              )}
               <button
                 onClick={() => void loadTree()}
                 aria-label="Refresh files"
@@ -1156,7 +1165,7 @@ function WorkspaceView({
               </TabsTrigger>
               <TabsTrigger value="terminal">
                 <Terminal className="mr-1 h-3.5 w-3.5" />
-                Terminal
+                {canEdit ? "Terminal" : "Setup log"}
               </TabsTrigger>
               <TabsTrigger value="console" title="Live output and errors from your running app">
                 <ScrollText className="mr-1 h-3.5 w-3.5" />
@@ -1238,9 +1247,14 @@ function WorkspaceView({
                               ? "All changes saved"
                               : ""}
                     </span>
+                    {!canEdit && (
+                      <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                        Read-only · ask BQ-Codron in Chat to change this file
+                      </span>
+                    )}
                     <Button
                       size="sm"
-                      className="ml-auto"
+                      className={canEdit ? "ml-auto" : "hidden"}
                       onClick={saveFile}
                       disabled={fileBusy || !dirty}
                     >
@@ -1301,9 +1315,11 @@ function WorkspaceView({
                 className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap rounded-lg bg-black p-3 font-mono text-[12px] leading-5 text-green-300"
               >
                 {termLog ||
-                  'Run commands in your workspace. Use "Run in background" for dev servers.\n'}
+                  (canEdit
+                    ? 'Run commands in your workspace. Use "Run in background" for dev servers.\n'
+                    : "BQ-Codron runs every command for you. Tap Setup log to see what it did, or ask in Chat.\n")}
               </pre>
-              <div className="mt-2 flex gap-2">
+              <div className={canEdit ? "mt-2 flex gap-2" : "hidden"}>
                 <Input
                   value={cmd}
                   onChange={(e) => setCmd(e.target.value)}
@@ -1496,10 +1512,12 @@ function WorkspaceView({
 
             <TabsContent value="files" className="min-h-0 flex-1 overflow-auto md:hidden">
               <div className="flex gap-2 px-3 py-2">
-                <Button size="sm" variant="outline" onClick={newFile}>
-                  <Plus className="mr-1 h-3.5 w-3.5" />
-                  New file
-                </Button>
+                {canEdit && (
+                  <Button size="sm" variant="outline" onClick={newFile}>
+                    <Plus className="mr-1 h-3.5 w-3.5" />
+                    New file
+                  </Button>
+                )}
                 <Button size="sm" variant="outline" onClick={() => void loadTree()}>
                   <RefreshCw className="mr-1 h-3.5 w-3.5" />
                   Refresh

@@ -244,3 +244,19 @@ export function activityText(kind: CodronActivityKind, actor: string, detail = "
       return `${actor} undid the changes to${d}`;
   }
 }
+
+/**
+ * Owner rule (26 Dec 2026): people never change project files by hand. Only
+ * BQ-Codron edits files, so every change goes through the chat, is saved as a
+ * version and can be reviewed. These actions are refused for every role,
+ * owners included; the agent writes through its own tools on the server.
+ */
+export const CODRON_USERS_CAN_EDIT_FILES = false;
+export const CODRON_AI_ONLY_ACTIONS: readonly string[] = ["write", "run", "background"];
+export const CODRON_AI_ONLY_MESSAGE =
+  "Only BQ-Codron changes files in a workspace. Ask in Chat and it will make the change for you.";
+
+/** True when a person (not the agent) may call this workspace action. */
+export function personMayCallAction(action: string): boolean {
+  return CODRON_USERS_CAN_EDIT_FILES || !CODRON_AI_ONLY_ACTIONS.includes(action);
+}

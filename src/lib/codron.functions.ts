@@ -330,7 +330,10 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
       // Shared workspaces: check the caller's role for this action, then work as
       // the owner (owner's files, secrets and credits). Owners pass straight through.
       const accessLib = await import("./codron-access.server");
-      const { permissionForAction } = await import("./codron-access");
+      const { permissionForAction, personMayCallAction, CODRON_AI_ONLY_MESSAGE } = await import(
+        "./codron-access"
+      );
+      if (!personMayCallAction(data.action)) throw new Error(CODRON_AI_ONLY_MESSAGE);
       const access = await accessLib.requireWorkspaceAccess(
         user,
         data.workspaceId,
