@@ -44,6 +44,7 @@ import {
 import { LogoMark } from "@/components/Logo";
 import { TrashDialog } from "@/components/codron/TrashDialog";
 import { FileComments } from "@/components/codron/FileComments";
+import { WorkspaceTour } from "@/components/codron/WorkspaceTour";
 import { RequireAuth } from "@/components/RequireAuth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -1219,6 +1220,7 @@ function WorkspaceView({
               />
             </TabsContent>
 
+            <WorkspaceTour canChat={can("chat")} onTab={setTab} />
             <TabsContent value="code" className="flex min-h-0 flex-1 flex-col px-3 pb-3">
               {openPath ? (
                 <>
