@@ -18,6 +18,19 @@ import {
   rollbackProblem,
   type SiteVersion,
 } from "@/lib/codron-site-history";
+import {
+  mergeErrorReport,
+  normalizeErrors,
+  normalizeSeo,
+  normalizeStats,
+  parseErrorReport,
+  recordView,
+  seoProblem,
+  summarizeStats,
+  type SiteErrorReport,
+  type SiteSeo,
+  type StatsSummary,
+} from "@/lib/codron-site-extras";
 
 export const SITE_SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 const MAX_SITE_FILES = 1500;
@@ -36,6 +49,8 @@ export type CodronSite = {
   /** Taken offline by the owner; the record stays so version numbers keep counting. */
   offline: boolean;
   history: SiteVersion[];
+  /** A35: search and share settings applied to every served page. */
+  seo: SiteSeo;
   files: number;
   bytes: number;
   publishedAt: string;
@@ -70,6 +85,7 @@ function toSite(row: Record<string, unknown> | null, slug: string): CodronSite |
     liveVersion: liveVersionOf(row),
     offline: row.offline === true,
     history: normalizeHistory(row.history),
+    seo: normalizeSeo(row.seo),
     files: Number(row.files ?? 0),
     bytes: Number(row.bytes ?? 0),
     publishedAt: String(row.publishedAt ?? ""),
@@ -277,11 +293,12 @@ export async function publishSite(
     liveVersion: version,
     offline: false,
     history,
+    seo: owner?.seo ?? normalizeSeo({ title: input.title }),
     files: bundle.files.length,
     bytes: bundle.bytes,
     publishedAt,
   };
-  await adminSetDoc(sitePath(slug), site, false);
+  await adminSetDoc(sitePath(slug), site as never, false);
   await adminSetDoc(`codronWorkspaces/${ws.id}`, { publishedSlug: slug });
   if (existing && existing.slug !== slug) await adminDeleteDoc(sitePath(existing.slug)).catch(() => undefined);
   return { slug, ...site, url: siteUrl(slug) };
@@ -311,5 +328,79 @@ export async function unpublishSite(uid: string, workspaceId: string) {
   // numbers and the address stays reserved for this owner.
   if (site) await adminSetDoc(sitePath(site.slug), { offline: true });
   await adminSetDoc(`codronWorkspaces/${workspaceId}`, { publishedSlug: "" });
+  return { ok: true };
+}
+
+// ---------- A35 SEO, A34 visitors, A33 visitor error reports ----------
+
+async function liveSite(uid: string, workspaceId: string): Promise<CodronSite> {
+  const site = await siteForWorkspace(uid, workspaceId);
+  if (!site) throw new Error("Publish the site first.");
+  return site;
+}
+
+export async function saveSiteSeo(uid: string, workspaceId: string, raw: unknown): Promise<CodronSite> {
+  const site = await liveSite(uid, workspaceId);
+  const seo = normalizeSeo(raw);
+  const problem = seoProblem(seo);
+  if (problem) throw new Error(problem);
+  await adminSetDoc(sitePath(site.slug), { seo: seo as never });
+  return { ...site, seo };
+}
+
+const statsPath = (slug: string) => `codronSiteStats/${slug}`;
+const errorsPath = (slug: string) => `codronSiteErrors/${slug}`;
+
+/** Counts one page view (HTML page loads only). Never throws, never blocks the page. */
+export async function recordSiteView(slug: string, referrer: string): Promise<void> {
+  const { adminUpdateAtomic } = await import("@/lib/firebase-admin.server");
+  await adminUpdateAtomic(statsPath(slug), (cur) => {
+    const next = recordView(normalizeStats(cur), new Date(), referrer);
+    return { patch: next as never, result: undefined };
+  }, 3).catch(() => undefined);
+}
+
+export async function siteStats(uid: string, workspaceId: string): Promise<StatsSummary> {
+  const site = await liveSite(uid, workspaceId);
+  return summarizeStats(normalizeStats(await adminGetDoc(statsPath(site.slug)).catch(() => null)), new Date());
+}
+
+// Per-instance flood guard: a broken page can't write the database in a loop.
+const errorBudget = new Map<string, { at: number; n: number }>();
+function allowErrorWrite(slug: string): boolean {
+  const now = Date.now();
+  const b = errorBudget.get(slug);
+  if (!b || now - b.at > 60_000) {
+    errorBudget.set(slug, { at: now, n: 1 });
+    if (errorBudget.size > 2000) errorBudget.clear();
+    return true;
+  }
+  b.n += 1;
+  return b.n <= 20;
+}
+
+export async function reportSiteError(slug: string, body: string): Promise<boolean> {
+  if (!SITE_SLUG_RE.test(slug) || body.length > 4096) return false;
+  const report = parseErrorReport(body);
+  if (!report || !allowErrorWrite(slug)) return false;
+  const site = await getSite(slug).catch(() => null);
+  if (!site || site.offline || !site.seo.errorReports) return false;
+  const { adminUpdateAtomic } = await import("@/lib/firebase-admin.server");
+  await adminUpdateAtomic(errorsPath(slug), (cur) => ({
+    patch: { errors: mergeErrorReport(normalizeErrors(cur?.errors), report, new Date()) as never, workspaceId: site.workspaceId },
+    result: undefined,
+  }), 3).catch(() => undefined);
+  return true;
+}
+
+export async function siteErrors(uid: string, workspaceId: string): Promise<SiteErrorReport[]> {
+  const site = await liveSite(uid, workspaceId);
+  const row = await adminGetDoc(errorsPath(site.slug)).catch(() => null);
+  return normalizeErrors(row?.errors);
+}
+
+export async function clearSiteErrors(uid: string, workspaceId: string): Promise<{ ok: true }> {
+  const site = await liveSite(uid, workspaceId);
+  await adminSetDoc(errorsPath(site.slug), { errors: [] });
   return { ok: true };
 }

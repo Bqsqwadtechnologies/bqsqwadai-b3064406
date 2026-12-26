@@ -229,6 +229,10 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
           "unpublish",
           "site",
           "site_rollback",
+          "site_seo_set",
+          "site_stats",
+          "site_errors",
+          "site_errors_clear",
           "checkpoints",
           "checkpoint",
           "restore",
@@ -271,6 +275,7 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
         value: z.string().max(8000).optional(),
         device: z.enum(["desktop", "laptop", "tablet", "phone"]).optional(),
         settings: z.record(z.string(), z.unknown()).optional(),
+        seo: z.record(z.string(), z.unknown()).optional(),
         query: z.string().max(200).optional(),
         regex: z.boolean().optional(),
         matchCase: z.boolean().optional(),
@@ -340,6 +345,23 @@ export const codronWorkspaceAction = createServerFn({ method: "POST" })
           if (!data.version) throw new Error("Choose a version to put live.");
           const pub = await import("./codron-publish.server");
           return { site: await pub.rollbackSite(uid, data.workspaceId, data.version) };
+        }
+        case "site_seo_set": {
+          const pub = await import("./codron-publish.server");
+          audit("settings_changed", "search and sharing");
+          return { site: await pub.saveSiteSeo(uid, data.workspaceId, data.seo ?? {}) };
+        }
+        case "site_stats": {
+          const pub = await import("./codron-publish.server");
+          return { stats: await pub.siteStats(uid, data.workspaceId) };
+        }
+        case "site_errors": {
+          const pub = await import("./codron-publish.server");
+          return { errors: await pub.siteErrors(uid, data.workspaceId) };
+        }
+        case "site_errors_clear": {
+          const pub = await import("./codron-publish.server");
+          return await pub.clearSiteErrors(uid, data.workspaceId);
         }
       }
       // Developer tools: versions, tests, lint, packages, audit and GitHub (same on web and app).

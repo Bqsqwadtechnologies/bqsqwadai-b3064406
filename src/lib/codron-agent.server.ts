@@ -662,6 +662,21 @@ async function buildAllCodronTools(ctx: CodronAgentContext): Promise<ToolSet> {
           .join("\n")}`;
       },
     }),
+    site_visitor_errors: tool({
+      description:
+        "Read the JavaScript errors real visitors hit on the published site (message, file, line, page, how often). Use it when the user says the live site is broken, then fix the cause in the code.",
+      inputSchema: z.object({}),
+      execute: async () => {
+        const pub = await import("@/lib/codron-publish.server");
+        const errs = await pub.siteErrors(uid, workspaceId).catch(() => null);
+        if (!errs) return "The site isn't published yet.";
+        if (!errs.length) return "No visitor errors have been reported.";
+        return errs
+          .slice(0, 20)
+          .map((e) => `${e.source || "page"}${e.line ? `:${e.line}` : ""} on ${e.page} (seen ${e.count}×): ${e.message}`)
+          .join("\n");
+      },
+    }),
     read_console: tool({
       description:
         "Read the newest output of the running dev server or background command, with any errors and their file and line listed first.",

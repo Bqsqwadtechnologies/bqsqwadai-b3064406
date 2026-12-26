@@ -54,7 +54,18 @@ async function serve(request: Request, slug: string, splat: string): Promise<Res
   }
   if (!body) return notFound("Page not found.");
   const isHtml = /\.html?$/i.test(path);
-  return new Response(request.method === "HEAD" ? null : body, {
+  let payload: ArrayBuffer | string = body;
+  if (isHtml) {
+    const extras = await import("@/lib/codron-site-extras");
+    // A35: the owner's title, description, share image and search visibility; A33: error reporter.
+    payload = extras.injectSiteHead(new TextDecoder().decode(body), site.seo, { slug, url: site.url });
+    // A34: count page views (no personal data: only the day and the referring site's host).
+    if (request.method === "GET" && request.headers.get("sec-purpose") !== "prefetch") {
+      const ref = extras.referrerHost(request.headers.get("referer"), url.hostname);
+      void pub.recordSiteView(slug, ref);
+    }
+  }
+  return new Response(request.method === "HEAD" ? null : payload, {
     status: 200,
     headers: {
       ...SANDBOX_HEADERS,
@@ -69,6 +80,15 @@ export const Route = createFileRoute("/sites/$slug/$")({
     handlers: {
       GET: ({ request, params }) =>
         serve(request, (params as { slug: string }).slug, (params as { _splat?: string })._splat ?? ""),
+      // A33: visitor error reports from the published page's reporter script.
+      POST: async ({ request, params }) => {
+        const p = params as { slug: string; _splat?: string };
+        if ((p._splat ?? "") !== "__bq/error") return new Response(null, { status: 404, headers: SANDBOX_HEADERS });
+        const text = (await request.text().catch(() => "")).slice(0, 4097);
+        const pub = await import("@/lib/codron-publish.server");
+        await pub.reportSiteError(p.slug, text).catch(() => false);
+        return new Response(null, { status: 204, headers: SANDBOX_HEADERS });
+      },
       HEAD: ({ request, params }) =>
         serve(request, (params as { slug: string }).slug, (params as { _splat?: string })._splat ?? ""),
     },

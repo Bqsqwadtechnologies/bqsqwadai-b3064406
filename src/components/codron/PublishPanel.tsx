@@ -18,6 +18,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { DEFAULT_SITE_SEO, type SiteSeo } from "@/lib/codron-site-extras";
+import { SiteErrorsPanel, SiteSeoPanel, SiteSharePanel, SiteVisitorsPanel } from "./SiteInsights";
 
 export type PublishedSite = {
   slug: string;
@@ -26,6 +28,7 @@ export type PublishedSite = {
   /** Version visitors see; lower than `version` after a rollback. */
   liveVersion?: number;
   history?: Array<{ version: number; publishedAt: string; files: number; bytes: number }>;
+  seo?: SiteSeo;
   files: number;
   bytes: number;
   publishedAt: string;
@@ -37,7 +40,17 @@ type Act = (payload: Record<string, unknown>) => Promise<Record<string, unknown>
 const fmtBytes = (n: number) =>
   n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 
-export function PublishPanel({ act }: { act: Act }) {
+export function PublishPanel({
+  act,
+  canPublish = true,
+  onAsk,
+}: {
+  act: Act;
+  canPublish?: boolean;
+  /** Sends a message to the workspace chat (used by "Ask BQ-Codron to fix"). */
+  onAsk?: (prompt: string) => void;
+}) {
+  const [refreshKey, setRefreshKey] = useState(0);
   const [site, setSite] = useState<PublishedSite | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<"publish" | "unpublish" | "rollback" | null>(null);
@@ -183,6 +196,23 @@ export function PublishPanel({ act }: { act: Act }) {
           <div className="mt-4 text-sm text-muted-foreground">Not published yet.</div>
         )}
       </div>
+
+      {site && <SiteSharePanel url={site.url} title={site.seo?.title || site.title} />}
+      {site && <SiteVisitorsPanel act={act} refreshKey={refreshKey} />}
+      {site && (
+        <SiteErrorsPanel act={act} canFix={canPublish} onAsk={onAsk} refreshKey={refreshKey} />
+      )}
+      {site && (
+        <SiteSeoPanel
+          act={act}
+          seo={site.seo ?? DEFAULT_SITE_SEO}
+          canEdit={canPublish}
+          onSaved={(seo) => {
+            setSite({ ...site, seo });
+            setRefreshKey((k) => k + 1);
+          }}
+        />
+      )}
 
       {site && (site.history?.length ?? 0) > 0 && (
         <div className="space-y-2 rounded-xl border border-border p-5">

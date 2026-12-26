@@ -687,6 +687,12 @@ function WorkspaceView({
       : (deepLinkTab(new URLSearchParams(window.location.search).get("tab")) ?? "agent"),
   );
   const { unread, setUnread } = useWorkspaceUnread(ws.id, tab === "notifications");
+  // Other tabs can hand a request to the chat ("Ask BQ-Codron to fix").
+  const [ask, setAsk] = useState<{ id: number; text: string } | null>(null);
+  const askAgent = (text: string) => {
+    setAsk({ id: Date.now(), text });
+    setTab("agent");
+  };
   const [entries, setEntries] = useState<Entry[]>([]);
   const [treeBusy, setTreeBusy] = useState(false);
   const [openPath, setOpenPath] = useState<string | null>(null);
@@ -1191,6 +1197,7 @@ function WorkspaceView({
                 template={ws.template}
                 onOpenPublish={() => setTab("publish")}
                 readOnly={!can("chat")}
+                ask={ask}
               />
             </TabsContent>
 
@@ -1425,7 +1432,7 @@ function WorkspaceView({
               value="publish"
               className="flex min-h-0 flex-1 flex-col overflow-auto px-3 pb-3"
             >
-              <PublishPanel act={act} />
+              <PublishPanel act={act} canPublish={can("publish")} onAsk={askAgent} />
             </TabsContent>
 
             <TabsContent
@@ -1595,7 +1602,9 @@ function AgentPanel({
   template,
   onOpenPublish,
   readOnly,
+  ask,
 }: {
+  ask?: { id: number; text: string } | null;
   workspaceId: string;
   onFilesChanged: () => void;
   pricing: Pricing | null;
@@ -1718,6 +1727,15 @@ function AgentPanel({
   }, [fetchSession, setMessages]);
 
   const busy = status === "submitted" || status === "streaming";
+
+  // A request handed over from another tab is sent as soon as the chat is free.
+  const askSeen = useRef<number | null>(null);
+  useEffect(() => {
+    if (!ask || askSeen.current === ask.id || readOnly || busy) return;
+    askSeen.current = ask.id;
+    void sendMessage({ text: ask.text });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ask, busy, readOnly]);
 
   // Someone else (the background runner or another device) is working: follow along.
   useEffect(() => {
